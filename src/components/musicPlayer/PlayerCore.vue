@@ -343,6 +343,8 @@ import { unblockBrief, unblockDetail, qualityTierShort } from "@/utils/audioSour
 import { songMvMixin } from "@/mixins/songMvMixin";
 // 桌面歌词伴生窗：进度要一直往外报，跟大播放器展不展开无关（没开启时是空操作）
 import * as desktopLyric from "@/utils/desktopLyric";
+// 浏览器置顶窗（兜底）：同一个进度源，两边一起喂
+import * as pipLyric from "@/utils/pipLyric";
 
 // 打卡门槛：播满 30 秒或过半（先到者）。
 // 太短的「点一下就切」报了也不会被网易云计入，只会白打一次接口。
@@ -1017,6 +1019,7 @@ export default {
       this.isExpand && this.$emit('tUpdate', n)
       // 桌面歌词窗：播放器收起来时 tUpdate 不发，但桌面窗照样要跟着唱
       desktopLyric.setPosition(Number(n), this.isPlay, (this.sel && this.sel.playbackRate) || 1)
+      pipLyric.setPosition(Number(n), this.isPlay, (this.sel && this.sel.playbackRate) || 1)
       // 副歌形态优先：到副歌终点就切歌，别等整曲自然播完
       if (this._onRangeTick(n)) return
       if (this.sel.currentTime === this.timeDuration) this._autoNext()
@@ -1082,6 +1085,7 @@ export default {
       // 所以状态一变就补发一条，桌面窗立刻停住/续上
       const t = this.sel && typeof this.sel.currentTime === 'number' ? this.sel.currentTime : Number(this.timeNow) || 0
       desktopLyric.setPosition(t, this.isPlay, (this.sel && this.sel.playbackRate) || 1)
+      pipLyric.setPosition(t, this.isPlay, (this.sel && this.sel.playbackRate) || 1)
     },
     isPending() {
       // 加载态推给浮窗：那段时间光环只流动、不呼吸，避免"没声还在喘气"

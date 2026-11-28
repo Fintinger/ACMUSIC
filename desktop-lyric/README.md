@@ -159,6 +159,23 @@ git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
 （`{type:'offset', ms}`，连上时一次、改动时一次），大播放器里的歌词面板用同一套时间轴，
 两边不会差半拍。
 
+## 没装组件时的兜底（浏览器置顶窗）
+
+网页端引导弹窗左下角有一个「不想装？用浏览器置顶窗」，走 Document Picture-in-Picture
+（`src/utils/pipLyric.js`）：浏览器给一个系统级置顶的独立窗，里面自己画歌词，支持逐字高亮和翻译。
+
+| | 伴生窗（Electron） | 置顶窗（Document PiP） |
+|---|---|---|
+| 系统级置顶 | ✅ | ✅ |
+| 窗口透明 | ✅ | ❌（有底色） |
+| 鼠标穿透 | ✅ | ❌ |
+| 可锁定 / 无边框 | ✅ | ❌（浏览器自绘顶栏） |
+| 需要安装 | 是 | 否 |
+| 浏览器 | 任意 | Chrome / Edge 116+（Firefox 151+） |
+
+两个后端共用同一份歌词和进度：`PlayerCore` 往两边各推一次，不重复取数据。
+浏览器不允许后台标签页开 PiP（`visibilityState === 'hidden'` 时直接卡住），代码里先拦了一道。
+
 ## 窗口能力
 
 | 能力 | 实现 |

@@ -166,6 +166,8 @@ import { buildBackground } from "@/utils/colorExtractor";
 import { parseLyricData, parseLrcText, findActiveIndex, findActiveWord } from "@/utils/lyric";
 // 桌面歌词伴生小窗（见 desktop-lyric/）。没装的时候所有调用都是空操作。
 import * as desktopLyric from "@/utils/desktopLyric";
+// 兜底：没装伴生组件时用浏览器的文档画中画，置顶但不透明/不点透
+import * as pipLyric from "@/utils/pipLyric";
 import config from "@/config";
 import * as tracksApi from "@/api/Tracks";
 import { isLoggedIn } from "@/utils/auth";
@@ -216,6 +218,8 @@ export default {
       dlOffOffset: null,
       // 桌面窗里调的歌词偏移（毫秒，正值 = 歌词延后），两边共用一套时间轴
       dlOffsetMs: 0,
+      pipLyricOn: false,
+      pipOffChange: null,
     }
   },
   computed: {
@@ -475,6 +479,7 @@ export default {
         this.lyricLoading = false
         // 桌面歌词窗同步一份（没开启时是空操作）
         desktopLyric.setLyrics(rows)
+        pipLyric.setLyrics(rows)
         this.lastActiveIdx = -1
         // 新歌词的第一句可能十几秒后才出现，needUpdate 那时才会滚动；
         // 不在这里归零就会停在上一首滚到的位置，看起来像歌词串了
@@ -546,8 +551,7 @@ export default {
       }, 2600)
     },
 
-    /** 桌面窗上的按钮：播放器始终归网页，这里只转发动作 */
-    _handleDesktopLyricCommand(msg) {
+    /** 桌面窗上的按钮：播放器始终归网页，这里只转发动作 */    _handleDesktopLyricCommand(msg) {
       if (!msg || !msg.action) return
       switch (msg.action) {
         case 'playpause': this.togglePlay(); break
@@ -560,6 +564,41 @@ export default {
           break
         }
         default: break
+      }
+    },
+
+    /* ---------------- 浏览器置顶窗（Document PiP 兜底） ---------------- */
+
+    _feedPip() {
+      pipLyric.setAccent(getComputedStyle(document.documentElement).getPropertyValue('--theme-accent-rgb').trim())
+      pipLyric.setLyrics(this.lyric)
+      const p = this.$refs.pgPanel
+      pipLyric.setPosition(
+        Number(this.timeNow) || 0,
+        this.isPlaying,
+        (p && p.sel && p.sel.playbackRate) || 1
+      )
+    },
+
+    async togglePipLyric() {
+      if (pipLyric.isEnabled()) {
+        pipLyric.disable()
+        return
+      }
+      if (!pipLyric.isSupported()) {
+        this.$message({ message: '当前浏览器不支持置顶小窗（需要 Chrome / Edge）', type: 'warning' })
+        return
+      }
+      // Document PiP 对后台/被遮挡的文档是直接卡住不返回的，先拦一下
+      if (document.visibilityState === 'hidden') {
+        this.$message({ message: '标签页不在前台，先切回来再点（浏览器不允许后台开置顶窗）', type: 'warning' })
+        return
+      }
+      this._feedPip()
+      // requestWindow 必须在用户手势里同步调用，所以这里不能先 await 别的
+      const ok = await pipLyric.enable()
+      if (!ok) {
+        this.$message({ message: '置顶窗没开起来：浏览器需要一次真实点击，或当前版本不支持', type: 'warning' })
       }
     },
 
@@ -781,12 +820,18 @@ export default {
     this.dlOffOffset = desktopLyric.onOffset((ms) => { this.dlOffsetMs = ms })
     this.desktopLyricOn = desktopLyric.restore()
     this.desktopLyricStatus = desktopLyric.getStatus()
+    // 浏览器置顶窗（兜底）：状态由工具模块回调，播放器只镜像一份给 UI
+    this.pipOffChange = pipLyric.onChange((on) => { this.pipLyricOn = on })
+    this.pipLyricOn = pipLyric.isEnabled()
+    this.$bus.$on('pipLyric', this.togglePipLyric)
   },
   beforeDestroy() {
     if (this.scrollObserver) this.scrollObserver.disconnect()
     if (this.dlOffStatus) this.dlOffStatus()
     if (this.dlOffCommand) this.dlOffCommand()
     if (this.dlOffOffset) this.dlOffOffset()
+    if (this.pipOffChange) this.pipOffChange()
+    this.$bus.$off('pipLyric', this.togglePipLyric)
   }
 }
 </script>

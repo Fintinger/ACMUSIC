@@ -37,6 +37,7 @@
     </div>
 
     <span slot="footer" class="dlg-footer">
+      <button type="button" class="dlg-pip" @click="usePip">不想装？用浏览器置顶窗</button>
       <span class="dlg-tip">也可以在 <a :href="repoUrl" target="_blank" rel="noopener noreferrer">仓库</a> 里自己打包</span>
       <a class="dlg-download" :href="downloadUrl" target="_blank" rel="noopener noreferrer">
         <BaseIcon name="download" :size="16"/> 下载组件
@@ -109,8 +110,7 @@ export default {
       if (typeof window === 'undefined' || typeof window.WebSocket !== 'function') {
         this.state = 'unsupported'
         return
-      }
-      this.state = 'checking'
+      }      this.state = 'checking'
       const port = (config.desktopLyric && config.desktopLyric.port) || 3721
       let done = false
       const finish = (state) => {
@@ -129,6 +129,12 @@ export default {
       this.socket.onopen = () => finish('running')
       this.socket.onerror = () => finish('missing')
       this.socket.onclose = () => finish('missing')
+    },
+
+    /** 不装组件的降级方案：交给播放器开一个 Document PiP 歌词窗 */
+    usePip() {
+      this.$bus.$emit('pipLyric')
+      this.$emit('update:visible', false)
     }
   }
 }
@@ -214,7 +220,23 @@ export default {
 .dlg-footer {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* 降级入口：做成文字链，别和主按钮抢视觉 */
+.dlg-pip {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--c-accent, #8685ef);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+
+  &:hover { filter: brightness(1.1); }
 }
 
 .dlg-tip {
