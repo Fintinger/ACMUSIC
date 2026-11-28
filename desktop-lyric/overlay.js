@@ -35,6 +35,8 @@ let lines = []
 let pos = null // { time, playing, rate, at }
 let background = 'none'
 let fontSize = 1
+/** 歌词偏移（秒）。正值 = 歌词延后：渲染时间 = 播放时间 − 偏移 */
+let offsetSec = 0
 
 let curIdx = -2
 let wordIdx = -1
@@ -175,7 +177,7 @@ function paintWords(t) {
 }
 
 function frame() {
-  const t = currentTime()
+  const t = currentTime() - offsetSec
   const idx = findLineIndex(t)
   if (idx !== curIdx) buildLine(idx)
   paintWords(t)
@@ -259,6 +261,11 @@ if (window.acdl) {
   window.acdl.onTick((p) => { pos = p })
   window.acdl.onStatus(applyStatus)
   window.acdl.onStyle(applyStyle)
+  window.acdl.onOffset(({ ms }) => {
+    offsetSec = (Number(ms) || 0) / 1000
+    // 偏移一变，当前行可能整段位移：强制下一帧重算
+    curIdx = -2
+  })
   // 悬停由主进程轮询（锁定状态下 :hover 不可靠），见 main.js 的 hoverTimer
   window.acdl.onHover(({ inside }) => {
     document.body.dataset.hover = inside ? '1' : '0'

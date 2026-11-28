@@ -8,9 +8,18 @@
 const $ = (id) => document.getElementById(id)
 
 let style = null
+/** 歌词偏移（毫秒），正值 = 歌词延后 */
+let offset = 0
 
 function pct(v, base) {
   return Math.round((v / base) * 100) + '%'
+}
+
+function renderOffset() {
+  const range = $('lyricOffset')
+  if (range) range.value = offset
+  const label = $('v-offset')
+  if (label) label.textContent = (offset > 0 ? '+' : '') + offset + ' ms'
 }
 
 function syncSegs() {
@@ -66,7 +75,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const saved = await window.acdl.getSettings()
   style = saved.style
+  offset = Number(saved.lyricOffset) || 0
   render()
+  renderOffset()
 
   // 主进程回推（恢复默认、托盘改了什么）时以它为准
   window.acdl.onStyle((st) => {
@@ -74,10 +85,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     render()
   })
 
+  window.acdl.onOffset(({ ms }) => {
+    offset = Number(ms) || 0
+    renderOffset()
+  })
+
   $('fontSize').addEventListener('input', (e) => push({ fontSize: Number(e.target.value) }))
   $('bgOpacity').addEventListener('input', (e) => push({ bgOpacity: Number(e.target.value) }))
   $('shadow').addEventListener('input', (e) => push({ shadow: Number(e.target.value) }))
   $('showTranslation').addEventListener('change', (e) => push({ showTranslation: e.target.checked }))
+  $('lyricOffset').addEventListener('input', (e) => {
+    offset = Number(e.target.value) || 0
+    renderOffset()
+    window.acdl.updateOffset(offset)
+  })
 
   document.querySelectorAll('.seg').forEach((seg) => {
     seg.addEventListener('click', (e) => {

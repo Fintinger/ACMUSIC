@@ -533,15 +533,10 @@ export default {
         this.isPlaying,
         (p && p.sel && p.sel.playbackRate) || 1
       )
-      // 连不上是常态（没装组件），只提示一次，不弹错误打断播放
+      // 连不上是常态（没装组件）：直接弹引导，比一句「没找到」有用
       setTimeout(() => {
         if (this.desktopLyricOn && this.desktopLyricStatus !== 'connected') {
-          this.$message({
-            message: '没找到桌面歌词组件：先在 desktop-lyric/ 里 npm install && npm start',
-            type: 'info',
-            duration: 6000,
-            showClose: true,
-          })
+          this.$bus.$emit('desktopLyricGuide')
         }
       }, 2600)
     },

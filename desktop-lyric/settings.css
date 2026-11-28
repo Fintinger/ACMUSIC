@@ -200,6 +200,14 @@ input[type="range"] {
   line-height: 1.7;
 }
 
+/* 滑杆下面的一行小字说明 */
+.sub {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
 /* 背景为「无」时，浓度滑块没意义 */
 .row.is-disabled { opacity: 0.38; pointer-events: none; }
 

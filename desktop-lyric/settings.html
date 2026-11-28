@@ -83,6 +83,17 @@
       <input type="range" id="shadow" min="0.4" max="2" step="0.1">
     </section>
 
+    <div class="divider"></div>
+
+    <section class="row">
+      <div class="label">
+        <span>歌词偏移</span>
+        <b id="v-offset">0 ms</b>
+      </div>
+      <input type="range" id="lyricOffset" min="-1000" max="1000" step="50">
+      <p class="sub">歌词比声音快就调正（延后），慢就调负（提前）。只作用于桌面窗。</p>
+    </section>
+
     <section class="row">
       <label class="check">
         <input type="checkbox" id="showTranslation">

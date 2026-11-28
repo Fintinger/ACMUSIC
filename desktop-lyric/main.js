@@ -45,6 +45,9 @@ const DEFAULTS = {
   bounds: null,
   locked: false,
   style: { ...DEFAULT_STYLE },
+  // 歌词时间轴偏移（毫秒）。正值 = 歌词延后，负值 = 歌词提前。
+  // 存在顶层而不是 style 里：它是"同步"参数，不是外观。
+  lyricOffset: 0,
 }
 
 let win = null
@@ -98,6 +101,7 @@ function loadSettings() {
     bounds: saved.bounds || null,
     locked: !!saved.locked,
     style: normalizeStyle({ ...legacy, ...(saved.style || {}) }),
+    lyricOffset: Math.round(clamp(saved.lyricOffset, -1000, 1000, 0) / 50) * 50,
   }
 }
 
@@ -207,6 +211,7 @@ function createWindow() {
     win.showInactive()
     pushState()
     pushStyle()
+    pushOffset()
     pushStatus()
     ensureOverlaySize()
   })
@@ -219,6 +224,7 @@ function createWindow() {
     pushState()
     pushTick()
     pushStyle()
+    pushOffset()
     pushStatus()
   })
 
@@ -321,6 +327,15 @@ function pushStyle() {
   sendToOverlay('style', settings.style)
   if (settingsWin && !settingsWin.isDestroyed()) {
     settingsWin.webContents.send('style', settings.style)
+  }
+}
+
+/** 歌词偏移，两个窗口都要知道（面板滑杆 + 歌词窗计算时间） */
+function pushOffset() {
+  const payload = { ms: settings.lyricOffset }
+  sendToOverlay('offset', payload)
+  if (settingsWin && !settingsWin.isDestroyed()) {
+    settingsWin.webContents.send('offset', payload)
   }
 }
 
@@ -488,7 +503,7 @@ function openSettingsWindow() {
   }
   const { workArea } = screen.getPrimaryDisplay()
   const width = 380
-  const height = 680
+  const height = 760
   settingsWin = new BrowserWindow({
     width,
     height,
@@ -513,7 +528,10 @@ function openSettingsWindow() {
   })
   settingsWin.setMenu(null)
   settingsWin.loadFile(path.join(__dirname, 'settings.html'))
-  settingsWin.once('ready-to-show', () => settingsWin.show())
+  settingsWin.once('ready-to-show', () => {
+    settingsWin.show()
+    pushOffset()
+  })
   settingsWin.on('closed', () => { settingsWin = null })
 }
 
@@ -546,7 +564,17 @@ ipcMain.on('close', () => {
 })
 
 // ---- 样式 ----
-ipcMain.handle('get-settings', () => ({ style: settings.style, locked: !!settings.locked }))
+ipcMain.handle('get-settings', () => ({
+  style: settings.style,
+  locked: !!settings.locked,
+  lyricOffset: settings.lyricOffset,
+}))
+
+ipcMain.on('update-offset', (_e, ms) => {
+  settings.lyricOffset = Math.round(clamp(ms, -1000, 1000, 0) / 50) * 50
+  saveSettings()
+  pushOffset()
+})
 
 ipcMain.on('update-style', (_e, patch) => {
   if (!patch || typeof patch !== 'object') return

@@ -19,6 +19,13 @@ export default {
         apiRepo: 'https://github.com/neteasecloudmusicapienhanced/api-enhanced',
         apiDocs: 'https://docs-neteasecloudmusicapi.focalors.ltd'
     },
+    // 桌面歌词伴生组件（desktop-lyric/，Electron 小进程，透明置顶那套）
+    desktopLyric: {
+        // 发布到 Releases 后换成具体资源地址；现在指向 Releases 页
+        downloadUrl: 'https://github.com/Fintinger/ACMUSIC/releases',
+        // 本地 WebSocket 端口，必须和 desktop-lyric/main.js 的 PORT 一致
+        port: 3721
+    },
     api: {
         // ACMUSIC 自部署 API Gateway（环境变量覆盖，勿硬编码）
         baseURL: process.env.VUE_APP_API_BASE_URL,

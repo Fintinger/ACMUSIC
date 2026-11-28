@@ -19,8 +19,10 @@ contextBridge.exposeInMainWorld('acdl', {
 
   // 样式（两边都收）
   onStyle: (cb) => ipcRenderer.on('style', (_e, style) => cb(style)),
+  onOffset: (cb) => ipcRenderer.on('offset', (_e, payload) => cb(payload)),
   getSettings: () => ipcRenderer.invoke('get-settings'),
   updateStyle: (patch) => ipcRenderer.send('update-style', patch),
+  updateOffset: (ms) => ipcRenderer.send('update-offset', ms),
   resetStyle: () => ipcRenderer.send('reset-style'),
 
   // 样式面板
