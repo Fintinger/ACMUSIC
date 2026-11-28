@@ -22,21 +22,39 @@ const { WebSocketServer } = require('ws')
 const PORT = Number(process.env.ACDL_PORT || 3721)
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json')
 
+/**
+ * 样式默认值。面板（settings.html）和歌词窗（overlay.js）共用这一份 schema：
+ * 主进程是唯一的状态源，面板只发 patch，歌词窗只负责把值落到 CSS 变量上。
+ */
+const DEFAULT_STYLE = {
+  // 排版
+  fontSize: 1,            // 0.7 – 1.6 倍
+  fontFamily: 'system',   // system | hei | kai | song | mono
+  lines: 2,               // 1 | 2 | 3（当前 / 当前+下一句 / 上一句+当前+下一句）
+  align: 'center',        // center | left
+  showTranslation: true,
+  // 外观
+  background: 'none',     // none | soft | pill
+  bgOpacity: 0.55,        // 0.15 – 0.95，只有 soft / pill 才有意义
+  accentMode: 'theme',    // theme = 跟网页主题色；custom = 用下面的色值
+  accentColor: '#8a7ef2',
+  shadow: 1,              // 0.4 – 2 倍，文字投影强度（透明窗上只能用不透明色）
+}
+
 const DEFAULTS = {
   bounds: null,
   locked: false,
-  // none = 纯透明（字直接浮在桌面）；pill = 一层淡黑底，浅色壁纸下更好读
-  background: 'none',
-  fontSize: 1,
+  style: { ...DEFAULT_STYLE },
 }
 
 let win = null
+let settingsWin = null
 let tray = null
 let wss = null
 let httpServer = null
 let quitting = false
 
-let settings = { ...DEFAULTS }
+let settings = { ...DEFAULTS, style: { ...DEFAULT_STYLE } }
 
 /** 当前推送状态的网页连接（同时只认最后一个 hello 的） */
 let publisher = null
@@ -45,12 +63,40 @@ const state = { track: null, lines: [], accent: '', position: null }
 
 /* ------------------------------------------------------------------ 设置 */
 
+function clamp(n, min, max, fallback) {
+  const v = Number(n)
+  if (!isFinite(v)) return fallback
+  return Math.min(max, Math.max(min, v))
+}
+
+/** 把外部传进来的 style 收敛回合法范围（面板拖太快 / 手改配置文件都会用到） */
+function normalizeStyle(s) {
+  const out = { ...DEFAULT_STYLE, ...(s || {}) }
+  out.fontSize = Math.round(clamp(out.fontSize, 0.7, 1.6, 1) * 100) / 100
+  out.bgOpacity = Math.round(clamp(out.bgOpacity, 0.15, 0.95, 0.55) * 100) / 100
+  out.shadow = Math.round(clamp(out.shadow, 0.4, 2, 1) * 10) / 10
+  out.lines = [1, 2, 3].indexOf(Number(out.lines)) >= 0 ? Number(out.lines) : 2
+  out.fontFamily = ['system', 'hei', 'kai', 'song', 'mono'].indexOf(out.fontFamily) >= 0 ? out.fontFamily : 'system'
+  out.align = out.align === 'left' ? 'left' : 'center'
+  out.background = ['soft', 'pill'].indexOf(out.background) >= 0 ? out.background : 'none'
+  out.accentMode = out.accentMode === 'custom' ? 'custom' : 'theme'
+  out.accentColor = /^#[0-9a-fA-F]{6}$/.test(String(out.accentColor || '')) ? String(out.accentColor) : DEFAULT_STYLE.accentColor
+  out.showTranslation = out.showTranslation !== false
+  return out
+}
+
 function loadSettings() {
-  try {
-    const raw = fs.readFileSync(SETTINGS_FILE, 'utf8')
-    const saved = JSON.parse(raw)
-    settings = { ...DEFAULTS, ...saved }
-  } catch (e) { /* 首次运行没有配置文件 */ }
+  let saved = {}
+  try { saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {} } catch (e) { /* 首次运行 */ }
+  // 旧版本是扁平的 {background, fontSize}，一起并进来，别让老用户掉配置
+  const legacy = {}
+  if (typeof saved.background === 'string') legacy.background = saved.background === 'pill' ? 'pill' : 'none'
+  if (typeof saved.fontSize === 'number') legacy.fontSize = saved.fontSize
+  settings = {
+    bounds: saved.bounds || null,
+    locked: !!saved.locked,
+    style: normalizeStyle({ ...legacy, ...(saved.style || {}) }),
+  }
 }
 
 let saveTimer = null
@@ -63,6 +109,7 @@ function saveSettings() {
     } catch (e) { /* 存不下就算了，不影响显示 */ }
   }, 300)
 }
+
 
 /* ------------------------------------------------------------------ 窗口 */
 
@@ -131,7 +178,9 @@ function createWindow() {
     // showInactive：不抢用户当前窗口的焦点
     win.showInactive()
     pushState()
+    pushStyle()
     pushStatus()
+    ensureOverlaySize()
   })
 
   win.on('moved', persistBounds)
@@ -141,6 +190,7 @@ function createWindow() {
   win.webContents.on('did-finish-load', () => {
     pushState()
     pushTick()
+    pushStyle()
     pushStatus()
   })
 
@@ -177,6 +227,21 @@ function persistBounds() {
   }, 400)
 }
 
+/**
+ * 行数/字号调大后窗口可能装不下（会裁掉上一句或翻译），这里只做「不够就长高」，
+ * 不主动缩——用户自己拖过的尺寸要保留。
+ */
+function ensureOverlaySize() {
+  if (!win || win.isDestroyed()) return
+  const st = settings.style
+  const lineH = 34 * st.fontSize * 1.24
+  const transH = st.showTranslation ? 17 * st.fontSize * 1.5 : 0
+  const count = st.lines === 1 ? 1 : st.lines === 2 ? 2 : 3
+  const need = Math.ceil(24 + count * lineH + transH + 16)
+  const b = win.getBounds()
+  if (b.height < need) win.setBounds({ x: b.x, y: b.y - (need - b.height), width: b.width, height: need })
+}
+
 /* ------------------------------------------------------------------ 锁定 */
 
 function applyLock(locked, opts) {
@@ -203,9 +268,15 @@ function pushState() {
     track: state.track,
     lines: state.lines,
     accent: state.accent,
-    background: settings.background,
-    fontSize: settings.fontSize,
   })
+}
+
+/** 样式是独立一条通道：面板一拖就推，不用等歌词/进度变化 */
+function pushStyle() {
+  sendToOverlay('style', settings.style)
+  if (settingsWin && !settingsWin.isDestroyed()) {
+    settingsWin.webContents.send('style', settings.style)
+  }
 }
 
 function pushTick() {
@@ -336,19 +407,9 @@ function updateTrayMenu() {
       click: (item) => applyLock(item.checked),
     },
     {
-      label: '背景',
-      submenu: [
-        { label: '无（纯透明）', type: 'radio', checked: settings.background === 'none', click: () => setBackground('none') },
-        { label: '淡黑底', type: 'radio', checked: settings.background === 'pill', click: () => setBackground('pill') },
-      ],
-    },
-    {
-      label: '字号',
-      submenu: [
-        { label: '小', type: 'radio', checked: settings.fontSize === 0.8, click: () => setFontSize(0.8) },
-        { label: '中', type: 'radio', checked: settings.fontSize === 1, click: () => setFontSize(1) },
-        { label: '大', type: 'radio', checked: settings.fontSize === 1.28, click: () => setFontSize(1.28) },
-      ],
+      label: '样式设置…',
+      accelerator: 'Ctrl+Alt+S',
+      click: () => openSettingsWindow(),
     },
     { type: 'separator' },
     { label: publisher ? '网页已连接' : '等待网页连接…', enabled: false },
@@ -359,18 +420,47 @@ function updateTrayMenu() {
   tray.setToolTip(publisher ? 'ACMUSIC 桌面歌词（已连接）' : 'ACMUSIC 桌面歌词（等待网页连接）')
 }
 
-function setBackground(v) {
-  settings.background = v
-  saveSettings()
-  pushState()
-  updateTrayMenu()
-}
+/* ------------------------------------------------------------------ 样式面板 */
 
-function setFontSize(v) {
-  settings.fontSize = v
-  saveSettings()
-  pushState()
-  updateTrayMenu()
+/**
+ * 样式面板：独立一个不透明窗口，改一下立刻同步到歌词窗（歌词窗本身就是预览）。
+ * 面板不做预览画布——用户在桌面上看真的那句歌词，比看一个假预览准。
+ */
+function openSettingsWindow() {
+  if (settingsWin && !settingsWin.isDestroyed()) {
+    settingsWin.show()
+    settingsWin.focus()
+    return
+  }
+  const { workArea } = screen.getPrimaryDisplay()
+  const width = 380
+  const height = 680
+  settingsWin = new BrowserWindow({
+    width,
+    height,
+    x: Math.round(workArea.x + workArea.width - width - 48),
+    y: Math.round(workArea.y + Math.max(24, (workArea.height - height) / 2)),
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: false,
+    // 面板要一直浮在浏览器上面，不然调两下就点到网页后面去了
+    alwaysOnTop: true,
+    backgroundColor: '#15171f',
+    show: false,
+    title: '桌面歌词样式',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  })
+  settingsWin.setMenu(null)
+  settingsWin.loadFile(path.join(__dirname, 'settings.html'))
+  settingsWin.once('ready-to-show', () => settingsWin.show())
+  settingsWin.on('closed', () => { settingsWin = null })
 }
 
 function createTray() {
@@ -401,6 +491,29 @@ ipcMain.on('close', () => {
   updateTrayMenu()
 })
 
+// ---- 样式 ----
+ipcMain.handle('get-settings', () => ({ style: settings.style, locked: !!settings.locked }))
+
+ipcMain.on('update-style', (_e, patch) => {
+  if (!patch || typeof patch !== 'object') return
+  settings.style = normalizeStyle({ ...settings.style, ...patch })
+  saveSettings()
+  pushStyle()
+  ensureOverlaySize()
+})
+
+ipcMain.on('reset-style', () => {
+  settings.style = { ...DEFAULT_STYLE }
+  saveSettings()
+  pushStyle()
+  ensureOverlaySize()
+})
+
+ipcMain.on('open-settings', () => openSettingsWindow())
+ipcMain.on('close-settings', () => {
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.close()
+})
+
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
@@ -415,6 +528,7 @@ if (!gotLock) {
     startBridge()
     createTray()
     globalShortcut.register('Control+Alt+L', () => applyLock(!settings.locked))
+    globalShortcut.register('Control+Alt+S', () => openSettingsWindow())
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()

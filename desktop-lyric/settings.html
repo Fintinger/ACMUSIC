@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>桌面歌词样式</title>
+<link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <header class="titlebar">
+    <span class="title">桌面歌词样式</span>
+    <button id="btn-close" class="close" type="button" title="关闭">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M6 6l12 12M18 6L6 18"/>
+      </svg>
+    </button>
+  </header>
+
+  <main class="body">
+    <section class="row">
+      <div class="label"><span>字号</span><b id="v-fontSize">1.00×</b></div>
+      <input type="range" id="fontSize" min="0.7" max="1.6" step="0.05">
+    </section>
+
+    <section class="row">
+      <div class="label"><span>字体</span></div>
+      <div class="seg" data-key="fontFamily">
+        <button type="button" data-v="system">默认</button>
+        <button type="button" data-v="hei">黑体</button>
+        <button type="button" data-v="kai">楷体</button>
+        <button type="button" data-v="song">宋体</button>
+        <button type="button" data-v="mono">等宽</button>
+      </div>
+    </section>
+
+    <section class="row">
+      <div class="label"><span>显示行数</span></div>
+      <div class="seg" data-key="lines">
+        <button type="button" data-v="1">单行</button>
+        <button type="button" data-v="2">双行</button>
+        <button type="button" data-v="3">三行</button>
+      </div>
+    </section>
+
+    <section class="row">
+      <div class="label"><span>对齐</span></div>
+      <div class="seg" data-key="align">
+        <button type="button" data-v="center">居中</button>
+        <button type="button" data-v="left">左对齐</button>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <section class="row">
+      <div class="label"><span>背景</span></div>
+      <div class="seg" data-key="background">
+        <button type="button" data-v="none">无</button>
+        <button type="button" data-v="soft">淡黑</button>
+        <button type="button" data-v="pill">卡片</button>
+      </div>
+    </section>
+
+    <section class="row" id="row-bgOpacity">
+      <div class="label"><span>背景浓度</span><b id="v-bgOpacity">55%</b></div>
+      <input type="range" id="bgOpacity" min="0.15" max="0.95" step="0.05">
+    </section>
+
+    <section class="row">
+      <div class="label"><span>主色</span></div>
+      <div class="swatches" id="swatches">
+        <button type="button" class="sw theme" data-accent="theme" title="跟随网页主题色">主题</button>
+        <button type="button" class="sw" data-accent="#8a7ef2" style="--c:#8a7ef2"></button>
+        <button type="button" class="sw" data-accent="#5eead4" style="--c:#5eead4"></button>
+        <button type="button" class="sw" data-accent="#f472b6" style="--c:#f472b6"></button>
+        <button type="button" class="sw" data-accent="#fbbf24" style="--c:#fbbf24"></button>
+        <button type="button" class="sw" data-accent="#ffffff" style="--c:#ffffff"></button>
+      </div>
+    </section>
+
+    <section class="row">
+      <div class="label"><span>文字投影</span><b id="v-shadow">100%</b></div>
+      <input type="range" id="shadow" min="0.4" max="2" step="0.1">
+    </section>
+
+    <section class="row">
+      <label class="check">
+        <input type="checkbox" id="showTranslation">
+        <span>显示翻译</span>
+      </label>
+    </section>
+
+    <p class="hint">改完立刻生效，歌词窗就是预览。位置和大小直接拖歌词窗即可。</p>
+  </main>
+
+  <footer class="footer">
+    <button id="btn-reset" class="ghost" type="button">恢复默认</button>
+    <button id="btn-lock" class="primary" type="button">锁定歌词</button>
+  </footer>
+
+  <script src="settings.js"></script>
+</body>
+</html>

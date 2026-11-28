@@ -1,0 +1,242 @@
+/* 样式面板：一个普通的不透明窗口，走和主站同一套深色语言 */
+:root {
+  --bg: #15171f;
+  --panel: #1b1e28;
+  --line: rgba(255, 255, 255, 0.08);
+  --text: #e8eaf2;
+  --muted: rgba(232, 234, 242, 0.5);
+  --accent: #8685ef;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  font-size: 13px;
+  user-select: none;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------------- 标题栏 ---------------- */
+.titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--line);
+  -webkit-app-region: drag;
+  flex: 0 0 auto;
+}
+
+.titlebar .title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.close:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+
+/* ---------------- 内容 ---------------- */
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 16px 10px;
+}
+
+.body::-webkit-scrollbar { width: 8px; }
+.body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 4px; }
+
+.row {
+  padding: 8px 0;
+}
+
+.label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.label b {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line);
+}
+
+/* 分段按钮 */
+.seg {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.seg button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.seg button:hover { color: var(--text); }
+
+.seg button.is-on {
+  background: rgba(var(--accent-rgb, 134, 133, 239), 0.22);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(134, 133, 239, 0.5);
+}
+
+/* 滑块 */
+input[type="range"] {
+  width: 100%;
+  height: 4px;
+  margin: 4px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* 主色 */
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sw {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--c);
+  cursor: pointer;
+  position: relative;
+  transition: transform 120ms ease;
+}
+
+.sw:hover { transform: scale(1.08); }
+
+.sw.is-on::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+}
+
+.sw.theme {
+  width: auto;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sw.theme.is-on { color: #fff; }
+
+/* 复选框 */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.check input { accent-color: var(--accent); width: 15px; height: 15px; }
+
+.hint {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* 背景为「无」时，浓度滑块没意义 */
+.row.is-disabled { opacity: 0.38; pointer-events: none; }
+
+/* ---------------- 底栏 ---------------- */
+.footer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+
+.footer button {
+  height: 34px;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 140ms ease, opacity 140ms ease;
+}
+
+.ghost {
+  flex: 0 0 auto;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+}
+
+.ghost:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+
+.primary {
+  flex: 1 1 auto;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.primary:hover { filter: brightness(1.08); }

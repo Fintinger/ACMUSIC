@@ -2,13 +2,18 @@
 /**
  * 桌面歌词渲染层
  *
+ * 两条数据流：
+ *   state  —— 歌 / 歌词（换歌、歌词接口回来时才变）
+ *   style  —— 样式（面板一拖就推）
+ *
  * 关键决定：**进度插值放在这里做**。
  * 网页端的 timeupdate 只有约 4Hz，直接拿它驱动逐字高亮会一跳一跳；所以网页只负责
- * 每帧报一次「我在 12.34s、正在放、倍速 1」，这里用 requestAnimationFrame 自己
- * 往后推时间。网页断流超过 STALE_MS 就自动停在最后一帧，不会越跑越偏。
+ * 报一次「我在 12.34s、正在放、倍速 1」，这里用 requestAnimationFrame 自己往后推。
+ * 网页断流超过 STALE_MS 就自动停在最后一帧，不会越跑越偏。
  */
 const $ = (id) => document.getElementById(id)
 
+const elPrev = $('line-prev')
 const elCur = $('line-current')
 const elTr = $('line-trans')
 const elNext = $('line-next')
@@ -16,9 +21,18 @@ const elBadge = $('badge')
 
 const STALE_MS = 1500
 
+const FONTS = {
+  system: '"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif',
+  hei: '"Microsoft YaHei","PingFang SC","Source Han Sans SC","Noto Sans CJK SC",sans-serif',
+  kai: '"KaiTi","STKaiti","楷体",serif',
+  song: '"SimSun","Songti SC","宋体",serif',
+  mono: '"Cascadia Mono","Consolas","Sarasa Mono SC",monospace',
+}
+
+let style = null
+let themeAccent = '#8685ef'
 let lines = []
 let pos = null // { time, playing, rate, at }
-let accent = '#8685ef'
 let background = 'none'
 let fontSize = 1
 
@@ -36,6 +50,12 @@ function accentCss(v) {
   // 网页端传的是 CSS 变量 --theme-accent-rgb 的裸值：「134, 133, 239」
   if (/^[\d.,\s]+$/.test(s)) return `rgb(${s})`
   return s
+}
+
+/** 实际生效的高亮色：主题色 or 面板里选的固定色 */
+function resolveAccent() {
+  if (style && style.accentMode === 'custom') return style.accentColor || '#8685ef'
+  return themeAccent
 }
 
 function currentTime() {
@@ -76,6 +96,16 @@ function nextLineText(idx) {
   return ''
 }
 
+/** 上一句有内容的行 */
+function prevLineText(idx) {
+  for (let i = idx - 1; i >= 0; i--) {
+    const text = lineText(lines[i])
+    if (text) return text
+    if (idx - i > 1) break
+  }
+  return ''
+}
+
 /* ------------------------------------------------------------------ 渲染 */
 
 function buildLine(idx) {
@@ -92,6 +122,7 @@ function buildLine(idx) {
     ph.textContent = lines.length ? '♪' : '等待 ACMUSIC 推送…'
     elCur.appendChild(ph)
     elTr.textContent = ''
+    elPrev.textContent = ''
     elNext.textContent = ''
     return
   }
@@ -120,6 +151,7 @@ function buildLine(idx) {
   }
 
   elTr.textContent = line.tr || ''
+  elPrev.textContent = prevLineText(idx)
   elNext.textContent = nextLineText(idx)
 }
 
@@ -156,20 +188,42 @@ function applyState(s) {
   if (!s) return
   lines = Array.isArray(s.lines) ? s.lines.filter((l) => l && typeof l.t === 'number') : []
   if (s.accent) {
-    accent = accentCss(s.accent)
-    document.documentElement.style.setProperty('--accent', accent)
-  }
-  if (s.background) {
-    background = s.background
-    document.body.dataset.bg = background
-  }
-  if (s.fontSize) {
-    fontSize = Number(s.fontSize) || 1
-    document.documentElement.style.setProperty('--fs', String(fontSize))
+    themeAccent = accentCss(s.accent)
+    document.documentElement.style.setProperty('--accent', resolveAccent())
   }
   // 换歌 / 换歌词：强制下一帧重建
   curIdx = -2
   buildLine(-1)
+}
+
+/**
+ * 样式（主进程推来的完整 style 对象）。
+ * 字体/尺度的变化不需要重启窗口，改 CSS 变量 + data-* 立刻生效；
+ * 只有行数变化要重建当前行（行变了 → 逐字 span 也要重建）。
+ */
+function applyStyle(st) {
+  if (!st) return
+  const prevLines = style && style.lines
+  style = st
+  const root = document.documentElement
+  root.style.setProperty('--fs', String(st.fontSize))
+  root.style.setProperty('--font', FONTS[st.fontFamily] || FONTS.system)
+  root.style.setProperty('--accent', resolveAccent())
+  root.style.setProperty('--bg-alpha', String(st.bgOpacity))
+  root.style.setProperty('--shadow-k', String(st.shadow))
+  document.body.dataset.bg = st.background
+  document.body.dataset.align = st.align
+  document.body.dataset.lines = String(st.lines)
+  document.body.dataset.tr = st.showTranslation ? '1' : '0'
+  background = st.background
+  fontSize = st.fontSize
+
+  // 行数/对齐变了才需要重排内容；纯粹拖字号只动 CSS
+  if (prevLines !== st.lines) {
+    const keep = curIdx
+    curIdx = -2
+    buildLine(keep)
+  }
 }
 
 let badgeTimer = null
@@ -193,14 +247,18 @@ function applyStatus(s) {
 
 /* ------------------------------------------------------------------ 启动 */
 
+document.body.dataset.bg = background
+document.documentElement.style.setProperty('--fs', String(fontSize))
+
 if (window.acdl) {
   window.acdl.onState(applyState)
   window.acdl.onTick((p) => { pos = p })
   window.acdl.onStatus(applyStatus)
+  window.acdl.onStyle(applyStyle)
 
+  $('btn-settings').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.openSettings() })
   $('btn-lock').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.setLock(true) })
   $('btn-close').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.close() })
 }
 
-document.body.dataset.bg = background
 requestAnimationFrame(frame)
