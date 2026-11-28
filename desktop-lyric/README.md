@@ -68,7 +68,7 @@ node demo-feed.mjs    # 另一个终端，推送《静夜思》演示歌词
 | 透明 | `transparent: true` + `backgroundColor: '#00000000'`，页面 `html/body` 必须全透明 |
 | 无边框 | `frame: false`，整块歌词区 `-webkit-app-region: drag` 拖动 |
 | 置顶 | `setAlwaysOnTop(true, 'screen-saver')` **+ 每 1s 重设一次**（Windows 上 topmost 之间仍然比谁更后，别的 topmost 窗口/无边框全屏会压上来） |
-| 不占任务栏 | `skipTaskbar: true`（Alt+Tab 里仍会出现，要彻底隐藏得再加 `WS_EX_TOOLWINDOW`，本分支没做） |
+| 不占任务栏 / Alt+Tab | `skipTaskbar: true` 只删任务栏图标；再叠一个 `type: 'toolbar'`，Windows 上会带 `WS_EX_TOOLWINDOW`（实测 exstyle `0x88`），Alt+Tab 里也看不见了 |
 | 鼠标穿透 | `setIgnoreMouseEvents(true, { forward: true })`，实测 exstyle 变成 `0x80028`（TOPMOST｜TRANSPARENT｜LAYERED），点击落到桌面 |
 | 锁定开关 | 托盘菜单 / `Ctrl+Alt+L` / 悬浮工具栏的锁按钮 |
 | 样式面板 | 独立窗口（380×680，`alwaysOnTop`），托盘 / `Ctrl+Alt+S` / 悬浮齿轮打开 |
@@ -157,10 +157,9 @@ node demo-feed.mjs    # 另一个终端，推送《静夜思》演示歌词
    （`https://music.archai.space`）首次连 `ws://127.0.0.1` 会弹授权；本地开发
    （`http://localhost:8080`）属于同区，不弹。
 2. **端口固定 3721**：被占用时启动会报错，可用 `ACDL_PORT` 改（网页端要同步）。
-3. **Alt+Tab 里能看到歌词窗**：`skipTaskbar` 只删任务栏图标。
-4. **独占全屏游戏之上盖不住**：真独占全屏绕过 DWM，任何 overlay 都画不上去；无边框全屏可以。
-5. 只有 Windows 验证过；macOS/Linux 的透明窗行为不同，没测。
-6. 网页端断线后每 8 秒重连一次，没有上限（方便先开网页后开程序）；如果长期不用，
+3. **独占全屏游戏之上盖不住**：真独占全屏绕过 DWM，任何 overlay 都画不上去；无边框全屏可以。
+4. 只有 Windows 验证过；macOS/Linux 的透明窗行为不同，没测。
+5. 网页端断线后每 8 秒重连一次，没有上限（方便先开网页后开程序）；如果长期不用，
    建议顺手把开关关掉。
 
 ## 验证记录（本机实测）

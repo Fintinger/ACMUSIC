@@ -157,6 +157,9 @@ function createWindow() {
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,
+    // type:'toolbar' 在 Windows 上会带 WS_EX_TOOLWINDOW：
+    // 不进任务栏、也不进 Alt+Tab（只靠 skipTaskbar 是删不掉的）
+    type: 'toolbar',
     alwaysOnTop: true,
     show: false,
     title: 'ACMUSIC 桌面歌词',
