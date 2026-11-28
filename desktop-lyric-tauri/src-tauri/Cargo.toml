@@ -1,0 +1,20 @@
+[package]
+name = "acmusic-lyric"
+version = "0.1.0"
+description = "ACMUSIC 桌面歌词 · Tauri 对照实现"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros"] }
+tokio-tungstenite = "0.24"
+futures-util = "0.3"
+
+# 透明 + 置顶的窗口在 Windows 上要用到 WebView2；Tauri 会自动处理。
+# 若要「盖住任务栏」那档层级（Electron 的 screen-saver），Tauri 没有现成 API，
+# 需要自己 SetWindowPos(HWND_TOPMOST) —— 见 README「已知差异」。
