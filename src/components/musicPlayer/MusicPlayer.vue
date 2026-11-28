@@ -92,6 +92,18 @@
             <span :class="{ active: rightTab === 'info' }" @click="rightTab = 'info'"><BaseIcon name="disc"/> 歌曲信息</span>
             <span :class="{ active: rightTab === 'tracks' }" @click="rightTab = 'tracks'"><BaseIcon name="play"/> 相似歌曲</span>
             <span :class="{ active: rightTab === 'playlist' }" @click="rightTab = 'playlist'"><BaseIcon name="list"/> 相似歌单</span>
+            <!-- 桌面歌词：需要本机跑 desktop-lyric/ 那个伴生小窗，连不上时只提示不报错 -->
+            <button
+                type="button"
+                class="dlToggle"
+                :class="{ 'is-on': desktopLyricOn }"
+                :title="desktopLyricTitle"
+                :aria-pressed="desktopLyricOn"
+                aria-label="桌面歌词"
+                @click="toggleDesktopLyric"
+            >
+              <BaseIcon name="desktopLyric" :size="17"/>
+            </button>
           </div>
           <div class="rightContent">
             <div v-show="rightTab === 'lyric'" class="tabPanel">
@@ -152,6 +164,8 @@ import SongInfoPanel from "@/components/musicPlayer/SongInfoPanel";
 import CommentLayout from "@/components/layout/CommentLayout";
 import { buildBackground } from "@/utils/colorExtractor";
 import { parseLyricData, parseLrcText, findActiveIndex, findActiveWord } from "@/utils/lyric";
+// 桌面歌词伴生小窗（见 desktop-lyric/）。没装的时候所有调用都是空操作。
+import * as desktopLyric from "@/utils/desktopLyric";
 import config from "@/config";
 import * as tracksApi from "@/api/Tracks";
 import { isLoggedIn } from "@/utils/auth";
@@ -193,6 +207,12 @@ export default {
       colorSongId: null,
       // 当前歌曲的全站红心总数（/song/red/count），0 表示还没取到
       likedTotal: 0,
+      // 桌面歌词：开关只决定「要不要尝试连本地 ws」，连不上不影响播放
+      desktopLyricOn: false,
+      desktopLyricStatus: 'idle',
+      desktopLyricSupported: false,
+      dlOffStatus: null,
+      dlOffCommand: null,
     }
   },
   computed: {
@@ -238,6 +258,18 @@ export default {
     bufferPercent() { return this.duration ? (this.bufferedTime / this.duration) * 100 : 0 },
     // 直接订阅 Core 的响应式状态，乐观更新与失败回滚同步显示。
     isLiked() { return this.coreReady ? this.$refs.pgPanel.isLiked : false },
+    /**
+     * 桌面歌词按钮的 tooltip：把「没装组件」和「装了但连不上」分开说，
+     * 否则用户点完没反应会以为是网站坏了。
+     */
+    desktopLyricTitle() {
+      if (!this.desktopLyricSupported) return '桌面歌词（当前浏览器不支持连接本地组件）'
+      if (!this.desktopLyricOn) return '桌面歌词'
+      if (this.desktopLyricStatus === 'connected') return '桌面歌词已开启（点击关闭）'
+      if (this.desktopLyricStatus === 'connecting') return '正在连接桌面歌词组件…'
+      if (this.desktopLyricStatus === 'offline') return '未检测到桌面歌词组件，点击重试'
+      return '桌面歌词'
+    },
     /** 红心旁的数字：`227w+`（万以下直接给原数）。
      *  不用接口的 countDesc —— 它是粗分档，682 万会被描述成 "100w+"。 */
     likedTotalText() {
@@ -257,6 +289,7 @@ export default {
       if (!id) return
       this.resolveSongMv(this.currentSong)
       this.fetchLikedTotal(id)
+      desktopLyric.setTrack(this._dlTrack())
     },
     timeNow(val) { this.needUpdate(val) },
     rightTab() { this._rememberUi() },
@@ -435,6 +468,8 @@ export default {
         if (seq !== this.lyricSeq) return
         this.lyric = rows
         this.lyricLoading = false
+        // 桌面歌词窗同步一份（没开启时是空操作）
+        desktopLyric.setLyrics(rows)
         this.lastActiveIdx = -1
         // 新歌词的第一句可能十几秒后才出现，needUpdate 那时才会滚动；
         // 不在这里归零就会停在上一首滚到的位置，看起来像歌词串了
@@ -456,6 +491,78 @@ export default {
       }).catch(() => legacy())
     },
     timeUpdate(t) { this.timeNow = t * 1 },
+
+    /* ---------------- 桌面歌词（伴生小窗，见 desktop-lyric/） ---------------- */
+
+    /**
+     * 当前歌曲 → 桌面窗要的元信息。
+     * 桌面窗不碰任何接口，歌名/歌手只用来显示，歌词由网页推过去。
+     */
+    _dlTrack() {
+      const s = this.currentSong || {}
+      if (!s.id) return null
+      return {
+        id: s.id,
+        name: this.songName,
+        artists: this.artistNames,
+        album: this.albumName,
+        cover: this.coverUrl || '',
+        duration: Math.round(this.duration || 0),
+      }
+    },
+
+    toggleDesktopLyric() {
+      if (!desktopLyric.isSupported()) {
+        this.$message({ message: '当前浏览器不支持连接本地桌面歌词组件', type: 'warning' })
+        return
+      }
+      // 关：直接断开，桌面窗会停在最后一帧
+      if (this.desktopLyricOn) {
+        desktopLyric.disable()
+        this.desktopLyricOn = false
+        return
+      }
+      this.desktopLyricOn = true
+      desktopLyric.enable()
+      // 先把现状灌一遍：用户很可能是在歌已经放到一半时点的
+      desktopLyric.setTrack(this._dlTrack())
+      if (this.lyric.length) desktopLyric.setLyrics(this.lyric)
+      const p = this.$refs.pgPanel
+      desktopLyric.setPosition(
+        Number(this.timeNow) || 0,
+        this.isPlaying,
+        (p && p.sel && p.sel.playbackRate) || 1
+      )
+      // 连不上是常态（没装组件），只提示一次，不弹错误打断播放
+      setTimeout(() => {
+        if (this.desktopLyricOn && this.desktopLyricStatus !== 'connected') {
+          this.$message({
+            message: '没找到桌面歌词组件：先在 desktop-lyric/ 里 npm install && npm start',
+            type: 'info',
+            duration: 6000,
+            showClose: true,
+          })
+        }
+      }, 2600)
+    },
+
+    /** 桌面窗上的按钮：播放器始终归网页，这里只转发动作 */
+    _handleDesktopLyricCommand(msg) {
+      if (!msg || !msg.action) return
+      switch (msg.action) {
+        case 'playpause': this.togglePlay(); break
+        case 'next': this.nextTrack(); break
+        case 'prev': this.prevTrack(); break
+        case 'seek': {
+          const p = this.$refs.pgPanel
+          const v = Number(msg.value)
+          if (p && p.sel && isFinite(v)) p.sel.currentTime = Math.max(0, v)
+          break
+        }
+        default: break
+      }
+    },
+
     lyricClick(t) {
       const panel = this.$refs.pgPanel
       if (!panel) return
@@ -662,9 +769,17 @@ export default {
     this.$refs.pgPanel.$on('getSimi', this.concurrentRequestsGetSimi)
     this.coreReady = true
     this._restoreUi()
+    // 桌面歌词：先挂状态/命令监听，再恢复上次的开关（恢复时可能立刻开始连接）
+    this.desktopLyricSupported = desktopLyric.isSupported()
+    this.dlOffStatus = desktopLyric.onStatus((s) => { this.desktopLyricStatus = s })
+    this.dlOffCommand = desktopLyric.onCommand((msg) => this._handleDesktopLyricCommand(msg))
+    this.desktopLyricOn = desktopLyric.restore()
+    this.desktopLyricStatus = desktopLyric.getStatus()
   },
   beforeDestroy() {
     if (this.scrollObserver) this.scrollObserver.disconnect()
+    if (this.dlOffStatus) this.dlOffStatus()
+    if (this.dlOffCommand) this.dlOffCommand()
   }
 }
 </script>
@@ -1169,5 +1284,29 @@ export default {
     .controlsRow .playBtn { width: 56px; height: 56px; }
     .lyricsScroll { min-height: 300px; height: 65vh; }
   }
+}
+
+/**
+ * 桌面歌词开关：放在「歌词 / 歌曲信息 / 相似歌曲 / 相似歌单」这一行的末尾。
+ * 做成图标按钮而不是第五个 tab —— 它不是内容视图，点了不切面板；开启后点亮主色。
+ */
+.playerWrapper .rightTabs .dlToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  margin-left: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--player-menu-muted);
+  cursor: pointer;
+  transition: color 180ms ease, background 180ms ease;
+  &:hover { color: var(--player-menu-text); background: rgba(255, 255, 255, .07); }
+  &.is-on { color: var(--theme-accent); }
+  &:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; }
 }
 </style>

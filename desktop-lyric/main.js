@@ -1,0 +1,434 @@
+'use strict'
+/**
+ * ACMUSIC 桌面歌词 · 伴生小窗
+ *
+ * 结构：
+ *   ┌ 网页（Chrome/Edge） ── ws://127.0.0.1:3721 ──▶ 本进程 ──IPC──▶ 渲染层
+ *
+ * 为什么是「伴生」而不是「把整站再包一层 Electron」：
+ *   - 用户继续用浏览器（登录态、扩展、书签都在），只多一个常驻小进程；
+ *   - 网页端只需要一个几十行的桥（src/utils/desktopLyric.js）；
+ *   - 窗口的透明/置顶/点透这些只有原生能做的事，集中在这里。
+ *
+ * 协议见 README.md。这里是「最小可用」版本，窗口能力参考了
+ * lyswhut/lx-music-desktop 的 src/main/modules/winLyric/main.ts。
+ */
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, globalShortcut, dialog } = require('electron')
+const path = require('path')
+const fs = require('fs')
+const http = require('http')
+const { WebSocketServer } = require('ws')
+
+const PORT = Number(process.env.ACDL_PORT || 3721)
+const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json')
+
+const DEFAULTS = {
+  bounds: null,
+  locked: false,
+  // none = 纯透明（字直接浮在桌面）；pill = 一层淡黑底，浅色壁纸下更好读
+  background: 'none',
+  fontSize: 1,
+}
+
+let win = null
+let tray = null
+let wss = null
+let httpServer = null
+let quitting = false
+
+let settings = { ...DEFAULTS }
+
+/** 当前推送状态的网页连接（同时只认最后一个 hello 的） */
+let publisher = null
+/** 最近一次完整状态：网页后连上时重放，overlay 重载时也能立刻恢复 */
+const state = { track: null, lines: [], accent: '', position: null }
+
+/* ------------------------------------------------------------------ 设置 */
+
+function loadSettings() {
+  try {
+    const raw = fs.readFileSync(SETTINGS_FILE, 'utf8')
+    const saved = JSON.parse(raw)
+    settings = { ...DEFAULTS, ...saved }
+  } catch (e) { /* 首次运行没有配置文件 */ }
+}
+
+let saveTimer = null
+function saveSettings() {
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    try {
+      fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true })
+      fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2))
+    } catch (e) { /* 存不下就算了，不影响显示 */ }
+  }, 300)
+}
+
+/* ------------------------------------------------------------------ 窗口 */
+
+function defaultBounds() {
+  const { workArea } = screen.getPrimaryDisplay()
+  const width = Math.min(900, Math.max(360, Math.round(workArea.width * 0.55)))
+  const height = 150
+  return {
+    width,
+    height,
+    x: Math.round(workArea.x + (workArea.width - width) / 2),
+    y: workArea.y + workArea.height - height - 120,
+  }
+}
+
+/** 上次的坐标可能落在已经拔掉的显示器上，按最近的显示器夹一下 */
+function clampBounds(b) {
+  if (!b || !b.width || !b.height) return defaultBounds()
+  const displays = screen.getAllDisplays()
+  const visible = displays.some(d => {
+    const w = d.workArea
+    return b.x + 80 > w.x && b.x < w.x + w.width - 80 && b.y + 40 > w.y && b.y < w.y + w.height - 40
+  })
+  if (!visible) return defaultBounds()
+  return {
+    x: Math.round(b.x),
+    y: Math.round(b.y),
+    width: Math.round(b.width),
+    height: Math.round(b.height),
+  }
+}
+
+function createWindow() {
+  const bounds = clampBounds(settings.bounds)
+  win = new BrowserWindow({
+    ...bounds,
+    // 透明 + 无边框 + 不占任务栏：桌面歌词的三个基本前提
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    roundedCorners: false,
+    resizable: true,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    title: 'ACMUSIC 桌面歌词',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      // 歌词要跟着播放进度走，后台不能把渲染层节流掉
+      backgroundThrottling: false,
+    },
+  })
+
+  win.setAlwaysOnTop(true, 'screen-saver')
+  win.setMenu(null)
+  win.setIgnoreMouseEvents(false)
+  win.loadFile(path.join(__dirname, 'overlay.html'))
+
+  win.once('ready-to-show', () => {
+    // showInactive：不抢用户当前窗口的焦点
+    win.showInactive()
+    pushState()
+    pushStatus()
+  })
+
+  win.on('moved', persistBounds)
+  win.on('resized', persistBounds)
+
+  // 渲染层重载/崩溃恢复后要把缓存状态补回去，否则会一直停在「等待推送」
+  win.webContents.on('did-finish-load', () => {
+    pushState()
+    pushTick()
+    pushStatus()
+  })
+
+  // 关窗口只隐藏，退出走托盘
+  win.on('close', (e) => {
+    if (!quitting) {
+      e.preventDefault()
+      win.hide()
+    }
+  })
+
+  applyLock(!!settings.locked, { silent: true })
+
+  /**
+   * 置顶守护：Windows 上 topmost 窗口之间仍然比谁更「后」，别的 topmost 窗口
+   * （某些播放器 / 下载器 / RDP）会盖上来，全屏无边框应用也会。单次
+   * setAlwaysOnTop 保不住，必须周期性重设——lx-music 用的也是这招。
+   */
+  const topmostTimer = setInterval(() => {
+    if (!win || win.isDestroyed() || !win.isVisible()) return
+    win.setAlwaysOnTop(true, 'screen-saver')
+  }, 1000)
+  win.on('closed', () => clearInterval(topmostTimer))
+}
+
+let boundsTimer = null
+function persistBounds() {
+  if (!win || win.isDestroyed()) return
+  clearTimeout(boundsTimer)
+  boundsTimer = setTimeout(() => {
+    if (!win || win.isDestroyed()) return
+    settings.bounds = win.getBounds()
+    saveSettings()
+  }, 400)
+}
+
+/* ------------------------------------------------------------------ 锁定 */
+
+function applyLock(locked, opts) {
+  settings.locked = !!locked
+  if (win && !win.isDestroyed()) {
+    // forward:true 让渲染层还能收到 mousemove（悬浮工具栏要用），但点击穿透到桌面
+    win.setIgnoreMouseEvents(!!locked, { forward: true })
+  }
+  if (!opts || !opts.silent) saveSettings()
+  updateTrayMenu()
+  pushStatus()
+}
+
+/* ------------------------------------------------------------------ 推送 */
+
+function sendToOverlay(channel, payload) {
+  if (win && !win.isDestroyed() && win.webContents) {
+    win.webContents.send(channel, payload)
+  }
+}
+
+function pushState() {
+  sendToOverlay('state', {
+    track: state.track,
+    lines: state.lines,
+    accent: state.accent,
+    background: settings.background,
+    fontSize: settings.fontSize,
+  })
+}
+
+function pushTick() {
+  if (!state.position) return
+  sendToOverlay('tick', state.position)
+}
+
+function pushStatus() {
+  sendToOverlay('status', { connected: !!publisher, locked: !!settings.locked })
+  updateTrayMenu()
+}
+
+/* ------------------------------------------------------------------ WS 桥 */
+
+function startBridge() {
+  httpServer = http.createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' })
+    res.end('ACMUSIC desktop-lyric bridge is running. Connect with WebSocket.\n')
+  })
+
+  wss = new WebSocketServer({ server: httpServer, maxPayload: 4 * 1024 * 1024 })
+
+  wss.on('connection', (ws) => {
+    ws.isAlive = true
+    ws.on('pong', () => { ws.isAlive = true })
+
+    ws.on('message', (raw) => {
+      let msg
+      try { msg = JSON.parse(String(raw)) } catch (e) { return }
+      if (!msg || typeof msg.type !== 'string') return
+
+      switch (msg.type) {
+        case 'hello':
+          publisher = ws
+          ws.send(JSON.stringify({ type: 'ready', overlay: !!win, locked: !!settings.locked, port: PORT }))
+          pushStatus()
+          // 网页刚连上：把断线前最后一次状态塞回去，避免歌词要等下一次切歌才出现
+          if (state.track) ws.send(JSON.stringify({ type: 'track', track: state.track, accent: state.accent }))
+          if (state.lines.length) ws.send(JSON.stringify({ type: 'lyric', lines: state.lines }))
+          if (state.position) ws.send(JSON.stringify({ type: 'position', ...state.position }))
+          break
+        case 'track':
+          state.track = msg.track || null
+          if (typeof msg.accent === 'string' && msg.accent) state.accent = msg.accent
+          pushState()
+          break
+        case 'lyric':
+          state.lines = Array.isArray(msg.lines) ? msg.lines : []
+          pushState()
+          break
+        case 'position':
+          state.position = {
+            time: Number(msg.time) || 0,
+            playing: !!msg.playing,
+            rate: Number(msg.rate) || 1,
+            at: Date.now(),
+          }
+          pushTick()
+          break
+        case 'ping':
+          break
+        default:
+          break
+      }
+    })
+
+    ws.on('close', () => {
+      if (publisher === ws) {
+        publisher = null
+        pushStatus()
+      }
+    })
+    ws.on('error', () => { /* 单连接出错不影响其它 */ })
+  })
+
+  // 半死连接清理（网页标签被强杀时不会发 close）
+  const heartbeat = setInterval(() => {
+    wss.clients.forEach((ws) => {
+      if (ws.isAlive === false) return ws.terminate()
+      ws.isAlive = false
+      try { ws.ping() } catch (e) { /* ignore */ }
+    })
+  }, 30000)
+  wss.on('close', () => clearInterval(heartbeat))
+
+  httpServer.on('error', (err) => {
+    if (err && err.code === 'EADDRINUSE') {
+      dialog.showErrorBox('端口被占用', `桌面歌词需要监听 127.0.0.1:${PORT}，但这个端口已经被别的程序占用了。\n\n可以用环境变量 ACDL_PORT 换一个端口（网页端要同步改）。`)
+      app.quit()
+      return
+    }
+    console.error('[bridge]', err)
+  })
+
+  httpServer.listen(PORT, '127.0.0.1', () => {
+    console.log(`[desktop-lyric] bridge listening on ws://127.0.0.1:${PORT}`)
+  })
+}
+
+/* ------------------------------------------------------------------ 托盘 */
+
+function trayIconPath() {
+  const ico = path.join(__dirname, 'assets', 'tray.ico')
+  if (fs.existsSync(ico)) return ico
+  const png = path.join(__dirname, 'assets', 'tray.png')
+  if (fs.existsSync(png)) return png
+  return null
+}
+
+function updateTrayMenu() {
+  if (!tray) return
+  const visible = win && !win.isDestroyed() && win.isVisible()
+  tray.setContextMenu(Menu.buildFromTemplate([
+    {
+      label: visible ? '隐藏歌词窗' : '显示歌词窗',
+      click: () => {
+        if (!win || win.isDestroyed()) return
+        visible ? win.hide() : win.showInactive()
+        updateTrayMenu()
+      },
+    },
+    { type: 'separator' },
+    {
+      label: '锁定（鼠标穿透）',
+      type: 'checkbox',
+      checked: !!settings.locked,
+      accelerator: 'Ctrl+Alt+L',
+      click: (item) => applyLock(item.checked),
+    },
+    {
+      label: '背景',
+      submenu: [
+        { label: '无（纯透明）', type: 'radio', checked: settings.background === 'none', click: () => setBackground('none') },
+        { label: '淡黑底', type: 'radio', checked: settings.background === 'pill', click: () => setBackground('pill') },
+      ],
+    },
+    {
+      label: '字号',
+      submenu: [
+        { label: '小', type: 'radio', checked: settings.fontSize === 0.8, click: () => setFontSize(0.8) },
+        { label: '中', type: 'radio', checked: settings.fontSize === 1, click: () => setFontSize(1) },
+        { label: '大', type: 'radio', checked: settings.fontSize === 1.28, click: () => setFontSize(1.28) },
+      ],
+    },
+    { type: 'separator' },
+    { label: publisher ? '网页已连接' : '等待网页连接…', enabled: false },
+    { label: `端口 ${PORT}`, enabled: false },
+    { type: 'separator' },
+    { label: '退出', click: () => { quitting = true; app.quit() } },
+  ]))
+  tray.setToolTip(publisher ? 'ACMUSIC 桌面歌词（已连接）' : 'ACMUSIC 桌面歌词（等待网页连接）')
+}
+
+function setBackground(v) {
+  settings.background = v
+  saveSettings()
+  pushState()
+  updateTrayMenu()
+}
+
+function setFontSize(v) {
+  settings.fontSize = v
+  saveSettings()
+  pushState()
+  updateTrayMenu()
+}
+
+function createTray() {
+  const icon = trayIconPath()
+  if (!icon) console.warn('[desktop-lyric] 缺少 assets/tray.ico，托盘图标会是空白（仍可从托盘菜单退出）')
+  tray = new Tray(icon ? icon : require('electron').nativeImage.createEmpty())
+  tray.setIgnoreDoubleClickEvents(true)
+  updateTrayMenu()
+  tray.on('click', () => {
+    if (!win || win.isDestroyed()) return
+    win.isVisible() ? win.hide() : win.showInactive()
+    updateTrayMenu()
+  })
+}
+
+/* ------------------------------------------------------------------ 生命周期 */
+
+ipcMain.on('cmd', (_e, action, value) => {
+  // 渲染层点按钮 → 转给网页执行（网页才是播放器的拥有者）
+  if (!publisher) return
+  try { publisher.send(JSON.stringify({ type: 'command', action, value })) } catch (e) { /* ignore */ }
+})
+
+ipcMain.on('set-lock', (_e, locked) => applyLock(!!locked))
+
+ipcMain.on('close', () => {
+  if (win && !win.isDestroyed()) win.hide()
+  updateTrayMenu()
+})
+
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (win && !win.isDestroyed()) win.showInactive()
+  })
+
+  app.whenReady().then(() => {
+    loadSettings()
+    createWindow()
+    startBridge()
+    createTray()
+    globalShortcut.register('Control+Alt+L', () => applyLock(!settings.locked))
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    })
+  })
+
+  app.on('window-all-closed', () => {
+    // 托盘还在，别退
+  })
+
+  app.on('before-quit', () => { quitting = true })
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll()
+    try { if (wss) wss.close() } catch (e) { /* ignore */ }
+    try { if (httpServer) httpServer.close() } catch (e) { /* ignore */ }
+  })
+}
