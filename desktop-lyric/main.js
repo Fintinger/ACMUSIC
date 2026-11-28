@@ -159,8 +159,9 @@ function applyZOrder() {
 }
 
 /**
- * 歌词窗宽度自适应：渲染层量出「当前这几行最长的那句」后发过来。
- * 只改宽度、保持水平中心不动，免得每次换行窗口都往左跳。
+ * 歌词窗宽度自适应：渲染层量出「整首歌最长那句」后发过来（不是逐行量，
+ * 否则每换一行窗口就变一次，左对齐时文字会左右晃）。
+ * 只改宽度：居中模式保持水平中心，左对齐模式保持左边不动。
  */
 const MIN_WIDTH = 260
 const MAX_WIDTH = 1800
@@ -173,8 +174,14 @@ function fitWidth(px) {
   const maxW = Math.min(MAX_WIDTH, work.width)
   const width = Math.round(Math.min(maxW, Math.max(MIN_WIDTH, Number(px) || MIN_WIDTH)))
   if (Math.abs(width - b.width) < 8) return
-  const centerX = b.x + b.width / 2
-  const x = Math.round(Math.min(Math.max(centerX - width / 2, work.x), work.x + work.width - width))
+  const leftAligned = settings.style && settings.style.align === 'left'
+  let x
+  if (leftAligned) {
+    x = b.x
+  } else {
+    x = Math.round(b.x + b.width / 2 - width / 2)
+  }
+  x = Math.round(Math.min(Math.max(x, work.x), Math.max(work.x, work.x + work.width - width)))
   win.setBounds({ x, y: b.y, width, height: b.height })
 }
 
@@ -216,7 +223,7 @@ function normalizeStyle(s) {
   out.accentColor = /^#[0-9a-fA-F]{6}$/.test(String(out.accentColor || '')) ? String(out.accentColor) : DEFAULT_STYLE.accentColor
   // 正文色：留空表示默认白；非法值也回落到空
   out.textColor = /^#[0-9a-fA-F]{6}$/.test(String(out.textColor || '')) ? String(out.textColor) : ''
-  out.theme = ['classic', 'outline', 'soft', 'minimal'].indexOf(out.theme) >= 0 ? out.theme : 'classic'
+  out.theme = ['classic', 'outline', 'soft', 'minimal', 'fill'].indexOf(out.theme) >= 0 ? out.theme : 'classic'
   out.showTranslation = out.showTranslation !== false
   return out
 }

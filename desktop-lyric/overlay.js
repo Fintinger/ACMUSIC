@@ -124,22 +124,39 @@ function measureWidth(text, kind) {
 }
 
 let fitTimer = null
-/** 行/样式变化后节流一下再报给主进程，由它居中改宽度 */
+/** 整首歌里最长那一行的宽度：按"整首"算，而不是逐行算，换行时窗口就不会左右晃 */
+let songMaxWidth = 0
+let songWidthDirty = true
+
+function computeSongWidth() {
+  let max = 0
+  for (let i = 0; i < lines.length; i++) {
+    const text = lineText(lines[i])
+    if (text) {
+      const w = measureWidth(text, 'cur')
+      if (w > max) max = w
+    }
+    if (lines[i].tr) {
+      const tw = measureWidth(lines[i].tr, 'trans')
+      if (tw > max) max = tw
+    }
+  }
+  songMaxWidth = max
+  songWidthDirty = false
+}
+
+/** 歌词/样式变化后节流一下再报给主进程，由它居中（或按左对齐）改宽度 */
 function scheduleFit() {
   clearTimeout(fitTimer)
   fitTimer = setTimeout(() => {
     if (!window.acdl) return
-    const lines3 = !style || style.lines === 3
-    const showTr = !style || style.showTranslation !== false
-    const single = style && style.lines === 1
-    const parts = []
-    if (lines3) parts.push(measureWidth(elPrev.textContent, 'prev'))
-    parts.push(measureWidth(elCur.textContent, 'cur'))
-    if (showTr) parts.push(measureWidth(elTr.textContent, 'trans'))
-    if (!single) parts.push(measureWidth(elNext.textContent, 'next'))
-    const widest = Math.max.apply(null, parts.concat([0]))
+    if (songWidthDirty) computeSongWidth()
+    if (!songMaxWidth) {
+      window.acdl.fitWidth(0)
+      return
+    }
     // 左右 padding 28×2 + 一点余量，避免贴边
-    window.acdl.fitWidth(Math.ceil(widest + 56 + 20))
+    window.acdl.fitWidth(Math.ceil(songMaxWidth + 56 + 20))
   }, 120)
 }
 
@@ -218,7 +235,21 @@ function frame() {
   const idx = findLineIndex(t)
   if (idx !== curIdx) buildLine(idx)
   paintWords(t)
+  paintFill(t)
   requestAnimationFrame(frame)
+}
+
+/**
+ * 「逐字填充」风格用：把当前行的时间进度映射成一条渐变的位置。
+ * 比逐字跳色顺滑，接近 AMLL 那种"字被唱亮"的观感。
+ */
+function paintFill(t) {
+  if (!style || style.theme !== 'fill' || curIdx < 0 || !lines[curIdx]) return
+  const row = lines[curIdx]
+  const next = lines[curIdx + 1]
+  const span = next ? Math.max(0.1, next.t - row.t) : 3
+  const p = Math.min(1, Math.max(0, (t - row.t) / span))
+  document.documentElement.style.setProperty('--p', String(Math.round(p * 1000) / 1000))
 }
 
 /* ------------------------------------------------------------------ 输入 */
@@ -226,6 +257,7 @@ function frame() {
 function applyState(s) {
   if (!s) return
   lines = Array.isArray(s.lines) ? s.lines.filter((l) => l && typeof l.t === 'number') : []
+  songWidthDirty = true
   if (s.accent) {
     themeAccent = accentCss(s.accent)
     document.documentElement.style.setProperty('--accent', resolveAccent())
@@ -267,6 +299,7 @@ function applyStyle(st) {
     buildLine(keep)
   }
   // 字号/字体/行数都会影响宽度，重新量一次
+  songWidthDirty = true
   scheduleFit()
 }
 

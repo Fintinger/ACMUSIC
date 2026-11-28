@@ -271,6 +271,30 @@ body[data-theme="soft"] .line.next {
   transform: scale(0.96);
 }
 
+/* 逐字填充：整行铺一条渐变当"进度"，唱到哪亮到哪（渐变位置由 --p 驱动） */
+body[data-theme="fill"] .line.cur,
+body[data-theme="fill"] .line.cur .w,
+body[data-theme="fill"] .line.cur.line-only {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  background-image: linear-gradient(
+    90deg,
+    var(--accent) 0%,
+    var(--accent) calc(var(--p, 0) * 100%),
+    rgba(255, 255, 255, 0.34) calc(var(--p, 0) * 100%),
+    rgba(255, 255, 255, 0.34) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+body[data-theme="fill"] .line.trans,
+body[data-theme="fill"] .line.prev,
+body[data-theme="fill"] .line.next {
+  text-shadow: none;
+}
+
 /* 极简：不要投影，靠亮度区分；一般配「卡片」背景用 */
 body[data-theme="minimal"] .line.cur,
 body[data-theme="minimal"] .line.cur .w,
