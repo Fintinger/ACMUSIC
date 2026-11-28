@@ -140,7 +140,7 @@ git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
 | 分组 | 选项 | 说明 |
 |---|---|---|
 | 排版 | 字号 0.7–1.6× | 滑块，步子 0.05 |
-| | 字体 | 默认 / 黑体 / 楷体 / 宋体 / 等宽（用系统字体栈，不打包字体文件） |
+| | 字体 | **系统已装字体**下拉（本机 311 个），可搜索可手输；没装的字体会回落到默认黑体 |
 | | 显示行数 | 单行 / 双行（当前+下一句）/ 三行（上一句+当前+下一句） |
 | | 对齐 | 居中 / 左对齐 |
 | | 显示翻译 | 开关 |
@@ -148,6 +148,8 @@ git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
 | | 背景浓度 | 0.15–0.95，只对淡黑/卡片生效 |
 | | 主色 | 跟随网页主题色，或从 6 个固定色里挑 |
 | | 文字投影 | 0.4–2 倍，只放大模糊半径（透明窗上不能用半透明色，见「坑」） |
+| 窗口 | 置顶 | 普通 / 置顶 / 盖住任务栏（三档，见下表） |
+| | 开机自启 | 写 `HKCU…\Run`；只在打包后的 exe 里可用 |
 | 同步 | 歌词偏移 | −1000 ~ +1000 ms，步进 50ms；正值 = 歌词延后。**桌面窗和网页歌词面板一起移** |
 
 行数或字号调大后窗口装不下时，会**自动往上长高**（只长不缩，保留用户拖过的尺寸）。
@@ -163,7 +165,7 @@ git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
 |---|---|
 | 透明 | `transparent: true` + `backgroundColor: '#00000000'`，页面 `html/body` 必须全透明 |
 | 无边框 | `frame: false`，整块歌词区 `-webkit-app-region: drag` 拖动 |
-| 置顶 | `setAlwaysOnTop(true, 'screen-saver')` **+ 每 1s 重设一次**（Windows 上 topmost 之间仍然比谁更后，别的 topmost 窗口/无边框全屏会压上来） |
+| 置顶 | `setAlwaysOnTop(true, level)` **+ 每 1s 重设一次**（Windows 上 topmost 之间仍然比谁更后，别的 topmost 窗口/无边框全屏会压上来） |
 | 不占任务栏 / Alt+Tab | `skipTaskbar: true` 只删任务栏图标；再叠一个 `type: 'toolbar'`，Windows 上会带 `WS_EX_TOOLWINDOW`（实测 exstyle `0x88`），Alt+Tab 里也看不见了 |
 | 鼠标穿透 | `setIgnoreMouseEvents(true, { forward: true })`，实测 exstyle 变成 `0x80028`（TOPMOST｜TRANSPARENT｜LAYERED），点击落到桌面 |
 | 锁定开关 | 托盘菜单 / `Ctrl+Alt+L` / 悬浮工具栏的锁按钮 |
@@ -249,6 +251,27 @@ git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
 8. **行数变了才重建歌词 DOM**：只改字号/颜色时纯改 CSS 变量，不碰 DOM——否则拖滑块
    每秒重建十几次 `<span>`，逐字高亮会闪。
 
+## 窗口层级三档
+
+| 档位 | 传什么 | 效果 |
+|---|---|---|
+| 普通 | `setAlwaysOnTop(false)` | 会被其他窗口盖住，适合当"摆件" |
+| 置顶 | `setAlwaysOnTop(true, 'floating')` | 置顶，但**在任务栏之下** |
+| 盖住任务栏 | `setAlwaysOnTop(true, 'screen-saver')` | 置顶且在任务栏之上（默认），适合贴屏幕底部 |
+
+Electron 的 level 在 Windows 上只区分"任务栏之前/之后"两种，其余名字等价。
+置顶守护定时器会按当前档位重设，切到普通就整个停掉。
+
+## 字体是枚举出来的，不是写死的
+
+面板里的候选来自注册表 `HKLM/HKCU\…\CurrentVersion\Fonts`，本机 311 个。
+**必须走 PowerShell 而不是 `reg query`**：`reg` 的输出是控制台代码页（中文 Windows 是 GBK），
+Node 按 UTF-8 解会得到乱码字体名；PowerShell 从注册表 API 拿到的是正确 Unicode，
+只要先把 `[Console]::OutputEncoding` 设成 UTF-8。枚举结果在内存里缓存，面板每次打开不重复起进程。
+拿不到就退回内置的 5 个常见字体。
+
+用户选的族名直接拼进 `font-family: "名字", <默认黑体栈>`——没装的字体自动回落，不会变方块。
+
 ## 已知限制
 
 1. **网页连 loopback 要过权限**：Chrome 142+ 的 Local Network Access，公共源
@@ -279,6 +302,10 @@ git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
   （「已检测到组件在运行」），下载链接指向 `config.desktopLyric.downloadUrl`
 - 偏移同步：publisher 连上收到 `offset:0`，面板拉到 +300ms 后又收到 `offset:300`
   （网页端的歌词面板据此对齐时间轴）
+- 字体枚举：本机读到 311 个字体（中文名正常，如「华文彩云」「方正舒体」）；
+  选「华文彩云」后歌词窗计算字体变成 `华文彩云, <默认栈>`，换回 Consolas 也正常
+- 窗口层级：`taskbar` → exstyle `0x88`（TOPMOST|TOOLWIN）；切「普通」→ `0x80`（TOPMOST 清掉）；
+  切回置顶恢复 `0x88`，全程窗口保持可见
 - 打包：`release/ACMUSIC-DesktopLyric/` 里的 exe 在**没有 Node 的目录**里独立启动、
   WS 桥正常监听 3721、歌词正常渲染（截图对比过）
 - 体积：未优化 258.1 MB → 裁语言包 + asar 后 221.1 MB；zip 96.2 MB

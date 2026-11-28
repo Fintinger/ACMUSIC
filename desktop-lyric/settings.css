@@ -74,7 +74,7 @@ body {
 .body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 4px; }
 
 .row {
-  padding: 8px 0;
+  padding: 7px 0;
 }
 
 .label {
@@ -207,6 +207,39 @@ input[type="range"] {
   font-size: 11px;
   line-height: 1.6;
 }
+
+/* 字体输入框 */
+.text-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+  -webkit-app-region: no-drag;
+}
+
+.text-input:focus { border-color: rgba(134, 133, 239, 0.6); }
+.text-input::placeholder { color: rgba(232, 234, 242, 0.32); }
+
+/* 标签行右侧的小按钮（比如「用默认」） */
+.mini {
+  padding: 0 8px;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.mini:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
 
 /* 背景为「无」时，浓度滑块没意义 */
 .row.is-disabled { opacity: 0.38; pointer-events: none; }

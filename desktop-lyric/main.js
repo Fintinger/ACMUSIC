@@ -29,7 +29,9 @@ const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json')
 const DEFAULT_STYLE = {
   // 排版
   fontSize: 1,            // 0.7 – 1.6 倍
-  fontFamily: 'system',   // system | hei | kai | song | mono
+  // 字体：存的是字体族名（"微软雅黑" / "思源黑体"…），空串表示用内置默认栈。
+  // 老版本存的是 system/hei/kai/song/mono 这套 key，loadSettings 里做迁移。
+  fontFamily: '',
   lines: 2,               // 1 | 2 | 3（当前 / 当前+下一句 / 上一句+当前+下一句）
   align: 'center',        // center | left
   showTranslation: true,
@@ -41,6 +43,17 @@ const DEFAULT_STYLE = {
   shadow: 1,              // 0.4 – 2 倍，文字投影强度（透明窗上只能用不透明色）
 }
 
+/** 老版本的字体 key → 实际字体族名 */
+const LEGACY_FONT_KEYS = {
+  system: '',
+  hei: '微软雅黑',
+  kai: '楷体',
+  song: '宋体',
+  mono: 'Consolas',
+}
+
+const FONT_FALLBACK = ['微软雅黑', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'system-ui']
+
 const DEFAULTS = {
   bounds: null,
   locked: false,
@@ -48,6 +61,10 @@ const DEFAULTS = {
   // 歌词时间轴偏移（毫秒）。正值 = 歌词延后，负值 = 歌词提前。
   // 存在顶层而不是 style 里：它是"同步"参数，不是外观。
   lyricOffset: 0,
+  // 窗口层级：off（普通窗口）/ top（置顶）/ taskbar（置顶且盖住任务栏）
+  zOrder: 'taskbar',
+  // 开机自启（只在打包后生效，开发模式写启动项会把 electron 本身塞进去）
+  autoStart: false,
 }
 
 let win = null
@@ -66,6 +83,43 @@ let publisher = null
 /** 最近一次完整状态：网页后连上时重放，overlay 重载时也能立刻恢复 */
 const state = { track: null, lines: [], accent: '', position: null }
 
+/* ------------------------------------------------------------------ 层级 */
+
+/**
+ * 窗口层级三档：
+ *   off     普通窗口，会被别的窗口盖住
+ *   top     置顶，但在任务栏之下（Electron 的 floating 档）
+ *   taskbar 置顶且盖住任务栏（screen-saver 档，也是默认）
+ * Windows 上 setAlwaysOnTop 的 level 只有这两档有区别，其余名字都等价。
+ */
+function zOrderLevel() {
+  if (settings.zOrder === 'taskbar') return 'screen-saver'
+  if (settings.zOrder === 'top') return 'floating'
+  return null
+}
+
+function applyZOrder() {
+  if (!win || win.isDestroyed()) return
+  const level = zOrderLevel()
+  if (!level) {
+    win.setAlwaysOnTop(false)
+    return
+  }
+  win.setAlwaysOnTop(true, level)
+}
+
+/* ------------------------------------------------------------------ 自启 */
+
+function applyAutoStart() {
+  // 开发模式（未打包）写启动项会把 electron.exe 本身塞进去，没有意义
+  if (!app.isPackaged) return
+  try {
+    app.setLoginItemSettings({ openAtLogin: !!settings.autoStart, path: process.execPath, args: [] })
+  } catch (e) {
+    console.warn('[desktop-lyric] 设置开机自启失败：', e.message)
+  }
+}
+
 /* ------------------------------------------------------------------ 设置 */
 
 function clamp(n, min, max, fallback) {
@@ -81,13 +135,64 @@ function normalizeStyle(s) {
   out.bgOpacity = Math.round(clamp(out.bgOpacity, 0.15, 0.95, 0.55) * 100) / 100
   out.shadow = Math.round(clamp(out.shadow, 0.4, 2, 1) * 10) / 10
   out.lines = [1, 2, 3].indexOf(Number(out.lines)) >= 0 ? Number(out.lines) : 2
-  out.fontFamily = ['system', 'hei', 'kai', 'song', 'mono'].indexOf(out.fontFamily) >= 0 ? out.fontFamily : 'system'
+  // 字体：老 key 迁移成族名；族名只做长度/字符过滤，不校验是否真的装了
+  // （没装的话 CSS 会回落到后面的默认栈，不会变成方块）
+  let fam = String(out.fontFamily == null ? '' : out.fontFamily).trim()
+  if (Object.prototype.hasOwnProperty.call(LEGACY_FONT_KEYS, fam)) fam = LEGACY_FONT_KEYS[fam]
+  out.fontFamily = fam.slice(0, 64).replace(/["'\\<>]/g, '')
   out.align = out.align === 'left' ? 'left' : 'center'
   out.background = ['soft', 'pill'].indexOf(out.background) >= 0 ? out.background : 'none'
   out.accentMode = out.accentMode === 'custom' ? 'custom' : 'theme'
   out.accentColor = /^#[0-9a-fA-F]{6}$/.test(String(out.accentColor || '')) ? String(out.accentColor) : DEFAULT_STYLE.accentColor
   out.showTranslation = out.showTranslation !== false
   return out
+}
+
+/**
+ * 枚举系统已安装的字体族名。
+ *
+ * 为什么走 PowerShell 而不是 reg 命令：`reg query` 的输出是控制台代码页（中文
+ * Windows 是 GBK），Node 按 UTF-8 解会得到乱码字体名。PowerShell 从注册表 API
+ * 拿到的是正确的 Unicode，只要先把输出编码设成 UTF-8 就行。
+ * 结果缓存一次，面板每次打开不重复起进程。
+ */
+let fontCache = null
+function listSystemFonts() {
+  if (fontCache) return fontCache
+  const script = [
+    '[Console]::OutputEncoding=[Text.Encoding]::UTF8;',
+    "$out=@();",
+    "foreach($k in @('HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts','HKCU:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts')){",
+    '  if(Test-Path $k){ (Get-ItemProperty $k).PSObject.Properties | Where-Object { $_.Name -notlike "PS*" } | ForEach-Object { $out += $_.Name } }',
+    '};',
+    '$out | ConvertTo-Json -Compress',
+  ].join(' ')
+  let names = []
+  try {
+    const raw = require('child_process').execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', script],
+      { encoding: 'utf8', windowsHide: true, timeout: 15000 }
+    )
+    const parsed = raw && raw.trim() ? JSON.parse(raw) : []
+    const list = Array.isArray(parsed) ? parsed : [parsed]
+    const set = new Set()
+    list.forEach((entry) => {
+      // "微软雅黑 & Microsoft YaHei (TrueType)" 这种一条里带两个名字
+      String(entry)
+        .replace(/\s*\((TrueType|OpenType|Type 1|TrueType Collection)\)\s*$/i, '')
+        .split(/\s*&\s*/)
+        .forEach((name) => {
+          const n = name.trim()
+          if (n && n.length <= 64) set.add(n)
+        })
+    })
+    names = Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))
+  } catch (e) {
+    console.warn('[desktop-lyric] 枚举字体失败，退回内置列表：', e.message)
+  }
+  fontCache = names.length ? names : FONT_FALLBACK.slice()
+  return fontCache
 }
 
 function loadSettings() {
@@ -102,6 +207,8 @@ function loadSettings() {
     locked: !!saved.locked,
     style: normalizeStyle({ ...legacy, ...(saved.style || {}) }),
     lyricOffset: Math.round(clamp(saved.lyricOffset, -1000, 1000, 0) / 50) * 50,
+    zOrder: ['off', 'top', 'taskbar'].indexOf(saved.zOrder) >= 0 ? saved.zOrder : 'taskbar',
+    autoStart: !!saved.autoStart,
   }
 }
 
@@ -201,9 +308,9 @@ function createWindow() {
     },
   })
 
-  win.setAlwaysOnTop(true, 'screen-saver')
   win.setMenu(null)
   win.setIgnoreMouseEvents(false)
+  applyZOrder()
   win.loadFile(path.join(__dirname, 'overlay.html'))
 
   win.once('ready-to-show', () => {
@@ -245,7 +352,9 @@ function createWindow() {
    */
   const topmostTimer = setInterval(() => {
     if (!win || win.isDestroyed() || !win.isVisible()) return
-    win.setAlwaysOnTop(true, 'screen-saver')
+    const level = zOrderLevel()
+    if (!level) return
+    win.setAlwaysOnTop(true, level)
   }, 1000)
   win.on('closed', () => clearInterval(topmostTimer))
 
@@ -505,7 +614,8 @@ function openSettingsWindow() {
   }
   const { workArea } = screen.getPrimaryDisplay()
   const width = 380
-  const height = 760
+  // 内容越来越长：给到 860，但别超过工作区（768p 笔记本上 body 会滚动）
+  const height = Math.min(860, Math.max(480, Math.round(workArea.height - 40)))
   settingsWin = new BrowserWindow({
     width,
     height,
@@ -570,7 +680,26 @@ ipcMain.handle('get-settings', () => ({
   style: settings.style,
   locked: !!settings.locked,
   lyricOffset: settings.lyricOffset,
+  zOrder: settings.zOrder,
+  autoStart: !!settings.autoStart,
+  packaged: !!app.isPackaged,
 }))
+
+ipcMain.handle('list-fonts', () => listSystemFonts())
+
+ipcMain.on('update-zorder', (_e, value) => {
+  if (['off', 'top', 'taskbar'].indexOf(value) < 0) return
+  settings.zOrder = value
+  saveSettings()
+  applyZOrder()
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('zorder', { value })
+})
+
+ipcMain.on('set-autostart', (_e, enabled) => {
+  settings.autoStart = !!enabled
+  saveSettings()
+  applyAutoStart()
+})
 
 ipcMain.on('update-offset', (_e, ms) => {
   settings.lyricOffset = Math.round(clamp(ms, -1000, 1000, 0) / 50) * 50
@@ -615,6 +744,7 @@ if (!gotLock) {
     createWindow()
     startBridge()
     createTray()
+    applyAutoStart()
     globalShortcut.register('Control+Alt+L', () => applyLock(!settings.locked))
     globalShortcut.register('Control+Alt+S', () => openSettingsWindow())
 

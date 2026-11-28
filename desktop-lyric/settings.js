@@ -10,9 +10,23 @@ const $ = (id) => document.getElementById(id)
 let style = null
 /** 歌词偏移（毫秒），正值 = 歌词延后 */
 let offset = 0
+/** 窗口层级：off | top | taskbar */
+let zOrder = 'taskbar'
 
 function pct(v, base) {
   return Math.round((v / base) * 100) + '%'
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+function syncZOrder() {
+  const seg = $('seg-zorder')
+  if (!seg) return
+  seg.querySelectorAll('button[data-v]').forEach((btn) => {
+    btn.classList.toggle('is-on', btn.dataset.v === zOrder)
+  })
 }
 
 function renderOffset() {
@@ -24,7 +38,9 @@ function renderOffset() {
 
 function syncSegs() {
   document.querySelectorAll('.seg').forEach((seg) => {
+    // 只有绑了 data-key 的才是 style 字段；#seg-zorder 是窗口层级，单独同步
     const key = seg.dataset.key
+    if (!key) return
     const cur = String(style[key])
     seg.querySelectorAll('button').forEach((btn) => {
       btn.classList.toggle('is-on', btn.dataset.v === cur)
@@ -47,6 +63,9 @@ function render() {
 
   $('fontSize').value = style.fontSize
   $('v-fontSize').textContent = style.fontSize.toFixed(2) + '×'
+
+  // 字体输入框：空串表示「用默认」，不回填占位文案，否则用户会以为选了它
+  $('fontFamily').value = style.fontFamily || ''
 
   $('bgOpacity').value = style.bgOpacity
   $('v-bgOpacity').textContent = pct(style.bgOpacity, 1)
@@ -76,8 +95,25 @@ document.addEventListener('DOMContentLoaded', async () => {
   const saved = await window.acdl.getSettings()
   style = saved.style
   offset = Number(saved.lyricOffset) || 0
+  zOrder = saved.zOrder || 'taskbar'
+  $('autoStart').checked = !!saved.autoStart
+  if (saved.packaged) {
+    $('autostart-hint').textContent = '登录 Windows 后自动启动歌词窗'
+  } else {
+    $('autoStart').disabled = true
+    $('autostart-hint').textContent = '开发模式下不写启动项，只有打包后的 exe 支持'
+  }
   render()
   renderOffset()
+  syncZOrder()
+
+  // 系统字体：主进程枚举一次并缓存，这里只负责填 datalist（可搜索 + 可手打）
+  try {
+    const fonts = await window.acdl.listFonts()
+    $('font-list').innerHTML = (fonts || [])
+      .map((name) => '<option value="' + escapeHtml(name) + '"></option>')
+      .join('')
+  } catch (e) { /* 拿不到就只留手输 */ }
 
   // 主进程回推（恢复默认、托盘改了什么）时以它为准
   window.acdl.onStyle((st) => {
@@ -90,6 +126,27 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderOffset()
   })
 
+  window.acdl.onZOrder(({ value }) => {
+    zOrder = value
+    syncZOrder()
+  })
+
+  $('fontFamily').addEventListener('change', (e) => push({ fontFamily: e.target.value.trim() }))
+  $('btn-font-default').addEventListener('click', () => {
+    $('fontFamily').value = ''
+    push({ fontFamily: '' })
+  })
+
+  $('seg-zorder').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-v]')
+    if (!btn) return
+    zOrder = btn.dataset.v
+    syncZOrder()
+    window.acdl.updateZOrder(zOrder)
+  })
+
+  $('autoStart').addEventListener('change', (e) => window.acdl.setAutoStart(e.target.checked))
+
   $('fontSize').addEventListener('input', (e) => push({ fontSize: Number(e.target.value) }))
   $('bgOpacity').addEventListener('input', (e) => push({ bgOpacity: Number(e.target.value) }))
   $('shadow').addEventListener('input', (e) => push({ shadow: Number(e.target.value) }))
@@ -101,10 +158,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   })
 
   document.querySelectorAll('.seg').forEach((seg) => {
+    const key = seg.dataset.key
+    if (!key) return
     seg.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-v]')
       if (!btn) return
-      const key = seg.dataset.key
       const raw = btn.dataset.v
       push({ [key]: key === 'lines' ? Number(raw) : raw })
     })

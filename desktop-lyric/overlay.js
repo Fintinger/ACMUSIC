@@ -21,12 +21,13 @@ const elBadge = $('badge')
 
 const STALE_MS = 1500
 
-const FONTS = {
-  system: '"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif',
-  hei: '"Microsoft YaHei","PingFang SC","Source Han Sans SC","Noto Sans CJK SC",sans-serif',
-  kai: '"KaiTi","STKaiti","楷体",serif',
-  song: '"SimSun","Songti SC","宋体",serif',
-  mono: '"Cascadia Mono","Consolas","Sarasa Mono SC",monospace',
+/** 兜底字体栈：用户选的字体不存在时，不至于变成方块 */
+const FONT_FALLBACK = '"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif'
+
+/** 用户选的是字体族名（可能带空格），拼成合法的 font-family */
+function fontStack(family) {
+  const name = String(family || '').trim()
+  return name ? '"' + name.replace(/"/g, '') + '", ' + FONT_FALLBACK : FONT_FALLBACK
 }
 
 let style = null
@@ -209,7 +210,7 @@ function applyStyle(st) {
   style = st
   const root = document.documentElement
   root.style.setProperty('--fs', String(st.fontSize))
-  root.style.setProperty('--font', FONTS[st.fontFamily] || FONTS.system)
+  root.style.setProperty('--font', fontStack(st.fontFamily))
   root.style.setProperty('--accent', resolveAccent())
   root.style.setProperty('--bg-alpha', String(st.bgOpacity))
   root.style.setProperty('--shadow-k', String(st.shadow))

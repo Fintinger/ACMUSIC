@@ -20,9 +20,13 @@ contextBridge.exposeInMainWorld('acdl', {
   // 样式（两边都收）
   onStyle: (cb) => ipcRenderer.on('style', (_e, style) => cb(style)),
   onOffset: (cb) => ipcRenderer.on('offset', (_e, payload) => cb(payload)),
+  onZOrder: (cb) => ipcRenderer.on('zorder', (_e, payload) => cb(payload)),
   getSettings: () => ipcRenderer.invoke('get-settings'),
+  listFonts: () => ipcRenderer.invoke('list-fonts'),
   updateStyle: (patch) => ipcRenderer.send('update-style', patch),
   updateOffset: (ms) => ipcRenderer.send('update-offset', ms),
+  updateZOrder: (value) => ipcRenderer.send('update-zorder', value),
+  setAutoStart: (enabled) => ipcRenderer.send('set-autostart', enabled),
   resetStyle: () => ipcRenderer.send('reset-style'),
 
   // 样式面板

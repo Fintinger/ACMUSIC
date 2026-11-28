@@ -23,14 +23,13 @@
     </section>
 
     <section class="row">
-      <div class="label"><span>字体</span></div>
-      <div class="seg" data-key="fontFamily">
-        <button type="button" data-v="system">默认</button>
-        <button type="button" data-v="hei">黑体</button>
-        <button type="button" data-v="kai">楷体</button>
-        <button type="button" data-v="song">宋体</button>
-        <button type="button" data-v="mono">等宽</button>
+      <div class="label">
+        <span>字体</span>
+        <button id="btn-font-default" class="mini" type="button">用默认</button>
       </div>
+      <input id="fontFamily" class="text-input" list="font-list" placeholder="输入或从系统字体里选">
+      <datalist id="font-list"></datalist>
+      <p class="sub">列的是本机已装的字体；手打也行，没装的字体会自动回落到默认黑体。</p>
     </section>
 
     <section class="row">
@@ -81,6 +80,26 @@
     <section class="row">
       <div class="label"><span>文字投影</span><b id="v-shadow">100%</b></div>
       <input type="range" id="shadow" min="0.4" max="2" step="0.1">
+    </section>
+
+    <div class="divider"></div>
+
+    <section class="row">
+      <div class="label"><span>窗口置顶</span></div>
+      <div class="seg" id="seg-zorder">
+        <button type="button" data-v="off">普通</button>
+        <button type="button" data-v="top">置顶</button>
+        <button type="button" data-v="taskbar">盖住任务栏</button>
+      </div>
+      <p class="sub">「普通」会被别的窗口盖住；「盖住任务栏」适合贴着屏幕底部放。</p>
+    </section>
+
+    <section class="row">
+      <label class="check">
+        <input type="checkbox" id="autoStart">
+        <span>开机自启</span>
+      </label>
+      <p class="sub" id="autostart-hint"></p>
     </section>
 
     <div class="divider"></div>
