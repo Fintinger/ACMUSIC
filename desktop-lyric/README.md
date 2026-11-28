@@ -108,6 +108,14 @@ npm run package
 没引 electron-builder：那要再下一个几十 MB 的工具链，而这个 app 的结构简单到
 「Electron 的 dist + 一份 app」本身就是完整包。
 
+**发版**：打一个 `desktop-lyric-v*` 标签推上去，`.github/workflows/desktop-lyric-release.yml`
+会在 windows runner 上打包并把 zip 挂到 Release。产物名固定，所以网页端的下载地址
+写死成 `releases/latest/download/ACMUSIC-DesktopLyric.zip`，每次发版都不用改代码。
+
+```bash
+git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
+```
+
 | 优化 | 效果 |
 |---|---|
 | 裁语言包（55 → en-US / zh-CN / zh-TW） | −36.9 MB |
@@ -140,12 +148,14 @@ npm run package
 | | 背景浓度 | 0.15–0.95，只对淡黑/卡片生效 |
 | | 主色 | 跟随网页主题色，或从 6 个固定色里挑 |
 | | 文字投影 | 0.4–2 倍，只放大模糊半径（透明窗上不能用半透明色，见「坑」） |
-| 同步 | 歌词偏移 | −1000 ~ +1000 ms，步进 50ms；正值 = 歌词延后。只作用于桌面窗 |
+| 同步 | 歌词偏移 | −1000 ~ +1000 ms，步进 50ms；正值 = 歌词延后。**桌面窗和网页歌词面板一起移** |
 
 行数或字号调大后窗口装不下时，会**自动往上长高**（只长不缩，保留用户拖过的尺寸）。
 
 歌词偏移存在 `settings.json` 顶层的 `lyricOffset`（不是 style 里——它是同步参数不是外观），
-渲染层的算法就一句：`渲染时间 = 当前播放时间 − 偏移`。
+渲染层的算法就一句：`渲染时间 = 当前播放时间 − 偏移`。这个值会顺着 ws 回传给网页
+（`{type:'offset', ms}`，连上时一次、改动时一次），大播放器里的歌词面板用同一套时间轴，
+两边不会差半拍。
 
 ## 窗口能力
 
@@ -187,6 +197,7 @@ npm run package
 ```jsonc
 { "type": "command", "action": "playpause" | "next" | "prev" | "seek", "value": 42.0 }
 { "type": "ready", "overlay": true, "locked": false, "port": 3721 }
+{ "type": "offset", "ms": 300 }        // 歌词偏移，连上时一次 + 每次改动一次
 ```
 
 网页刚连上时，程序会把断线前最后一次 `track` / `lyric` / `position` 重放一遍，
@@ -266,6 +277,8 @@ npm run package
   里同步出现 `lyricOffset: 1000`
 - 网页端引导：`$bus` 广播后弹窗挂载成功，状态栏自动探测到本机组件在跑
   （「已检测到组件在运行」），下载链接指向 `config.desktopLyric.downloadUrl`
+- 偏移同步：publisher 连上收到 `offset:0`，面板拉到 +300ms 后又收到 `offset:300`
+  （网页端的歌词面板据此对齐时间轴）
 - 打包：`release/ACMUSIC-DesktopLyric/` 里的 exe 在**没有 Node 的目录**里独立启动、
   WS 桥正常监听 3721、歌词正常渲染（截图对比过）
 - 体积：未优化 258.1 MB → 裁语言包 + asar 后 221.1 MB；zip 96.2 MB

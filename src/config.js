@@ -21,8 +21,9 @@ export default {
     },
     // 桌面歌词伴生组件（desktop-lyric/，Electron 小进程，透明置顶那套）
     desktopLyric: {
-        // 发布到 Releases 后换成具体资源地址；现在指向 Releases 页
-        downloadUrl: 'https://github.com/Fintinger/ACMUSIC/releases',
+        // 固定产物名 + releases/latest/download → 每次发版都不用改这里。
+        // 由 .github/workflows/desktop-lyric-release.yml 在打 desktop-lyric-v* 标签时上传。
+        downloadUrl: 'https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric.zip',
         // 本地 WebSocket 端口，必须和 desktop-lyric/main.js 的 PORT 一致
         port: 3721
     },

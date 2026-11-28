@@ -36,11 +36,17 @@ let retryTimer = null
 
 const statusListeners = []
 const commandListeners = []
+const offsetListeners = []
 
 let pendingTrack = null
 let pendingLyric = null
 let pendingAccent = ''
 let lastPosition = null
+/**
+ * 歌词偏移（毫秒，正值 = 歌词延后）。存在伴生窗的 settings.json 里，
+ * 这里只是镜像——用户在哪边调都要两边一起动，所以同一条 ws 上带下来。
+ */
+let lyricOffset = 0
 
 /* ------------------------------------------------------------------ 小工具 */
 
@@ -123,6 +129,13 @@ function connect() {
       commandListeners.forEach((fn) => {
         try { fn(msg) } catch (e) { /* ignore */ }
       })
+      return
+    }
+    if (msg.type === 'offset') {
+      lyricOffset = Number(msg.ms) || 0
+      offsetListeners.forEach((fn) => {
+        try { fn(lyricOffset) } catch (e) { /* ignore */ }
+      })
     }
   }
 
@@ -179,6 +192,24 @@ export function onCommand(fn) {
     const i = commandListeners.indexOf(fn)
     if (i >= 0) commandListeners.splice(i, 1)
   }
+}
+
+/** 订阅歌词偏移变化（毫秒）。伴生窗改了、或者刚连上时的初值都会走这里 */
+export function onOffset(fn) {
+  if (typeof fn !== 'function') return () => {}
+  offsetListeners.push(fn)
+  // 已经有值时立刻回调一次，别让订阅方等下一次变化
+  if (lyricOffset) {
+    try { fn(lyricOffset) } catch (e) { /* ignore */ }
+  }
+  return () => {
+    const i = offsetListeners.indexOf(fn)
+    if (i >= 0) offsetListeners.splice(i, 1)
+  }
+}
+
+export function getOffset() {
+  return lyricOffset
 }
 
 export function enable() {

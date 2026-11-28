@@ -377,6 +377,8 @@ function startBridge() {
           if (state.track) ws.send(JSON.stringify({ type: 'track', track: state.track, accent: state.accent }))
           if (state.lines.length) ws.send(JSON.stringify({ type: 'lyric', lines: state.lines }))
           if (state.position) ws.send(JSON.stringify({ type: 'position', ...state.position }))
+          // 偏移是"两边都要对齐"的参数：网页端的面板歌词也跟着一起移
+          ws.send(JSON.stringify({ type: 'offset', ms: settings.lyricOffset }))
           break
         case 'track':
           state.track = msg.track || null
@@ -574,6 +576,10 @@ ipcMain.on('update-offset', (_e, ms) => {
   settings.lyricOffset = Math.round(clamp(ms, -1000, 1000, 0) / 50) * 50
   saveSettings()
   pushOffset()
+  // 网页端也要跟着移，否则大播放器的歌词和桌面上差半拍
+  if (publisher) {
+    try { publisher.send(JSON.stringify({ type: 'offset', ms: settings.lyricOffset })) } catch (e) { /* ignore */ }
+  }
 })
 
 ipcMain.on('update-style', (_e, patch) => {

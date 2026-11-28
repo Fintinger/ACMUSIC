@@ -213,6 +213,9 @@ export default {
       desktopLyricSupported: false,
       dlOffStatus: null,
       dlOffCommand: null,
+      dlOffOffset: null,
+      // 桌面窗里调的歌词偏移（毫秒，正值 = 歌词延后），两边共用一套时间轴
+      dlOffsetMs: 0,
     }
   },
   computed: {
@@ -292,6 +295,8 @@ export default {
       desktopLyric.setTrack(this._dlTrack())
     },
     timeNow(val) { this.needUpdate(val) },
+    // 在样式面板里调偏移时，页面上的歌词立刻跟着移，不用等下一次 timeupdate
+    dlOffsetMs() { this.needUpdate(this.timeNow) },
     rightTab() { this._rememberUi() },
     coverUrl(url) { if (url) this.$nextTick(() => this.updateBackground()) },
     '$route'() { if (this.isExpand) this.isExpand = false },
@@ -565,8 +570,13 @@ export default {
     },
     needUpdate(val) {
       if (!this.lyric.length) return
+      /**
+       * 歌词偏移：用户在桌面窗的样式面板里调的，跟着 ws 同步过来。
+       * 只影响"哪一行算当前行"，进度条和时钟仍然是原始播放时间。
+       */
+      const t = val * 1 - (this.dlOffsetMs || 0) / 1000
       // 当前行 = 最后一个 t <= 播放进度 的行（旧实现取的是"下一行"，会导致高亮提前一行）
-      const curIdx = findActiveIndex(this.lyric, val)
+      const curIdx = findActiveIndex(this.lyric, t)
       if (curIdx !== this.lastActiveIdx) {
         this.lyric.forEach((ly, i) => {
           const on = i === curIdx
@@ -597,7 +607,7 @@ export default {
       // 逐字进度：仅对 yrc 行生效，wcur 之前的字点亮
       const line = curIdx >= 0 ? this.lyric[curIdx] : null
       if (line && line.words && line.words.length) {
-        const wi = findActiveWord(line, val)
+        const wi = findActiveWord(line, t)
         if (line.wcur !== wi) line.wcur = wi
       }
     },
@@ -768,6 +778,7 @@ export default {
     this.desktopLyricSupported = desktopLyric.isSupported()
     this.dlOffStatus = desktopLyric.onStatus((s) => { this.desktopLyricStatus = s })
     this.dlOffCommand = desktopLyric.onCommand((msg) => this._handleDesktopLyricCommand(msg))
+    this.dlOffOffset = desktopLyric.onOffset((ms) => { this.dlOffsetMs = ms })
     this.desktopLyricOn = desktopLyric.restore()
     this.desktopLyricStatus = desktopLyric.getStatus()
   },
@@ -775,6 +786,7 @@ export default {
     if (this.scrollObserver) this.scrollObserver.disconnect()
     if (this.dlOffStatus) this.dlOffStatus()
     if (this.dlOffCommand) this.dlOffCommand()
+    if (this.dlOffOffset) this.dlOffOffset()
   }
 }
 </script>
