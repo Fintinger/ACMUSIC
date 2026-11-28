@@ -53,6 +53,8 @@ let tray = null
 let wss = null
 let httpServer = null
 let quitting = false
+/** 光标是否停在歌词窗上（主进程轮询维护） */
+let hovering = false
 
 let settings = { ...DEFAULTS, style: { ...DEFAULT_STYLE } }
 
@@ -125,25 +127,48 @@ function defaultBounds() {
   }
 }
 
-/** 上次的坐标可能落在已经拔掉的显示器上，按最近的显示器夹一下 */
-function clampBounds(b) {
+/**
+ * 上次的坐标可能落在已经拔掉的显示器上。按「窗口中心落在哪块屏」判断：
+ *   - 中心在某块屏里 → 就留在这块屏，只把越界的边夹回工作区；
+ *   - 中心在哪都不在 → 找中心距离最近的那块屏，整窗挪过去。
+ * 不能像以前那样只判断"有点交集就直接用"：多屏拔掉一块后，另一半屏幕上的
+ * 坐标会正好落在剩下的屏里，看起来像"没动过"，其实已经贴边被裁了一半。
+ */
+function fitBounds(b) {
   if (!b || !b.width || !b.height) return defaultBounds()
+  const width = Math.round(b.width)
+  const height = Math.round(b.height)
   const displays = screen.getAllDisplays()
-  const visible = displays.some(d => {
+  if (!displays.length) return defaultBounds()
+
+  const cx = b.x + width / 2
+  const cy = b.y + height / 2
+  let target = displays.find((d) => {
     const w = d.workArea
-    return b.x + 80 > w.x && b.x < w.x + w.width - 80 && b.y + 40 > w.y && b.y < w.y + w.height - 40
+    return cx >= w.x && cx < w.x + w.width && cy >= w.y && cy < w.y + w.height
   })
-  if (!visible) return defaultBounds()
+  if (!target) {
+    let bestDist = Infinity
+    displays.forEach((d) => {
+      const w = d.workArea
+      const dx = cx - (w.x + w.width / 2)
+      const dy = cy - (w.y + w.height / 2)
+      const dist = dx * dx + dy * dy
+      if (dist < bestDist) { bestDist = dist; target = d }
+    })
+  }
+
+  const w = target.workArea
   return {
-    x: Math.round(b.x),
-    y: Math.round(b.y),
-    width: Math.round(b.width),
-    height: Math.round(b.height),
+    x: Math.round(Math.min(Math.max(b.x, w.x), Math.max(w.x, w.x + w.width - width))),
+    y: Math.round(Math.min(Math.max(b.y, w.y), Math.max(w.y, w.y + w.height - height))),
+    width,
+    height,
   }
 }
 
 function createWindow() {
-  const bounds = clampBounds(settings.bounds)
+  const bounds = fitBounds(settings.bounds)
   win = new BrowserWindow({
     ...bounds,
     // 透明 + 无边框 + 不占任务栏：桌面歌词的三个基本前提
@@ -217,6 +242,23 @@ function createWindow() {
     win.setAlwaysOnTop(true, 'screen-saver')
   }, 1000)
   win.on('closed', () => clearInterval(topmostTimer))
+
+  /**
+   * 悬停探测：锁定（鼠标穿透）状态下渲染层收不到可靠的 :hover，
+   * 只能由主进程问系统「现在光标在哪」。150ms 一次，enter/leave 才发消息，
+   * 歌词变淡、工具栏浮出来都靠它。
+   */
+  const hoverTimer = setInterval(() => {
+    if (!win || win.isDestroyed() || !win.isVisible()) return
+    const p = screen.getCursorScreenPoint()
+    const b = win.getBounds()
+    const inside = p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height
+    if (inside !== hovering) {
+      hovering = inside
+      sendToOverlay('hover', { inside })
+    }
+  }, 150)
+  win.on('closed', () => clearInterval(hoverTimer))
 }
 
 let boundsTimer = null
@@ -413,6 +455,15 @@ function updateTrayMenu() {
       label: '样式设置…',
       accelerator: 'Ctrl+Alt+S',
       click: () => openSettingsWindow(),
+    },
+    {
+      label: '把歌词窗挪回默认位置',
+      click: () => {
+        if (!win || win.isDestroyed()) return
+        settings.bounds = null
+        saveSettings()
+        win.setBounds(defaultBounds())
+      },
     },
     { type: 'separator' },
     { label: publisher ? '网页已连接' : '等待网页连接…', enabled: false },

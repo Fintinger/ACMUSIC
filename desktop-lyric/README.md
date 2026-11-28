@@ -43,6 +43,28 @@ node demo-feed.mjs    # 另一个终端，推送《静夜思》演示歌词
 
 调样式：托盘右键 →「样式设置…」，或按 `Ctrl+Alt+S`，或点歌词窗悬浮工具栏里的齿轮。
 
+## 打包（免安装）
+
+```bash
+npm run package
+# → desktop-lyric/release/ACMUSIC-DesktopLyric/
+```
+
+产出一个绿色包：`ACMUSIC桌面歌词.exe` + Electron 运行时 + `resources/app`（本程序 + `ws`）。
+目标机器**不需要装 Node**，整个文件夹拷走、双击 exe 即可。
+
+没引 electron-builder：那要再下一次几十 MB 的工具链，而这个 app 的结构简单到
+「Electron 的 dist + resources/app」本身就是完整包。代价是体积就是运行时本身
+（258 MB，Electron 的通病；用 Tauri 能做到个位数 MB，但那是另一套坑）。
+
+## 悬停行为
+
+鼠标移到歌词上时，歌词自动淡到 30%、右上角浮出「齿轮 / 锁定 / 关闭」三个按钮，挪开恢复。
+判断不靠 CSS `:hover`——锁定成鼠标穿透之后浏览器不再把这个窗口当“被指到”，
+所以由主进程每 150ms 问一次 `screen.getCursorScreenPoint()`，进出才发消息（lx-music 同款思路）。
+
+锁定状态下悬停不会出按钮（点了也穿过去），只显示「已锁定 · Ctrl+Alt+L 解锁」角标。
+
 ## 样式设置
 
 面板里每一项都即时生效、即时落盘（`userData/settings.json`）：
@@ -72,7 +94,8 @@ node demo-feed.mjs    # 另一个终端，推送《静夜思》演示歌词
 | 鼠标穿透 | `setIgnoreMouseEvents(true, { forward: true })`，实测 exstyle 变成 `0x80028`（TOPMOST｜TRANSPARENT｜LAYERED），点击落到桌面 |
 | 锁定开关 | 托盘菜单 / `Ctrl+Alt+L` / 悬浮工具栏的锁按钮 |
 | 样式面板 | 独立窗口（380×680，`alwaysOnTop`），托盘 / `Ctrl+Alt+S` / 悬浮齿轮打开 |
-| 位置记忆 | `userData/settings.json`，换显示器后自动夹回可见区域 |
+| 悬停 | 主进程 150ms 轮询光标，进入时歌词淡出 30% + 工具栏浮出（锁定状态下只显示解锁提示） |
+| 位置记忆 | `userData/settings.json`，按「窗口中心落在哪块屏」夹回工作区，换显示器后自动挪回 |
 | 不抢焦点 | `showInactive()`，唤起歌词窗不会把你正在打字的窗口切走 |
 
 ## 协议（`ws://127.0.0.1:3721`）
@@ -173,6 +196,9 @@ node demo-feed.mjs    # 另一个终端，推送《静夜思》演示歌词
 - 样式联动：面板点「三行 / 卡片 / 楷体 / 1.25× / 青色 / 投影 140%」后，歌词窗
   计算样式为 `background rgba(10,12,18,.55)`、`font-family KaiTi`、`--accent #5eead4`、
   `data-lines=3`，窗口自动长高；点「恢复默认」全部回落到初始值
+- 悬停：光标移入 → `data-hover=1`、工具栏 `opacity 1`、歌词 `opacity 0.3`；移出全部复原
+- 打包：`release/ACMUSIC-DesktopLyric/` 里的 exe 在**没有 Node 的目录**里独立启动、
+  WS 桥正常监听 3721、歌词正常渲染（截图对比过）
 
 ## 参考
 

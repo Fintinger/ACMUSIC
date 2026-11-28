@@ -241,7 +241,11 @@ function applyStatus(s) {
   const wasLocked = locked
   locked = !!s.locked
   document.body.dataset.locked = locked ? '1' : '0'
-  if (locked && !wasLocked) flashBadge('已锁定 · Ctrl+Alt+L 解锁（可从托盘菜单操作）', 3600)
+  if (locked) {
+    // 锁定后工具栏出不来，靠角标提示怎么解锁；悬停时由 CSS 显示
+    elBadge.textContent = '已锁定 · Ctrl+Alt+L 解锁'
+    if (!wasLocked) flashBadge('已锁定 · Ctrl+Alt+L 解锁（可从托盘菜单操作）', 3600)
+  }
   if (!s.connected) flashBadge('等待网页连接…', 2400)
 }
 
@@ -255,6 +259,10 @@ if (window.acdl) {
   window.acdl.onTick((p) => { pos = p })
   window.acdl.onStatus(applyStatus)
   window.acdl.onStyle(applyStyle)
+  // 悬停由主进程轮询（锁定状态下 :hover 不可靠），见 main.js 的 hoverTimer
+  window.acdl.onHover(({ inside }) => {
+    document.body.dataset.hover = inside ? '1' : '0'
+  })
 
   $('btn-settings').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.openSettings() })
   $('btn-lock').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.setLock(true) })

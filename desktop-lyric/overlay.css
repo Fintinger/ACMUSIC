@@ -71,7 +71,11 @@ body[data-bg="pill"] .stage {
   align-items: center;
   text-align: center;
   gap: 2px;
+  /* 鼠标移上来时整块变淡，先让用户看清底下被挡住的按钮，再决定拖走还是锁定 */
+  transition: opacity 200ms ease;
 }
+
+body[data-hover="1"] .lyrics { opacity: 0.3; }
 
 body[data-align="left"] .lyrics {
   align-items: flex-start;
@@ -169,7 +173,9 @@ body[data-tr="0"] .line.trans { display: none; }
   -webkit-app-region: no-drag;
 }
 
-body:hover .toolbar { opacity: 1; }
+/* 悬停状态由主进程轮询后下发（data-hover），不依赖 :hover——
+   锁定成鼠标穿透之后，浏览器就不再把这个窗口当"被指到"了 */
+body[data-hover="1"]:not([data-locked="1"]) .toolbar { opacity: 1; }
 body[data-locked="1"] .toolbar { display: none; }
 
 .tb {
@@ -207,3 +213,5 @@ body[data-locked="1"] .toolbar { display: none; }
 }
 
 body[data-lock-hint="1"] .badge { opacity: 1; }
+/* 锁定状态下悬停：工具栏出不来，用角标告诉用户怎么解锁 */
+body[data-hover="1"][data-locked="1"] .badge { opacity: 1; }

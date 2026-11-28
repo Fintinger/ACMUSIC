@@ -7,7 +7,8 @@
   "scripts": {
     "start": "electron .",
     "start:no-sandbox": "electron . --no-sandbox",
-    "feed": "node demo-feed.mjs"
+    "feed": "node demo-feed.mjs",
+    "package": "node scripts/package-win.mjs"
   },
   "devDependencies": {
     "electron": "^31.7.7"
