@@ -18,6 +18,7 @@ const elCur = $('line-current')
 const elTr = $('line-trans')
 const elNext = $('line-next')
 const elBadge = $('badge')
+const elMeasure = $('measure')
 
 const STALE_MS = 1500
 
@@ -109,6 +110,39 @@ function prevLineText(idx) {
   return ''
 }
 
+/* ------------------------------------------------------------------ 宽度自适应 */
+
+/**
+ * 量一行文字在"它自己那套字号/字重"下有多宽。
+ * 用一个屏幕外的同款元素量，比 canvas measureText 准（字体族/字重/字距全都跟着 CSS 走）。
+ */
+function measureWidth(text, kind) {
+  if (!text) return 0
+  elMeasure.className = 'line measure ' + kind
+  elMeasure.textContent = text
+  return elMeasure.offsetWidth
+}
+
+let fitTimer = null
+/** 行/样式变化后节流一下再报给主进程，由它居中改宽度 */
+function scheduleFit() {
+  clearTimeout(fitTimer)
+  fitTimer = setTimeout(() => {
+    if (!window.acdl) return
+    const lines3 = !style || style.lines === 3
+    const showTr = !style || style.showTranslation !== false
+    const single = style && style.lines === 1
+    const parts = []
+    if (lines3) parts.push(measureWidth(elPrev.textContent, 'prev'))
+    parts.push(measureWidth(elCur.textContent, 'cur'))
+    if (showTr) parts.push(measureWidth(elTr.textContent, 'trans'))
+    if (!single) parts.push(measureWidth(elNext.textContent, 'next'))
+    const widest = Math.max.apply(null, parts.concat([0]))
+    // 左右 padding 28×2 + 一点余量，避免贴边
+    window.acdl.fitWidth(Math.ceil(widest + 56 + 20))
+  }, 120)
+}
+
 /* ------------------------------------------------------------------ 渲染 */
 
 function buildLine(idx) {
@@ -127,6 +161,7 @@ function buildLine(idx) {
     elTr.textContent = ''
     elPrev.textContent = ''
     elNext.textContent = ''
+    scheduleFit()
     return
   }
 
@@ -156,6 +191,7 @@ function buildLine(idx) {
   elTr.textContent = line.tr || ''
   elPrev.textContent = prevLineText(idx)
   elNext.textContent = nextLineText(idx)
+  scheduleFit()
 }
 
 function paintWords(t) {
@@ -220,6 +256,7 @@ function applyStyle(st) {
   document.body.dataset.align = st.align
   document.body.dataset.lines = String(st.lines)
   document.body.dataset.tr = st.showTranslation ? '1' : '0'
+  document.body.dataset.theme = st.theme || 'classic'
   background = st.background
   fontSize = st.fontSize
 
@@ -229,6 +266,8 @@ function applyStyle(st) {
     curIdx = -2
     buildLine(keep)
   }
+  // 字号/字体/行数都会影响宽度，重新量一次
+  scheduleFit()
 }
 
 let badgeTimer = null
@@ -276,6 +315,8 @@ if (window.acdl) {
     // 偏移一变，当前行可能整段位移：强制下一帧重算
     curIdx = -2
   })
+  // 面板打开「宽度自适应」时立刻量一次
+  window.acdl.onFitNow(() => scheduleFit())
   // 悬停由主进程轮询（锁定状态下 :hover 不可靠），见 main.js 的 hoverTimer
   window.acdl.onHover(({ inside }) => {
     document.body.dataset.hover = inside ? '1' : '0'

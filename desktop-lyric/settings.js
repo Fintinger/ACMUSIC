@@ -101,11 +101,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   offset = Number(saved.lyricOffset) || 0
   zOrder = saved.zOrder || 'taskbar'
   $('autoStart').checked = !!saved.autoStart
+  $('autoWidth').checked = saved.autoWidth !== false
   if (saved.packaged) {
-    $('autostart-hint').textContent = '登录 Windows 后自动启动歌词窗'
+    $('autostart-hint').textContent = ''
   } else {
     $('autoStart').disabled = true
-    $('autostart-hint').textContent = '开发模式下不写启动项，只有打包后的 exe 支持'
+    $('autostart-hint').textContent = '仅打包版可用'
   }
   render()
   renderOffset()
@@ -154,6 +155,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   })
 
   $('autoStart').addEventListener('change', (e) => window.acdl.setAutoStart(e.target.checked))
+  $('autoWidth').addEventListener('change', (e) => window.acdl.updateAutoWidth(e.target.checked))
 
   $('fontSize').addEventListener('input', (e) => push({ fontSize: Number(e.target.value) }))
   $('bgOpacity').addEventListener('input', (e) => push({ bgOpacity: Number(e.target.value) }))

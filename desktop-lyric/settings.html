@@ -18,6 +18,16 @@
 
   <main class="body">
     <section class="row">
+      <div class="label"><span>风格</span></div>
+      <div class="seg" data-key="theme">
+        <button type="button" data-v="classic">经典</button>
+        <button type="button" data-v="outline">描边</button>
+        <button type="button" data-v="soft">柔焦</button>
+        <button type="button" data-v="minimal">极简</button>
+      </div>
+    </section>
+
+    <section class="row">
       <div class="label"><span>字号</span><b id="v-fontSize">1.00×</b></div>
       <input type="range" id="fontSize" min="0.7" max="1.6" step="0.05">
     </section>
@@ -29,7 +39,6 @@
       </div>
       <input id="fontFamily" class="text-input" list="font-list" placeholder="输入或从系统字体里选">
       <datalist id="font-list"></datalist>
-      <p class="sub">列的是本机已装的字体；手打也行，没装的字体会自动回落到默认黑体。</p>
     </section>
 
     <section class="row">
@@ -86,7 +95,6 @@
         <input type="color" id="textColor" class="color-input">
         <span id="v-textColor" class="color-label">默认</span>
       </div>
-      <p class="sub">只有「唱到的字」用主色，其余都用这个颜色。</p>
     </section>
 
     <section class="row">
@@ -103,16 +111,20 @@
         <button type="button" data-v="top">置顶</button>
         <button type="button" data-v="taskbar">盖住任务栏</button>
       </div>
-      <p class="sub">「普通」会被别的窗口盖住；「盖住任务栏」适合贴着屏幕底部放。</p>
     </section>
 
-    <section class="row">
+    <section class="row check-row">
+      <label class="check">
+        <input type="checkbox" id="autoWidth">
+        <span>宽度跟随歌词</span>
+      </label>
       <label class="check">
         <input type="checkbox" id="autoStart">
         <span>开机自启</span>
       </label>
-      <p class="sub" id="autostart-hint"></p>
     </section>
+
+    <p class="sub" id="autostart-hint"></p>
 
     <div class="divider"></div>
 
@@ -122,7 +134,6 @@
         <b id="v-offset">0 ms</b>
       </div>
       <input type="range" id="lyricOffset" min="-1000" max="1000" step="50">
-      <p class="sub">歌词比声音快就调正（延后），慢就调负（提前）。只作用于桌面窗。</p>
     </section>
 
     <section class="row">
@@ -131,8 +142,6 @@
         <span>显示翻译</span>
       </label>
     </section>
-
-    <p class="hint">改完立刻生效，歌词窗就是预览。位置和大小直接拖歌词窗即可。</p>
   </main>
 
   <footer class="footer">

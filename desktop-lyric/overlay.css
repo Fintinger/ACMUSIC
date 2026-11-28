@@ -215,3 +215,72 @@ body[data-locked="1"] .toolbar { display: none; }
 body[data-lock-hint="1"] .badge { opacity: 1; }
 /* 锁定状态下悬停：工具栏出不来，用角标告诉用户怎么解锁 */
 body[data-hover="1"][data-locked="1"] .badge { opacity: 1; }
+
+/* ---------------- 量宽度的探针 ---------------- */
+.measure {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  display: inline-block;
+  max-width: none;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ---------------- 风格预设 ---------------- */
+
+/* 描边：字是空心的，只留轮廓。浅色壁纸/照片背景上最不容易糊 */
+body[data-theme="outline"] .line.cur,
+body[data-theme="outline"] .line.cur .w {
+  color: transparent;
+  text-shadow: none;
+  -webkit-text-stroke: 1.4px var(--text);
+  transition: -webkit-text-stroke-color 140ms linear;
+}
+
+body[data-theme="outline"] .line.cur .w { -webkit-text-stroke-color: rgba(255, 255, 255, 0.55); }
+body[data-theme="outline"] .line.cur .w.on { -webkit-text-stroke-color: var(--accent); }
+body[data-theme="outline"] .line.cur.line-only {
+  -webkit-text-stroke-color: var(--accent);
+}
+
+body[data-theme="outline"] .line.trans,
+body[data-theme="outline"] .line.prev,
+body[data-theme="outline"] .line.next {
+  color: transparent;
+  text-shadow: none;
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.42);
+}
+
+body[data-theme="outline"] .line.trans { -webkit-text-stroke-color: rgba(255, 255, 255, 0.6); }
+body[data-theme="outline"] .line.prev { -webkit-text-stroke-color: rgba(255, 255, 255, 0.22); }
+
+/* 柔焦：当前行略微放大，其余更淡更小，读起来有层次（AMLL 那类的克制版） */
+body[data-theme="soft"] .line.cur {
+  transform: scale(1.04);
+  transition: transform 240ms ease, opacity 200ms ease;
+}
+
+body[data-theme="soft"] .line.prev {
+  opacity: 0.5;
+  transform: scale(0.92);
+}
+
+body[data-theme="soft"] .line.next {
+  opacity: 0.7;
+  transform: scale(0.96);
+}
+
+/* 极简：不要投影，靠亮度区分；一般配「卡片」背景用 */
+body[data-theme="minimal"] .line.cur,
+body[data-theme="minimal"] .line.cur .w,
+body[data-theme="minimal"] .line.cur .w.on,
+body[data-theme="minimal"] .line.trans,
+body[data-theme="minimal"] .line.prev,
+body[data-theme="minimal"] .line.next,
+body[data-theme="minimal"] .placeholder {
+  text-shadow: none;
+}
+
+body[data-theme="minimal"] .line.next { color: rgba(255, 255, 255, 0.45); }
+body[data-theme="minimal"] .line.prev { color: rgba(255, 255, 255, 0.32); }

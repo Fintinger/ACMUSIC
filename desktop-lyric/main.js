@@ -43,6 +43,9 @@ const DEFAULT_STYLE = {
   // 正文颜色：空串 = 用默认白。只有"唱到的字"用主色，其余都走这个色。
   textColor: '',
   shadow: 1,              // 0.4 – 2 倍，文字投影强度（透明窗上只能用不透明色）
+  // 风格预设：classic 白字+暗投影 / outline 描边 / soft 柔焦（非当前行模糊）
+  // minimal 极简（无投影，靠亮度区分）
+  theme: 'classic',
 }
 
 /** 老版本的字体 key → 实际字体族名 */
@@ -65,6 +68,8 @@ const DEFAULTS = {
   lyricOffset: 0,
   // 窗口层级：off（普通窗口）/ top（置顶）/ taskbar（置顶且盖住任务栏）
   zOrder: 'taskbar',
+  // 宽度跟着歌词走：渲染层量出当前几行的宽度后发过来，这里只做夹取和居中
+  autoWidth: true,
   // 开机自启（只在打包后生效，开发模式写启动项会把 electron 本身塞进去）
   autoStart: false,
 }
@@ -141,13 +146,36 @@ function zOrderLevel() {
 }
 
 function applyZOrder() {
-  if (!win || win.isDestroyed()) return
   const level = zOrderLevel()
-  if (!level) {
-    win.setAlwaysOnTop(false)
-    return
-  }
-  win.setAlwaysOnTop(true, level)
+  // 样式面板跟歌词窗用同一档层级，否则调样式时面板会被歌词压住
+  ;[win, settingsWin].forEach((w) => {
+    if (!w || w.isDestroyed()) return
+    if (!level) {
+      w.setAlwaysOnTop(false)
+      return
+    }
+    w.setAlwaysOnTop(true, level)
+  })
+}
+
+/**
+ * 歌词窗宽度自适应：渲染层量出「当前这几行最长的那句」后发过来。
+ * 只改宽度、保持水平中心不动，免得每次换行窗口都往左跳。
+ */
+const MIN_WIDTH = 260
+const MAX_WIDTH = 1800
+
+function fitWidth(px) {
+  if (!settings.autoWidth) return
+  if (!win || win.isDestroyed()) return
+  const b = win.getBounds()
+  const work = screen.getDisplayMatching(b).workArea
+  const maxW = Math.min(MAX_WIDTH, work.width)
+  const width = Math.round(Math.min(maxW, Math.max(MIN_WIDTH, Number(px) || MIN_WIDTH)))
+  if (Math.abs(width - b.width) < 8) return
+  const centerX = b.x + b.width / 2
+  const x = Math.round(Math.min(Math.max(centerX - width / 2, work.x), work.x + work.width - width))
+  win.setBounds({ x, y: b.y, width, height: b.height })
 }
 
 /* ------------------------------------------------------------------ 自启 */
@@ -188,6 +216,7 @@ function normalizeStyle(s) {
   out.accentColor = /^#[0-9a-fA-F]{6}$/.test(String(out.accentColor || '')) ? String(out.accentColor) : DEFAULT_STYLE.accentColor
   // 正文色：留空表示默认白；非法值也回落到空
   out.textColor = /^#[0-9a-fA-F]{6}$/.test(String(out.textColor || '')) ? String(out.textColor) : ''
+  out.theme = ['classic', 'outline', 'soft', 'minimal'].indexOf(out.theme) >= 0 ? out.theme : 'classic'
   out.showTranslation = out.showTranslation !== false
   return out
 }
@@ -252,6 +281,7 @@ function loadSettings() {
     style: normalizeStyle({ ...legacy, ...(saved.style || {}) }),
     lyricOffset: Math.round(clamp(saved.lyricOffset, -1000, 1000, 0) / 50) * 50,
     zOrder: ['off', 'top', 'taskbar'].indexOf(saved.zOrder) >= 0 ? saved.zOrder : 'taskbar',
+    autoWidth: saved.autoWidth !== false,
     autoStart: !!saved.autoStart,
   }
 }
@@ -396,9 +426,8 @@ function createWindow() {
    */
   const topmostTimer = setInterval(() => {
     if (!win || win.isDestroyed() || !win.isVisible()) return
-    const level = zOrderLevel()
-    if (!level) return
-    win.setAlwaysOnTop(true, level)
+    // 两个窗口一起重设，层级才是"一样高"的
+    applyZOrder()
   }, 1000)
   win.on('closed', () => clearInterval(topmostTimer))
 
@@ -668,8 +697,8 @@ function openSettingsWindow() {
   }
   const { workArea } = screen.getPrimaryDisplay()
   const width = 380
-  // 内容越来越长：给到 860，但别超过工作区（768p 笔记本上 body 会滚动）
-  const height = Math.min(860, Math.max(480, Math.round(workArea.height - 40)))
+  // 内容越来越长：给到 900，但别超过工作区（768p 笔记本上 body 会滚动）
+  const height = Math.min(900, Math.max(480, Math.round(workArea.height - 32)))
   settingsWin = new BrowserWindow({
     width,
     height,
@@ -692,10 +721,10 @@ function openSettingsWindow() {
       nodeIntegration: false,
     },
   })
-  settingsWin.setMenu(null)
   settingsWin.loadFile(path.join(__dirname, 'settings.html'))
   settingsWin.once('ready-to-show', () => {
     settingsWin.show()
+    applyZOrder()
     pushOffset()
   })
   settingsWin.on('closed', () => { settingsWin = null })
@@ -735,11 +764,21 @@ ipcMain.handle('get-settings', () => ({
   locked: !!settings.locked,
   lyricOffset: settings.lyricOffset,
   zOrder: settings.zOrder,
+  autoWidth: !!settings.autoWidth,
   autoStart: !!settings.autoStart,
   packaged: !!app.isPackaged,
 }))
 
 ipcMain.handle('list-fonts', () => listSystemFonts())
+
+// 渲染层量好宽度后发过来（自己会节流，这里只做夹取）
+ipcMain.on('fit-width', (_e, px) => fitWidth(px))
+
+ipcMain.on('update-autowidth', (_e, enabled) => {
+  settings.autoWidth = !!enabled
+  saveSettings()
+  if (settings.autoWidth) sendToOverlay('fit-now', true)
+})
 
 ipcMain.on('update-zorder', (_e, value) => {
   if (['off', 'top', 'taskbar'].indexOf(value) < 0) return

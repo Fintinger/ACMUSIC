@@ -74,7 +74,14 @@ body {
 .body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 4px; }
 
 .row {
-  padding: 7px 0;
+  padding: 6px 0;
+}
+
+/* 两个开关并排，省一行高度 */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
 }
 
 .label {
