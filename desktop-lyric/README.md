@@ -100,7 +100,11 @@ node demo-feed.mjs    # 另一个终端，推送《静夜思》演示歌词
    要在 `isPlay` 变化时补发一条。
 4. **Electron 44 在本机会直接崩**（`0xc0000005`，连 `--version` 都崩），31.7.7 正常，
    所以 `package.json` 钉在 `^31.7.7`。换机器值得再验证一次。
-5. **置顶不是一劳永逸**：单次 `setAlwaysOnTop` 会被后激活的 topmost 窗口顶掉，必须轮询重设。
+5. **受限环境（CI / 沙箱 shell / 部分远程会话）里**：启动会报
+   `Lock file can not be created! Error code: 5` 或者 `0x80000003` 直接崩，
+   用 `npm run start:no-sandbox`（带上 `--no-sandbox`）通常就正常了。
+   正常桌面上 `npm start` 即可，不要长期用 `--no-sandbox`。
+6. **置顶不是一劳永逸**：单次 `setAlwaysOnTop` 会被后激活的 topmost 窗口顶掉，必须轮询重设。
 
 ## 已知限制
 
