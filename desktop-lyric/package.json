@@ -11,6 +11,7 @@
     "package": "node scripts/package-win.mjs"
   },
   "devDependencies": {
+    "@electron/asar": "^4.3.4",
     "electron": "^31.7.7"
   },
   "dependencies": {

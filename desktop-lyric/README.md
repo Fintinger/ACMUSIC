@@ -24,11 +24,61 @@ desktop-lyric（Electron 主进程）
 
 > 样式面板是独立窗口，常驻置顶，拖一下控件歌词窗立刻变（它就是预览）。
 
-## 跑起来
+## 怎么用
+
+### 1. 拿包
+
+`npm run package` 会在 `release/` 下产出两样东西：
+
+- `ACMUSIC-DesktopLyric/` —— 文件夹，直接能跑
+- `ACMUSIC-DesktopLyric.zip` —— **发给别人用这个**（96 MB）
+
+把文件夹整体拷到仓库外面（比如 `D:\Apps\ACMUSIC-DesktopLyric\`），双击 `ACMUSIC桌面歌词.exe`。
+目标机器不需要 Node，也不需要装 VC++ 运行库。
+
+### 2. 起来之后
+
+- 托盘出现图标，**不占任务栏、不进 Alt+Tab**
+- 歌词窗先显示「等待 ACMUSIC 推送…」，默认在屏幕下方居中，可以直接拖
+- 托盘右键：显示/隐藏、锁定（鼠标穿透）、样式设置、把歌词窗挪回默认位置、退出
+
+### 3. 让网页连上
+
+1. 打开 music.archai.space（或本地 `yarn serve`），登录
+2. 随便播一首，点进全屏播放器
+3. 在「歌词 / 歌曲信息 / 相似歌曲 / 相似歌单」那一行最右边，点显示器小图标
+4. 第一次 Chrome/Edge 会弹「是否允许 music.archai.space 访问本地网络」→ **允许**
+   （Chrome 142+ 的 Local Network Access；拒绝的话按钮会一直转）
+5. 图标点亮、歌词浮出来
+
+### 4. 日常调整
+
+| 想干什么 | 怎么做 |
+|---|---|
+| 拖位置 / 改大小 | 直接拖窗口，右下角拖大小；位置会记住 |
+| 换字号 / 字体 / 行数 / 颜色 / 背景 | 托盘「样式设置…」，或 `Ctrl+Alt+S` |
+| 让它不挡鼠标 | `Ctrl+Alt+L` 或悬浮工具栏的锁按钮；再按一次解锁 |
+| 临时看被挡住的东西 | 鼠标移上去，歌词自动淡到 30% |
+| 关掉 | 托盘右键 → 退出（点 × 只是隐藏） |
+
+### 5. 开机自启
+
+把 `ACMUSIC桌面歌词.exe` 的**快捷方式**放进 `shell:startup`（Win+R 输入 `shell:startup` 回车）。
+
+### 起不来 / 连不上
+
+| 现象 | 原因 |
+|---|---|
+| 双击没反应 | 从**仓库目录**里直接跑可能被路径权限拦住，把文件夹挪到普通目录再试 |
+| 报「端口被占用」 | 3721 被占用。设环境变量 `ACDL_PORT` 换端口（网页端 `src/utils/desktopLyric.js` 的 `PORT` 要同步改） |
+| 网页点了按钮一直转 | 伴生窗没在跑；或 LNA 权限被拒——地址栏左侧站点设置里把「本地网络访问」改成允许 |
+| 歌词窗有、但不跟歌走 | 网页没连上（看托盘「等待网页连接…」），或播的是纯音乐 |
+
+## 跑起来（改代码用）
 
 ```bash
 cd desktop-lyric
-npm install          # electron + ws
+npm install          # electron + ws + @electron/asar
 npm start            # 托盘出现「等待网页连接」
 ```
 
@@ -47,15 +97,21 @@ node demo-feed.mjs    # 另一个终端，推送《静夜思》演示歌词
 
 ```bash
 npm run package
-# → desktop-lyric/release/ACMUSIC-DesktopLyric/
+# → release/ACMUSIC-DesktopLyric/      （221 MB，解压即用）
+# → release/ACMUSIC-DesktopLyric.zip   （96 MB）
 ```
 
-产出一个绿色包：`ACMUSIC桌面歌词.exe` + Electron 运行时 + `resources/app`（本程序 + `ws`）。
-目标机器**不需要装 Node**，整个文件夹拷走、双击 exe 即可。
+没引 electron-builder：那要再下一个几十 MB 的工具链，而这个 app 的结构简单到
+「Electron 的 dist + 一份 app」本身就是完整包。
 
-没引 electron-builder：那要再下一次几十 MB 的工具链，而这个 app 的结构简单到
-「Electron 的 dist + resources/app」本身就是完整包。代价是体积就是运行时本身
-（258 MB，Electron 的通病；用 Tauri 能做到个位数 MB，但那是另一套坑）。
+| 优化 | 效果 |
+|---|---|
+| 裁语言包（55 → en-US / zh-CN / zh-TW） | −36.9 MB |
+| `resources/app` 打成 `app.asar` | 结构更干净、启动少读几十个文件（体积几乎不变，app 本身才 0.2 MB） |
+| zip | 221 MB → **96 MB** |
+
+体积的大头改不动：`electron.exe` 172 MB、`icudtl.dat` 10 MB、`LICENSES.chromium.html` 9 MB。
+想再小只能换 Tauri（WebView2 复用系统运行时，个位数 MB），但那是另一套坑。
 
 ## 悬停行为
 
@@ -199,6 +255,9 @@ npm run package
 - 悬停：光标移入 → `data-hover=1`、工具栏 `opacity 1`、歌词 `opacity 0.3`；移出全部复原
 - 打包：`release/ACMUSIC-DesktopLyric/` 里的 exe 在**没有 Node 的目录**里独立启动、
   WS 桥正常监听 3721、歌词正常渲染（截图对比过）
+- 体积：未优化 258.1 MB → 裁语言包 + asar 后 221.1 MB；zip 96.2 MB
+- asar 包完整性：`resources/app.asar` 里 `main.js` / `overlay.html` / `assets/tray.ico`
+  都能被 Electron 正常读取（窗口、歌词、托盘图标都验证过）
 
 ## 参考
 
