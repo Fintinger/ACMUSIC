@@ -61,9 +61,14 @@ desktop-lyric（Electron 主进程）
 |---|---|
 | 拖位置 / 改大小 | 直接拖窗口，右下角拖大小；位置会记住 |
 | 换字号 / 字体 / 行数 / 颜色 / 背景 | 托盘「样式设置…」，或 `Ctrl+Alt+S` |
-| 让它不挡鼠标 | `Ctrl+Alt+L` 或悬浮工具栏的锁按钮；再按一次解锁 |
+| 让它不挡鼠标 | `Ctrl+Alt+L`（被占用时自动退到 `Ctrl+Alt+Shift+L`，托盘菜单第二行会显示实际生效的键） |
 | 临时看被挡住的东西 | 鼠标移上去，歌词自动淡到 30% |
 | 关掉 | 托盘右键 → 退出（点 × 只是隐藏） |
+
+**快捷键是"抢"来的**：`Ctrl+Alt+L` 很容易被输入法 / QQ / 各种 IDE 占用，而
+`globalShortcut.register` 失败只返回 `false` 不报错——表现就是"按了没反应"。
+所以代码按 `Ctrl+Alt+L → Ctrl+Alt+Shift+L → Ctrl+Shift+L → Ctrl+Alt+K` 依次尝试，
+托盘菜单和歌词窗角标都会显示**实际注册上的那个**；全被占用时角标会写"从托盘菜单解锁"。
 
 ### 5. 开机自启
 
@@ -147,6 +152,7 @@ git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
 | 外观 | 背景 | 无（纯透明）/ 淡黑 / 卡片（带描边） |
 | | 背景浓度 | 0.15–0.95，只对淡黑/卡片生效 |
 | | 主色 | 跟随网页主题色，或从 6 个固定色里挑 |
+| | 文字颜色 | 取色器 + 「默认白」；只有唱到的字用主色，其余用这个颜色 |
 | | 文字投影 | 0.4–2 倍，只放大模糊半径（透明窗上不能用半透明色，见「坑」） |
 | 窗口 | 置顶 | 普通 / 置顶 / 盖住任务栏（三档，见下表） |
 | | 开机自启 | 写 `HKCU…\Run`；只在打包后的 exe 里可用 |
@@ -267,6 +273,13 @@ git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
    面板就藏到后面去了，只能靠 Alt+Tab 找回来。
 8. **行数变了才重建歌词 DOM**：只改字号/颜色时纯改 CSS 变量，不碰 DOM——否则拖滑块
    每秒重建十几次 `<span>`，逐字高亮会闪。
+9. **`globalShortcut` 注册失败是静默的**：`register()` 只返回 `false`，不抛错。
+   本机实测 `Ctrl+Alt+L` 被别的软件占用，落到 `Ctrl+Alt+Shift+L` 才成功——
+   用户会以为"按了没反应"。现在按候选表依次尝试，实际生效的键显示在托盘和角标上。
+10. **Document PiP 的 window 不一定有 `requestAnimationFrame`**：直接写
+    `pipWindow.requestAnimationFrame(...)` 在部分版本上抛错，渲染循环只跑一帧就死，
+    表现是置顶窗永远停在 ♪ 占位符上（就是这轮用户报的"PiP 不显示歌词"）。
+    改成 rAF → PiP 的 setTimeout → 主窗口 setTimeout 逐级降级。
 
 ## 窗口层级三档
 

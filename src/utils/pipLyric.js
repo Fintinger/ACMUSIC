@@ -16,6 +16,8 @@ const STORAGE_KEY = 'acmusic_pip_lyric'
 
 let pipWindow = null
 let rows = []
+/** 歌词版本号：渲染循环靠它发现"歌词换了/迟到了"，即使当前行下标没变也要重建 */
+let rowsVersion = 0
 let pos = null // { time, playing, rate, at }
 let accent = '#8685ef'
 const listeners = []
@@ -103,6 +105,7 @@ function startLoop(doc) {
   let curIdx = -2
   let spans = []
   let wordIdx = -1
+  let seenVersion = -1
 
   const find = (t) => {
     let i = rows.length - 1
@@ -159,15 +162,45 @@ function startLoop(doc) {
     wordIdx = wi
   }
 
+  /**
+   * 调度下一帧。
+   * ⚠️ 不能直接写 `pipWindow.requestAnimationFrame`：Document PiP 的 window
+   * 在部分版本上并没有 rAF（调用直接抛错，循环只跑了一帧就死，表现就是
+   * 永远停在 ♪ 占位符上）。所以按 rAF → PiP 的 setTimeout → 主窗口 setTimeout 降级。
+   */
+  const schedule = (fn) => {
+    if (pipWindow && !pipWindow.closed) {
+      if (typeof pipWindow.requestAnimationFrame === 'function') {
+        pipWindow.requestAnimationFrame(fn)
+        return
+      }
+      if (typeof pipWindow.setTimeout === 'function') {
+        pipWindow.setTimeout(fn, 16)
+        return
+      }
+    }
+    setTimeout(fn, 16)
+  }
+
   const tick = () => {
     if (!pipWindow || pipWindow.closed) return
-    const t = currentTime()
-    const idx = find(t)
-    if (idx !== curIdx) build(idx)
-    paint(t)
-    pipWindow.requestAnimationFrame(tick)
+    try {
+      // 歌词迟到 / 换歌：即使当前行下标没变也要重建，否则一直停在占位符上
+      if (rowsVersion !== seenVersion) {
+        seenVersion = rowsVersion
+        curIdx = -2
+      }
+      const t = currentTime()
+      const idx = find(t)
+      if (idx !== curIdx) build(idx)
+      paint(t)
+    } catch (e) {
+      // 单帧出错不能让循环断掉
+      console.warn('[pipLyric] tick failed', e && e.message)
+    }
+    schedule(tick)
   }
-  pipWindow.requestAnimationFrame(tick)
+  schedule(tick)
 }
 
 /* ------------------------------------------------------------------ 生命周期 */
@@ -208,6 +241,8 @@ export function disable() {
 
 export function setLyrics(list) {
   rows = Array.isArray(list) ? list.filter((r) => r && typeof r.t === 'number') : []
+  // 版本号让渲染循环知道"数据换了"，不必依赖当前行下标是否变化
+  rowsVersion++
 }
 
 export function setPosition(time, playing, rate) {

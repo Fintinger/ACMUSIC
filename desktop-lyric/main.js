@@ -40,6 +40,8 @@ const DEFAULT_STYLE = {
   bgOpacity: 0.55,        // 0.15 – 0.95，只有 soft / pill 才有意义
   accentMode: 'theme',    // theme = 跟网页主题色；custom = 用下面的色值
   accentColor: '#8a7ef2',
+  // 正文颜色：空串 = 用默认白。只有"唱到的字"用主色，其余都走这个色。
+  textColor: '',
   shadow: 1,              // 0.4 – 2 倍，文字投影强度（透明窗上只能用不透明色）
 }
 
@@ -82,6 +84,46 @@ let settings = { ...DEFAULTS, style: { ...DEFAULT_STYLE } }
 let publisher = null
 /** 最近一次完整状态：网页后连上时重放，overlay 重载时也能立刻恢复 */
 const state = { track: null, lines: [], accent: '', position: null }
+
+/* ------------------------------------------------------------------ 快捷键 */
+
+/**
+ * Ctrl+Alt+L 是**极易冲突**的组合（输入法、QQ/微信截图、各种 IDE 都用它），
+ * register 失败时 Electron 只是返回 false，不报错——表现就是"按了没反应"。
+ * 所以按优先级试一串候选，记住真正注册上的那个，并把结果告诉渲染层（角标要显示）。
+ */
+const SHORTCUTS = {
+  lock: ['Control+Alt+L', 'Control+Alt+Shift+L', 'Control+Shift+L', 'Control+Alt+K'],
+  settings: ['Control+Alt+S', 'Control+Alt+Shift+S', 'Control+Shift+S'],
+}
+
+/** 实际生效的加速键（给角标/托盘显示）；null = 一个都没注册上 */
+let activeShortcuts = { lock: null, settings: null }
+
+function registerShortcut(candidates, handler) {
+  for (const accel of candidates) {
+    try {
+      if (globalShortcut.register(accel, handler)) return accel
+    } catch (e) { /* 非法加速键字符串 */ }
+  }
+  return null
+}
+
+function registerShortcuts() {
+  activeShortcuts.lock = registerShortcut(SHORTCUTS.lock, () => applyLock(!settings.locked))
+  activeShortcuts.settings = registerShortcut(SHORTCUTS.settings, () => openSettingsWindow())
+  console.log(`[desktop-lyric] shortcuts: lock=${activeShortcuts.lock || 'NONE'} settings=${activeShortcuts.settings || 'NONE'}`)
+  if (!activeShortcuts.lock) {
+    console.warn('[desktop-lyric] 锁定快捷键全部被占用，只能用托盘菜单解锁')
+  }
+  return activeShortcuts
+}
+
+/** 角标文案用：把 Electron 的加速键写法换成 Windows 习惯的写法 */
+function prettyShortcut(accel) {
+  if (!accel) return ''
+  return accel.replace('Control', 'Ctrl').replace(/\+/g, '+')
+}
 
 /* ------------------------------------------------------------------ 层级 */
 
@@ -144,6 +186,8 @@ function normalizeStyle(s) {
   out.background = ['soft', 'pill'].indexOf(out.background) >= 0 ? out.background : 'none'
   out.accentMode = out.accentMode === 'custom' ? 'custom' : 'theme'
   out.accentColor = /^#[0-9a-fA-F]{6}$/.test(String(out.accentColor || '')) ? String(out.accentColor) : DEFAULT_STYLE.accentColor
+  // 正文色：留空表示默认白；非法值也回落到空
+  out.textColor = /^#[0-9a-fA-F]{6}$/.test(String(out.textColor || '')) ? String(out.textColor) : ''
   out.showTranslation = out.showTranslation !== false
   return out
 }
@@ -454,7 +498,11 @@ function pushTick() {
 }
 
 function pushStatus() {
-  sendToOverlay('status', { connected: !!publisher, locked: !!settings.locked })
+  sendToOverlay('status', {
+    connected: !!publisher,
+    locked: !!settings.locked,
+    lockKey: prettyShortcut(activeShortcuts.lock),
+  })
   updateTrayMenu()
 }
 
@@ -574,12 +622,18 @@ function updateTrayMenu() {
       label: '锁定（鼠标穿透）',
       type: 'checkbox',
       checked: !!settings.locked,
-      accelerator: 'Ctrl+Alt+L',
       click: (item) => applyLock(item.checked),
     },
     {
+      // 快捷键被别的软件占了就直说，别让用户以为是自己按错了
+      label: activeShortcuts.lock
+        ? `  快捷键 ${prettyShortcut(activeShortcuts.lock)}`
+        : '  快捷键被占用，只能从这里解锁',
+      enabled: false,
+    },
+    {
       label: '样式设置…',
-      accelerator: 'Ctrl+Alt+S',
+      accelerator: activeShortcuts.settings || undefined,
       click: () => openSettingsWindow(),
     },
     {
@@ -745,9 +799,9 @@ if (!gotLock) {
     startBridge()
     createTray()
     applyAutoStart()
-    globalShortcut.register('Control+Alt+L', () => applyLock(!settings.locked))
-    globalShortcut.register('Control+Alt+S', () => openSettingsWindow())
-
+    registerShortcuts()
+    // 注册失败时托盘菜单里会显示提示，角标也会退化成"从托盘解锁"
+    pushStatus()
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })

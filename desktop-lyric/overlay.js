@@ -214,6 +214,8 @@ function applyStyle(st) {
   root.style.setProperty('--accent', resolveAccent())
   root.style.setProperty('--bg-alpha', String(st.bgOpacity))
   root.style.setProperty('--shadow-k', String(st.shadow))
+  // 正文色为空 = 默认白；只有唱到的字用主色
+  root.style.setProperty('--text', st.textColor || '#ffffff')
   document.body.dataset.bg = st.background
   document.body.dataset.align = st.align
   document.body.dataset.lines = String(st.lines)
@@ -231,6 +233,8 @@ function applyStyle(st) {
 
 let badgeTimer = null
 let locked = false
+/** 主进程实际注册上的锁定快捷键（可能不是 Ctrl+Alt+L，也可能为空） */
+let lockKey = ''
 
 function flashBadge(text, ms) {
   elBadge.textContent = text
@@ -239,15 +243,20 @@ function flashBadge(text, ms) {
   badgeTimer = setTimeout(() => { document.body.dataset.lockHint = '0' }, ms || 2600)
 }
 
+function lockHint() {
+  return lockKey ? `已锁定 · ${lockKey} 解锁` : '已锁定 · 从托盘菜单解锁'
+}
+
 function applyStatus(s) {
   if (!s) return
   const wasLocked = locked
   locked = !!s.locked
+  if (typeof s.lockKey === 'string') lockKey = s.lockKey
   document.body.dataset.locked = locked ? '1' : '0'
   if (locked) {
     // 锁定后工具栏出不来，靠角标提示怎么解锁；悬停时由 CSS 显示
-    elBadge.textContent = '已锁定 · Ctrl+Alt+L 解锁'
-    if (!wasLocked) flashBadge('已锁定 · Ctrl+Alt+L 解锁（可从托盘菜单操作）', 3600)
+    elBadge.textContent = lockHint()
+    if (!wasLocked) flashBadge(lockHint() + '（拖不动是正常的）', 3600)
   }
   if (!s.connected) flashBadge('等待网页连接…', 2400)
 }

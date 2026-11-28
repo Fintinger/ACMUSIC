@@ -298,7 +298,11 @@ export default {
       this.fetchLikedTotal(id)
       desktopLyric.setTrack(this._dlTrack())
     },
-    timeNow(val) { this.needUpdate(val) },
+    timeNow(val) {
+      this.needUpdate(val)
+      // 置顶窗（PiP）也要进度：这里再喂一次，不依赖 PlayerCore 那条路径
+      pipLyric.setPosition(val, this.isPlaying, 1)
+    },
     // 在样式面板里调偏移时，页面上的歌词立刻跟着移，不用等下一次 timeupdate
     dlOffsetMs() { this.needUpdate(this.timeNow) },
     rightTab() { this._rememberUi() },
