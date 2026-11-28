@@ -118,6 +118,7 @@ function startLoop(doc) {
     wordIdx = -1
     spans = []
     elCur.textContent = ''
+    console.log('[pipLyric] line', idx, 'rows=', rows.length, 't=', Math.round(currentTime() * 10) / 10)
     if (idx < 0 || !rows[idx]) {
       const ph = doc.createElement('span')
       ph.className = 'ph'
@@ -219,6 +220,7 @@ export async function enable() {
     return false
   }
   try { window.localStorage.setItem(STORAGE_KEY, '1') } catch (e) { /* ignore */ }
+  console.log('[pipLyric] enabled, rows=', rows.length, 'pos=', pos && pos.time)
   buildDocument(pipWindow)
   // 用户关掉 PiP 窗（或者关闭 opener 标签）时把状态清干净
   pipWindow.addEventListener('pagehide', () => {

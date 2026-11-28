@@ -146,9 +146,11 @@ export default {
 
 .dlg-lead {
   margin: 0 0 14px;
-  color: var(--c-text-2, rgba(0, 0, 0, 0.68));
+  // 用站内真实 token（--c-text-*），别再写 rgba(0,0,0) 的兜底——
+  // 深色模式下没定义时会落到黑色，整段看不见
+  color: var(--c-text-secondary, rgba(128, 128, 128, 0.9));
 
-  b { color: var(--c-text, inherit); }
+  b { color: var(--c-text-primary, inherit); }
 }
 
 .dlg-status {
@@ -158,9 +160,9 @@ export default {
   margin-bottom: 16px;
   padding: 9px 12px;
   border-radius: 10px;
-  background: var(--c-bg-2, rgba(0, 0, 0, 0.04));
+  background: var(--c-bg-sunken, rgba(127, 127, 127, 0.12));
   font-size: 12px;
-  color: var(--c-text-2, rgba(0, 0, 0, 0.7));
+  color: var(--c-text-secondary, rgba(128, 128, 128, 0.9));
 
   .dot {
     flex: 0 0 auto;
@@ -180,7 +182,7 @@ export default {
   .retry {
     margin-left: auto;
     padding: 2px 8px;
-    border: 1px solid var(--c-border, rgba(0, 0, 0, 0.12));
+    border: 1px solid var(--c-border-strong, rgba(127, 127, 127, 0.28));
     border-radius: 6px;
     background: transparent;
     color: inherit;
@@ -188,7 +190,7 @@ export default {
     font-size: 11px;
     cursor: pointer;
 
-    &:hover { background: var(--c-bg-3, rgba(0, 0, 0, 0.06)); }
+    &:hover { background: var(--c-bg-hover, rgba(127, 127, 127, 0.12)); }
   }
 }
 
@@ -206,7 +208,7 @@ export default {
   code {
     padding: 1px 5px;
     border-radius: 4px;
-    background: var(--c-bg-2, rgba(0, 0, 0, 0.05));
+    background: var(--c-bg-sunken, rgba(127, 127, 127, 0.16));
     font-size: 12px;
   }
 }
@@ -214,7 +216,7 @@ export default {
 .dlg-note {
   margin: 0;
   font-size: 12px;
-  color: var(--c-text-3, rgba(0, 0, 0, 0.5));
+  color: var(--c-text-tertiary, rgba(128, 128, 128, 0.85));
 }
 
 .dlg-footer {
@@ -242,7 +244,9 @@ export default {
 .dlg-tip {
   margin-right: auto;
   font-size: 12px;
-  color: var(--c-text-3, rgba(0, 0, 0, 0.5));
+  color: var(--c-text-tertiary, rgba(128, 128, 128, 0.85));
+
+  a { color: var(--c-accent-text, var(--c-accent, #8685ef)); }
 }
 
 .dlg-download {

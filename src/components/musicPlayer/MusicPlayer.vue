@@ -220,6 +220,8 @@ export default {
       dlOffsetMs: 0,
       pipLyricOn: false,
       pipOffChange: null,
+      pipTimer: null,
+      pipLyricRef: null,
     }
   },
   computed: {
@@ -587,6 +589,7 @@ export default {
     async togglePipLyric() {
       if (pipLyric.isEnabled()) {
         pipLyric.disable()
+        this._stopPipTicker()
         return
       }
       if (!pipLyric.isSupported()) {
@@ -603,6 +606,34 @@ export default {
       const ok = await pipLyric.enable()
       if (!ok) {
         this.$message({ message: '置顶窗没开起来：浏览器需要一次真实点击，或当前版本不支持', type: 'warning' })
+        return
+      }
+      this._feedPip()
+      this._startPipTicker()
+    },
+
+    /**
+     * 置顶窗开着期间，由播放器自己每 200ms 喂一次进度。
+     * 不依赖 PlayerCore 那条推送：窗口是从这里打开的，用同一份模块状态最稳
+     * （webpack 分包时模块可能被复制成两份，跨实例喂数据会永远停在占位符）。
+     */
+    _startPipTicker() {
+      this._stopPipTicker()
+      this.pipTimer = setInterval(() => {
+        const p = this.$refs.pgPanel
+        if (!p || !p.sel) return
+        if (this.pipLyricRef !== this.lyric) {
+          this.pipLyricRef = this.lyric
+          pipLyric.setLyrics(this.lyric)
+        }
+        pipLyric.setPosition(p.sel.currentTime || 0, p.isPlay, p.sel.playbackRate || 1)
+      }, 200)
+    },
+
+    _stopPipTicker() {
+      if (this.pipTimer) {
+        clearInterval(this.pipTimer)
+        this.pipTimer = null
       }
     },
 
@@ -825,7 +856,10 @@ export default {
     this.desktopLyricOn = desktopLyric.restore()
     this.desktopLyricStatus = desktopLyric.getStatus()
     // 浏览器置顶窗（兜底）：状态由工具模块回调，播放器只镜像一份给 UI
-    this.pipOffChange = pipLyric.onChange((on) => { this.pipLyricOn = on })
+    this.pipOffChange = pipLyric.onChange((on) => {
+      this.pipLyricOn = on
+      if (!on) this._stopPipTicker()
+    })
     this.pipLyricOn = pipLyric.isEnabled()
     this.$bus.$on('pipLyric', this.togglePipLyric)
   },
@@ -835,6 +869,7 @@ export default {
     if (this.dlOffCommand) this.dlOffCommand()
     if (this.dlOffOffset) this.dlOffOffset()
     if (this.pipOffChange) this.pipOffChange()
+    this._stopPipTicker()
     this.$bus.$off('pipLyric', this.togglePipLyric)
   }
 }
