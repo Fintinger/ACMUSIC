@@ -92,9 +92,31 @@ function buildDocument(win) {
   startLoop(doc)
 }
 
+/**
+ * 把 MusicPlayer 的歌词行转成 PiP 渲染层用的形状。
+ *
+ * ⚠️ 不能直接用：`MusicPlayer.lyric` 的字段是 `lytxt`（空行是 `<br>`）、
+ * 逐字是 `{t, d, txt}` 对象；而这边渲染用的是 `{t, text, tr, words:[{t,txt}]}`。
+ * 一开始没转，导致 `line.text` 永远是 undefined → 每行都退化成 ♪（"不显示歌词"）。
+ */
+function normalizeRows(list) {
+  return (list || [])
+    .filter((r) => r && typeof r.t === 'number')
+    .map((r) => {
+      const raw = r.text != null ? r.text : (r.lytxt === '<br>' ? '' : (r.lytxt || ''))
+      const words = Array.isArray(r.words) && r.words.length
+        ? r.words.map((w) => ({
+          t: typeof w.t === 'number' ? w.t : (Array.isArray(w) ? Number(w[0]) || 0 : 0),
+          txt: w && w.txt != null ? String(w.txt) : (Array.isArray(w) ? String(w[1] == null ? '' : w[1]) : ''),
+        }))
+        : null
+      return { t: r.t, text: String(raw || ''), tr: r.tr || '', words }
+    })
+}
+
 function lineText(line) {
   if (!line) return ''
-  if (line.words && line.words.length) return line.words.map((w) => w[1]).join('')
+  if (line.words && line.words.length) return line.words.map((w) => w.txt).join('')
   return line.text || ''
 }
 
@@ -134,7 +156,7 @@ function startLoop(doc) {
       line.words.forEach((w) => {
         const s = doc.createElement('span')
         s.className = 'w'
-        s.textContent = w[1]
+        s.textContent = w.txt
         spans.push(s)
         elCur.appendChild(s)
       })
@@ -151,7 +173,7 @@ function startLoop(doc) {
     const words = rows[curIdx].words
     let wi = -1
     for (let i = 0; i < words.length; i++) {
-      if (words[i][0] <= t) wi = i
+      if (words[i].t <= t) wi = i
       else break
     }
     if (wi === wordIdx) return
@@ -242,7 +264,7 @@ export function disable() {
 }
 
 export function setLyrics(list) {
-  rows = Array.isArray(list) ? list.filter((r) => r && typeof r.t === 'number') : []
+  rows = normalizeRows(list)
   // 版本号让渲染循环知道"数据换了"，不必依赖当前行下标是否变化
   rowsVersion++
 }
