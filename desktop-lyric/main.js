@@ -230,6 +230,11 @@ const CENTER_LOCK_MS = 1600
 
 function lockCenter() {
   if (!win || win.isDestroyed()) return
+  // 已经在锁定窗口期内：只续期，别用"已经挪过的中心"覆盖原始中心（拖滑块时会漂移）
+  if (centerLocked()) {
+    centerLockAt = Date.now()
+    return
+  }
   const b = win.getBounds()
   centerLock = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
   centerLockAt = Date.now()
@@ -1029,7 +1034,8 @@ ipcMain.on('update-style', (_e, patch) => {
   if (!patch || typeof patch !== 'object') return
   const nextLayout = patch.layout && patch.layout !== settings.style.layout ? patch.layout : null
   // 这些字段一变，窗口尺寸就会变：先记住旧中心，改完按中心摆回去
-  const geo = ['layout', 'textDir', 'lines', 'rot']
+  // 改这些字段会让窗口尺寸变：先把中心锁住，尺寸变完再摆回原位
+  const geo = ['layout', 'textDir', 'lines', 'rot', 'fixedWidth', 'widthMode']
   if (geo.some((k) => patch[k] !== undefined)) lockCenter()
   const { layout: _ignored, ...rest } = patch
   settings.style = normalizeStyle({ ...settings.style, ...rest })
