@@ -438,8 +438,13 @@ body[data-layout="disc"] .energy { display: none; }
   margin-bottom: 0;
   overflow: hidden;
   pointer-events: none;
-  transition: opacity 200ms ease, transform 240ms cubic-bezier(.2, .8, .2, 1), max-height 240ms ease,
-    padding 240ms ease, margin 240ms ease;
+  /* 「烤面包机」弹起：先快速抬升并轻微过冲，再回落；高度用同一条曲线免得不同步 */
+  transition:
+    opacity 160ms ease,
+    transform 380ms cubic-bezier(.22, 1.4, .36, 1),
+    max-height 380ms cubic-bezier(.22, 1.2, .36, 1),
+    padding 300ms cubic-bezier(.22, 1, .36, 1),
+    margin 300ms cubic-bezier(.22, 1, .36, 1);
 }
 
 body[data-playing="1"] .toast {
@@ -451,6 +456,19 @@ body[data-playing="1"] .toast {
   margin-bottom: -14px;
   pointer-events: auto;
 }
+
+/* 卡片里的内容依次浮现，而不是整块一起跳出来 */
+.toast-title,
+.toast-artist,
+.toast-rail {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 240ms ease, transform 260ms cubic-bezier(.22, 1.2, .36, 1);
+}
+
+body[data-playing="1"] .toast-title { opacity: 1; transform: none; transition-delay: 70ms; }
+body[data-playing="1"] .toast-artist { opacity: 1; transform: none; transition-delay: 120ms; }
+body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-delay: 170ms; }
 
 .toast-title {
   font-size: 13px;
@@ -534,6 +552,17 @@ body[data-playing="0"] .disc-avatar img { animation-play-state: paused; }
 .disc-actions .tb:hover { color: #5b6170; background: rgba(22, 24, 29, 0.06); }
 .disc-actions .tb.play { color: #4c7bd9; width: 42px; height: 42px; }
 .disc-actions .tb.play:hover { background: rgba(76, 123, 217, 0.1); }
+
+/* 悬停/按下的小反馈：唱片轻微放大、按钮按下去缩一下 */
+.disc-avatar { transition: transform 240ms cubic-bezier(.22, 1.3, .36, 1); }
+.disc-avatar:hover { transform: scale(1.05); }
+.disc-avatar img { will-change: transform; }
+
+.disc-bar { transition: box-shadow 240ms ease, transform 200ms ease; }
+.disc-bar:hover { box-shadow: 0 14px 30px rgba(0, 0, 0, 0.36); }
+
+.disc-actions .tb { transition: transform 120ms ease, background 160ms ease, color 160ms ease; }
+.disc-actions .tb:active { transform: scale(0.88); }
 .measure {
   position: fixed;
   left: -9999px;

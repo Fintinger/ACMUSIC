@@ -185,7 +185,7 @@ function scheduleFit() {
     const artExtra = layout === 'cover' ? 132 : (layout === 'disc' ? 70 : 0)
     let w = fitW + artExtra + (style ? style.padX * 2 : 40) + 12
     // 旋转之后文字的包围盒会变大，窗口得跟着放大，否则斜着就被裁掉
-    if (style && style.textDir === 'rot') {
+    if (style && style.layout !== 'disc' && style.layout !== 'cover' && style.textDir === 'rot') {
       const rad = ((style.rot || 0) * Math.PI) / 180
       const c = Math.abs(Math.cos(rad))
       const s = Math.abs(Math.sin(rad))
@@ -214,7 +214,7 @@ function contentHeight() {
   const ss = getComputedStyle(stage)
   let total = h + (parseFloat(ss.paddingTop) || 0) + (parseFloat(ss.paddingBottom) || 0) + 2
   // 旋转时高度也要按包围盒放大
-  if (style && style.textDir === 'rot') {
+  if (style && style.layout !== 'disc' && style.layout !== 'cover' && style.textDir === 'rot') {
     const rad = ((style.rot || 0) * Math.PI) / 180
     const c = Math.abs(Math.cos(rad))
     const s = Math.abs(Math.sin(rad))
