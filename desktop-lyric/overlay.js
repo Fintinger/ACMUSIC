@@ -136,25 +136,25 @@ function measureWidth(text, kind) {
 }
 
 let fitTimer = null
-/** 整首歌里最长那一行的宽度：按"整首"算，而不是逐行算，换行时窗口就不会左右晃 */
-let songMaxWidth = 0
-let songWidthDirty = true
 
-function computeSongWidth() {
-  let max = 0
-  for (let i = 0; i < lines.length; i++) {
-    const text = lineText(lines[i])
-    if (text) {
-      const w = measureWidth(text, 'cur')
-      if (w > max) max = w
-    }
-    if (lines[i].tr) {
-      const tw = measureWidth(lines[i].tr, 'trans')
-      if (tw > max) max = tw
-    }
-  }
-  songMaxWidth = max
-  songWidthDirty = false
+/**
+ * 窗口宽度 = 当前行 / 下一句 / 翻译里最宽的那个。
+ *
+ * 不用"整首最长那句"：那样一首歌里只要有句长歌词，窗口就一直很宽，大部分时间右边空一大块。
+ * 也不用"只算当前行"：那样下一句长的时候会在切换瞬间被裁一下。
+ * 取"当前 + 下一句"的最大值，既有预测余量，又比整首窄得多。
+ *
+ * 注意别把这里改回"居中锚定"——配合左对齐会把文字拽着左右跑（之前晃动的根因），
+ * 锚点逻辑在主进程 fitWidth() 里按 align 处理。
+ */
+function currentFitWidth() {
+  const nLines = style ? Number(style.lines) : 3
+  const showTr = !style || style.showTranslation !== false
+  let w = measureWidth(elCur.textContent, 'cur')
+  if (nLines > 1) w = Math.max(w, measureWidth(elNext.textContent, 'next'))
+  if (nLines === 3) w = Math.max(w, measureWidth(elPrev.textContent, 'prev'))
+  if (showTr) w = Math.max(w, measureWidth(elTr.textContent, 'trans'))
+  return w
 }
 
 /** 歌词/样式变化后节流一下再报给主进程，由它居中（或按左对齐）改宽度 */
@@ -162,15 +162,16 @@ function scheduleFit() {
   clearTimeout(fitTimer)
   fitTimer = setTimeout(() => {
     if (!window.acdl) return
-    if (songWidthDirty) computeSongWidth()
-    if (!songMaxWidth) {
+    const widest = currentFitWidth()
+    if (!widest) {
       window.acdl.fitWidth(0)
       return
     }
-    // 左右 padding 28×2 + 一点余量，避免贴边；有封面/唱片时再给那一列留位置
+    // 左右 padding 20×2 + 一点余量；有封面/唱片时再给那一列留位置（56 + 14 间距）
     const layout = (style && style.layout) || 'text'
-    const artExtra = (layout === 'cover' || layout === 'disc') ? 70 : 0
-    window.acdl.fitWidth(Math.ceil(songMaxWidth + artExtra + 56 + 20))
+    // 封面列 56 + 间距 14；封面布局右边还有一列时间（约 62），别让它把歌词挤成省略号
+    const artExtra = layout === 'cover' ? 132 : (layout === 'disc' ? 70 : 0)
+    window.acdl.fitWidth(Math.ceil(widest + artExtra + 40 + 12))
   }, 120)
 }
 
@@ -285,7 +286,7 @@ function paintEnergy(now) {
     const lit = i <= active
     const h = 3 + center * 17 * (0.45 + Math.random() * 0.55) * (lit ? 1 : 0.5)
     energyBars[i].style.height = h.toFixed(0) + 'px'
-    energyBars[i].style.opacity = lit ? String(0.3 + center * 0.6) : '0.12'
+    energyBars[i].style.background = lit ? 'var(--accent)' : 'rgba(0, 0, 0, 0.3)'
   }
 }
 
@@ -326,7 +327,6 @@ function applyState(s) {
   }
   lastProgress = -1
   lines = Array.isArray(s.lines) ? s.lines.filter((l) => l && typeof l.t === 'number') : []
-  songWidthDirty = true
   if (s.accent) {
     themeAccent = accentCss(s.accent)
     document.documentElement.style.setProperty('--accent', resolveAccent())
@@ -370,7 +370,6 @@ function applyStyle(st) {
     buildLine(keep)
   }
   // 字号/字体/行数都会影响宽度，重新量一次
-  songWidthDirty = true
   scheduleFit()
 }
 
