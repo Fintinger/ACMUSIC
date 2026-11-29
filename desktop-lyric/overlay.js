@@ -182,6 +182,14 @@ function scheduleFit() {
     }
     // 左右 padding ×2 + 一点余量；封面列 56 + 间距 14，封面右边还有一列时间（约 62）
     const layout = (style && style.layout) || 'text'
+    const padX = style ? style.padX * 2 : 40
+    // 唱片模式没有歌词行，宽度就看药丸/卡片本身，别用歌词的测量值（会剩一大块空白）
+    if (layout === 'disc') {
+      const shell = document.getElementById('disc-shell')
+      const base = shell ? Math.max(268, Math.round(shell.getBoundingClientRect().width)) : 268
+      window.acdl.fitWidth(Math.ceil(base + padX + 8))
+      return
+    }
     const artExtra = layout === 'cover' ? 132 : (layout === 'disc' ? 70 : 0)
     let w = fitW + artExtra + (style ? style.padX * 2 : 40) + 12
     // 旋转之后文字的包围盒会变大，窗口得跟着放大，否则斜着就被裁掉
@@ -393,15 +401,24 @@ function lineProgress() {
   return Math.min(1, Math.max(0, (t - row.t) / span))
 }
 
-function buildEnergy() {
-  if (energyBars.length) return
-  const n = 56
-  for (let i = 0; i < n; i++) {
+let energyCount = 0
+
+function buildEnergy(n) {
+  const count = Math.max(8, Math.min(96, Number(n) || 56))
+  energyCount = count
+  elEnergy.innerHTML = ''
+  energyBars = []
+  for (let i = 0; i < count; i++) {
     const bar = document.createElement('i')
     bar.style.height = '3px'
     energyBars.push(bar)
     elEnergy.appendChild(bar)
   }
+}
+
+/** 根数变了就重建（面板上拖「能量条数量」） */
+function rebuildEnergy(n) {
+  buildEnergy(n)
 }
 
 /**
@@ -498,6 +515,14 @@ function applyState(s) {
     themeAccent = accentCss(s.accent)
     document.documentElement.style.setProperty('--accent', resolveAccent())
   }
+  // 封面取色：炫彩背景用这三个颜色（网页端 extractPalette 的结果）
+  if (Array.isArray(s.palette) && s.palette.length) {
+    const root = document.documentElement
+    s.palette.slice(0, 3).forEach((c, i) => {
+      if (!Array.isArray(c) || c.length < 3) return
+      root.style.setProperty('--c' + (i + 1), `rgb(${c[0]}, ${c[1]}, ${c[2]})`)
+    })
+  }
   // 换歌 / 换歌词：强制下一帧重建，宽度按新歌重算
   fitDirty = true
   curIdx = -2
@@ -533,9 +558,13 @@ function applyStyle(st) {
   root.style.setProperty('--pad-x', String(st.padX == null ? 16 : st.padX) + 'px')
   root.style.setProperty('--pad-y', String(st.padY == null ? 4 : st.padY) + 'px')
   root.style.setProperty('--rot', String(st.rot || 0))
+  root.style.setProperty('--spin', String(st.discSpeed || 4) + 's')
+  root.style.setProperty('--disc', String(st.discSize || 76) + 'px')
+  root.style.setProperty('--avatar', String(st.avatarSize || 56) + 'px')
+  if (st.barCount && st.barCount !== energyCount) rebuildEnergy(st.barCount)
   document.body.dataset.layout = st.layout || 'text'
   // 切走唱片布局时把面包片收起来，别让它挂在别的布局上
-  if (st.layout === 'hud') buildEnergy()
+  if (st.layout === 'hud' && !energyBars.length) buildEnergy(st.barCount || 56)
   background = st.background
   fontSize = st.fontSize
 

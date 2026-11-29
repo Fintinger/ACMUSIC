@@ -322,7 +322,7 @@ import pubsub from "pubsub-js";
 import { mapState } from "vuex"
 import { normalizeTrack } from "@/utils/normalize"
 import config from "@/config"
-import { buildBackground } from "@/utils/colorExtractor"
+import { buildBackground, extractPalette } from "@/utils/colorExtractor"
 import QualityMenu from "@/components/musicPlayer/QualityMenu"
 import ModeMenu from "@/components/musicPlayer/ModeMenu"
 import { setAudioCache, getAudioCache, getAudioUrl, removeAudioCache } from "@/utils/audioCache"
@@ -1292,6 +1292,11 @@ export default {
       img.crossOrigin = 'anonymous'
       img.onload = () => {
         this.miniBgStyle = buildBackground(img)
+        // 同一张封面顺手取几个颜色给桌面歌词的「炫彩背景」
+        try {
+          const palette = extractPalette(img, 3)
+          if (palette.length) this.$bus.$emit('lyricPalette', palette)
+        } catch (e) { /* 取色失败不影响播放 */ }
       }
       img.onerror = () => {
         this.miniBgStyle = ''

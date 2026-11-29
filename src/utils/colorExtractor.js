@@ -183,6 +183,29 @@ function findDarkColors(candidates) {
   return results
 }
 
+/**
+ * 从封面取一组颜色给「桌面歌词 · 炫彩背景」用。
+ * 和播放详情页的 buildBackground 同源，只是把结果拆成几个色值而不是整段 CSS。
+ * @param {HTMLImageElement} img
+ * @param {number} want 想要几个颜色（默认 3）
+ * @returns {Array<[number, number, number]>}
+ */
+export function extractPalette(img, want = 3) {
+  if (!img) return []
+  const colors = extractColors(img)
+  if (!colors.length) return []
+
+  const out = findDarkColors(colors).slice(0, want)
+  // 暗色不够就从候选里补（压暗一点），保证至少三个颜色
+  for (const c of colors) {
+    if (out.length >= want) break
+    const [r, g, b] = darkenColor(c.r, c.g, c.b, 0.35)
+    const dup = out.some(([x, y, z]) => Math.abs(x - r) < 18 && Math.abs(y - g) < 18 && Math.abs(z - b) < 18)
+    if (!dup) out.push([r, g, b])
+  }
+  return out.slice(0, want)
+}
+
 const FALLBACK = '#1a1a2e'
 
 /**

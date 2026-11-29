@@ -62,12 +62,57 @@ body {
 
 .close:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
 
+/* ---------------- 两栏：左侧布局 tab，右侧对应配置 ---------------- */
+.app {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.tabs {
+  flex: 0 0 auto;
+  width: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 8px;
+  border-right: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.tabs button {
+  padding: 9px 6px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.tabs button:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+
+.tabs button.is-on {
+  color: #fff;
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.tabs-hint {
+  margin-top: auto;
+  padding: 0 2px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: rgba(232, 234, 242, 0.3);
+}
+
 /* ---------------- 内容 ---------------- */
 .body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 6px 16px 10px;
+  padding: 10px 18px 12px;
 }
 
 .body::-webkit-scrollbar { width: 8px; }

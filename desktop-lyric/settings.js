@@ -69,6 +69,32 @@ function syncSwatches() {
   })
 }
 
+/* ---------------- 左侧 tab：切布局 + 只显示该布局相关的行 ---------------- */
+
+function applyTab(tab) {
+  document.body.dataset.tab = tab
+  document.querySelectorAll('#tabs button').forEach((btn) => {
+    btn.classList.toggle('is-on', btn.dataset.tab === tab)
+  })
+  document.querySelectorAll('[data-for]').forEach((el) => {
+    const list = String(el.dataset.for).split(/\s+/)
+    el.style.display = (list.indexOf('all') >= 0 || list.indexOf(tab) >= 0) ? '' : 'none'
+  })
+}
+
+function bindTabs() {
+  const tabs = $('tabs')
+  if (!tabs) return
+  tabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-tab]')
+    if (!btn) return
+    const tab = btn.dataset.tab
+    applyTab(tab)
+    // tab 就是布局：点一下直接切过去，面板跟着变
+    push({ layout: tab })
+  })
+}
+
 function render() {
   if (!style) return
 
@@ -83,6 +109,17 @@ function render() {
   $('rot').value = style.rot || 0
   $('v-rot').textContent = (style.rot || 0) + '°'
   $('row-rot').classList.toggle('is-hidden', (style.textDir || 'h') !== 'rot')
+
+  $('discSpeed').value = style.discSpeed || 4
+  $('v-discSpeed').textContent = (style.discSpeed || 4) + 's / 圈'
+  $('discSize').value = style.discSize || 76
+  $('v-discSize').textContent = (style.discSize || 76) + 'px'
+  $('avatarSize').value = style.avatarSize || 56
+  $('v-avatarSize').textContent = (style.avatarSize || 56) + 'px'
+  $('barCount').value = style.barCount || 56
+  $('v-barCount').textContent = String(style.barCount || 56)
+
+  applyTab(style.layout || 'text')
 
   // 字体输入框：空串表示「用默认」，不回填占位文案，否则用户会以为选了它
   $('fontFamily').value = style.fontFamily || ''
@@ -135,6 +172,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderOffset()
   syncZOrder()
   syncLockBtn()
+  bindTabs()
 
   // 系统字体：主进程枚举一次并缓存，这里只负责填 datalist（可搜索 + 可手打）
   try {
@@ -186,6 +224,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('showTranslation').addEventListener('change', (e) => push({ showTranslation: e.target.checked }))
 $('fill').addEventListener('change', (e) => push({ fill: e.target.checked }))
 $('padX').addEventListener('input', (e) => push({ padX: Number(e.target.value) }))
+$('discSpeed').addEventListener('input', (e) => push({ discSpeed: Number(e.target.value) }))
+$('discSize').addEventListener('input', (e) => push({ discSize: Number(e.target.value) }))
+$('avatarSize').addEventListener('input', (e) => push({ avatarSize: Number(e.target.value) }))
+$('barCount').addEventListener('input', (e) => push({ barCount: Number(e.target.value) }))
 $('padY').addEventListener('input', (e) => push({ padY: Number(e.target.value) }))
 $('rot').addEventListener('input', (e) => push({ rot: Number(e.target.value) }))
   $('lyricOffset').addEventListener('input', (e) => {

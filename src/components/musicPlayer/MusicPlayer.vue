@@ -853,6 +853,8 @@ export default {
     this.dlOffStatus = desktopLyric.onStatus((s) => { this.desktopLyricStatus = s })
     this.dlOffCommand = desktopLyric.onCommand((msg) => this._handleDesktopLyricCommand(msg))
     this.dlOffOffset = desktopLyric.onOffset((ms) => { this.dlOffsetMs = ms })
+    // PlayerCore 从封面取好的颜色 → 桌面歌词的「炫彩背景」
+    this.$bus.$on('lyricPalette', (colors) => desktopLyric.setPalette(colors))
     this.desktopLyricOn = desktopLyric.restore()
     this.desktopLyricStatus = desktopLyric.getStatus()
     // 浏览器置顶窗（兜底）：状态由工具模块回调，播放器只镜像一份给 UI

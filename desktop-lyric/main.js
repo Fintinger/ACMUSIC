@@ -89,6 +89,11 @@ const DEFAULT_STYLE = {
   padY: 4,
   // 纯文字模式的排布：h 横排 / v 竖排 / rot 任意角度（配合 rot）
   textDir: 'h',
+  // 布局各自的参数
+  discSpeed: 4,   // 唱片转一圈几秒
+  discSize: 76,   // 唱片直径 px
+  avatarSize: 56, // 封面布局头像直径 px
+  barCount: 56,   // 能量条根数
   rot: 0,
 }
 
@@ -133,7 +138,7 @@ let settings = { ...DEFAULTS, style: { ...DEFAULT_STYLE } }
 /** 当前推送状态的网页连接（同时只认最后一个 hello 的） */
 let publisher = null
 /** 最近一次完整状态：网页后连上时重放，overlay 重载时也能立刻恢复 */
-const state = { track: null, lines: [], accent: '', position: null }
+const state = { track: null, lines: [], accent: '', palette: null, position: null }
 
 /* ------------------------------------------------------------------ 快捷键 */
 
@@ -277,6 +282,10 @@ function normalizeStyle(s) {
   out.padX = Math.round(Math.min(48, Math.max(0, Number(out.padX) || 0)))
   out.padY = Math.round(Math.min(48, Math.max(0, Number(out.padY) || 0)))
   out.textDir = ['h', 'v', 'rot'].indexOf(out.textDir) >= 0 ? out.textDir : 'h'
+  out.discSpeed = Math.min(12, Math.max(2, Number(out.discSpeed) || 4))
+  out.discSize = Math.min(96, Math.max(56, Number(out.discSize) || 76))
+  out.avatarSize = Math.min(72, Math.max(40, Number(out.avatarSize) || 56))
+  out.barCount = Math.min(72, Math.max(32, Number(out.barCount) || 56))
   out.rot = Math.round(Math.min(360, Math.max(-360, Number(out.rot) || 0)))
   out.showTranslation = out.showTranslation !== false
   return out
@@ -587,6 +596,7 @@ function pushState() {
     track: state.track,
     lines: state.lines,
     accent: state.accent,
+    palette: state.palette,
   })
 }
 
@@ -649,6 +659,7 @@ function startBridge() {
           pushStatus()
           // 网页刚连上：把断线前最后一次状态塞回去，避免歌词要等下一次切歌才出现
           if (state.track) ws.send(JSON.stringify({ type: 'track', track: state.track, accent: state.accent }))
+          if (state.palette) ws.send(JSON.stringify({ type: 'palette', colors: state.palette }))
           if (state.lines.length) ws.send(JSON.stringify({ type: 'lyric', lines: state.lines }))
           if (state.position) ws.send(JSON.stringify({ type: 'position', ...state.position }))
           // 偏移是"两边都要对齐"的参数：网页端的面板歌词也跟着一起移
@@ -657,6 +668,10 @@ function startBridge() {
         case 'track':
           state.track = msg.track || null
           if (typeof msg.accent === 'string' && msg.accent) state.accent = msg.accent
+          pushState()
+          break
+        case 'palette':
+          state.palette = Array.isArray(msg.colors) ? msg.colors : null
           pushState()
           break
         case 'lyric':
@@ -784,9 +799,9 @@ function openSettingsWindow() {
     return
   }
   const { workArea } = screen.getPrimaryDisplay()
-  const width = 380
+  const width = 620
   // 内容越来越长：给到 900，但别超过工作区（768p 笔记本上 body 会滚动）
-  const height = Math.min(900, Math.max(480, Math.round(workArea.height - 32)))
+  const height = Math.min(860, Math.max(520, Math.round(workArea.height - 40)))
   settingsWin = new BrowserWindow({
     width,
     height,

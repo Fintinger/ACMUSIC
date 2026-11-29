@@ -41,6 +41,7 @@ const offsetListeners = []
 let pendingTrack = null
 let pendingLyric = null
 let pendingAccent = ''
+let pendingPalette = null
 let lastPosition = null
 /**
  * 歌词偏移（毫秒，正值 = 歌词延后）。存在伴生窗的 settings.json 里，
@@ -162,6 +163,7 @@ function scheduleRetry() {
 /** 刚连上：把当前这首歌的完整状态推一遍，不然要等下一次切歌 */
 function flush() {
   if (pendingTrack) send({ type: 'track', track: pendingTrack, accent: pendingAccent || readAccent() })
+  if (pendingPalette) send({ type: 'palette', colors: pendingPalette })
   if (pendingLyric) send({ type: 'lyric', lines: pendingLyric })
   if (lastPosition) send({ type: 'position', time: lastPosition.time, playing: lastPosition.playing, rate: lastPosition.rate })
 }
@@ -287,6 +289,13 @@ export function setPosition(time, playing, rate) {
   if (!isFinite(t) || t < 0) return
   lastPosition = { time: Math.round(t * 1000) / 1000, playing: !!playing, rate: Number(rate) || 1 }
   send({ type: 'position', time: lastPosition.time, playing: lastPosition.playing, rate: lastPosition.rate })
+}
+
+/** 封面取色结果（桌面歌词「炫彩背景」用），3 个 [r,g,b] */
+export function setPalette(colors) {
+  if (!Array.isArray(colors) || !colors.length) return
+  pendingPalette = colors
+  send({ type: 'palette', colors })
 }
 
 /** 歌词变了但歌没变（例如接口迟到）时补推一次 */
