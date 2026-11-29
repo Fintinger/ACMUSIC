@@ -45,6 +45,19 @@ process.on('uncaughtException', (e) => {
 })
 process.on('unhandledRejection', (e) => flog('unhandledRejection', (e && e.stack) || String(e)))
 
+/** 网页推过来的消息统计：排查"只显示 ♪"时，一看日志就知道 position 有没有来 */
+const bridgeStats = { conns: 0, types: {} }
+let statsAt = 0
+
+function noteMsg(type) {
+  bridgeStats.types[type] = (bridgeStats.types[type] || 0) + 1
+  const now = Date.now()
+  if (now - statsAt > 15000) {
+    statsAt = now
+    flog('ws stats', JSON.stringify(bridgeStats.types))
+  }
+}
+
 /**
  * 样式默认值。面板（settings.html）和歌词窗（overlay.js）共用这一份 schema：
  * 主进程是唯一的状态源，面板只发 patch，歌词窗只负责把值落到 CSS 变量上。
@@ -107,6 +120,7 @@ let httpServer = null
 let quitting = false
 /** 光标是否停在歌词窗上（主进程轮询维护） */
 let hovering = false
+let cursorBroken = false
 
 let settings = { ...DEFAULTS, style: { ...DEFAULT_STYLE } }
 
@@ -444,6 +458,13 @@ function createWindow() {
     pushStyle()
     pushOffset()
     pushStatus()
+    // 重载后渲染层没有 hover 状态；如果光标正好在窗口里，hovering 仍是 true，
+    // 轮询不会再发消息，工具栏就会永远不出现（点不到）——这里补一次
+    const p = screen.getCursorScreenPoint()
+    const b = win.getBounds()
+    const inside = p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height
+    hovering = inside
+    sendToOverlay('hover', { inside })
   })
 
   // 关窗口只隐藏，退出走托盘
@@ -477,6 +498,15 @@ function createWindow() {
     if (!win || win.isDestroyed() || !win.isVisible()) return
     const p = screen.getCursorScreenPoint()
     const b = win.getBounds()
+    // 某些环境下 GetCursorPos 会失败，返回一个天文数字（实测 -1145324672），
+    // 这时别拿它当坐标用，否则 hover 永远是 false、工具栏永远不出现
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || Math.abs(p.x) > 100000 || Math.abs(p.y) > 100000) {
+      if (!cursorBroken) {
+        cursorBroken = true
+        flog('cursor point unavailable, fallback to CSS :hover')
+      }
+      return
+    }
     const inside = p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height
     if (inside !== hovering) {
       hovering = inside
@@ -595,12 +625,13 @@ function startBridge() {
   wss.on('connection', (ws) => {
     ws.isAlive = true
     ws.on('pong', () => { ws.isAlive = true })
+    flog('ws connected (total ' + (++bridgeStats.conns) + ')')
 
     ws.on('message', (raw) => {
       let msg
       try { msg = JSON.parse(String(raw)) } catch (e) { return }
       if (!msg || typeof msg.type !== 'string') return
-
+      noteMsg(msg.type)
       switch (msg.type) {
         case 'hello':
           publisher = ws

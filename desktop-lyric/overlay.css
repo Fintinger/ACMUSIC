@@ -186,12 +186,18 @@ body[data-tr="0"] .line.trans { display: none; }
   gap: 4px;
   opacity: 0;
   transition: opacity 140ms ease;
+  /* 必须盖在歌词上面：窗口收紧后工具栏和歌词行是重叠的，
+     不加 z-index 的话点击会落到 .stage 的拖拽区（表现为"点了没反应"） */
+  z-index: 30;
   -webkit-app-region: no-drag;
 }
 
 /* 悬停状态由主进程轮询后下发（data-hover），不依赖 :hover——
    锁定成鼠标穿透之后，浏览器就不再把这个窗口当"被指到"了 */
 body[data-hover="1"]:not([data-locked="1"]) .toolbar { opacity: 1; }
+/* 兜底：某些环境下主进程拿不到光标位置（GetCursorPos 失败），轮询失效，
+   这时靠 CSS :hover——只要窗口本身能收到鼠标事件就会亮 */
+.stage:hover:not([data-locked="1"]) .toolbar { opacity: 1; }
 body[data-locked="1"] .toolbar { display: none; }
 
 .tb {
