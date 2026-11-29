@@ -76,6 +76,10 @@ body[data-dir="rot"] .stage { background: none; }
 
 body[data-dir="v"] .row,
 body[data-dir="rot"] .row {
+  /* 关键：宽度别再是 100%，让 .row 收缩到文字本身的宽度，背景才会"包住字" */
+  width: auto;
+  max-width: 100%;
+  align-self: center;
   padding: 10px 14px;
   border-radius: var(--radius, 18px);
 }
@@ -412,14 +416,16 @@ body[data-layout="text"][data-dir="v"] .row { align-items: flex-start; }
    每行改成 inline-block，于是「一行 = 一列字」 */
 body[data-layout="text"][data-dir="v"] .lyrics {
   display: block;
+  width: auto;
   writing-mode: vertical-rl;
-  text-orientation: upright;
+  text-orientation: mixed;
   max-height: none;
 }
 body[data-layout="text"][data-dir="v"] .line {
   display: inline-block;
   writing-mode: vertical-rl;
-  text-orientation: upright;
+  /* mixed：中文保持一个字一个字竖排，英文按整词横向旋转（不再一个字母一列） */
+  text-orientation: mixed;
   max-width: none;
   max-height: none;
   overflow: visible;
