@@ -222,7 +222,8 @@ function buildLine(idx) {
     elCur.appendChild(ph)
     elTr.textContent = ''
     elPrev.textContent = ''
-    elNext.textContent = ''
+    // 前奏还没开始唱：下一句位置先显示第一句，别只剩一个音符让人以为坏了
+    elNext.textContent = lines.length ? lineText(lines[0]) : ''
     scheduleFit()
     return
   }
@@ -277,14 +278,32 @@ function paintWords(t) {
 
 function frame() {
   const t = currentTime() - offsetSec
-  const idx = findLineIndex(t)
-  if (idx !== curIdx) buildLine(idx)
-  paintWords(t)
-  paintFill(t)
-  paintProgress(t)
-  paintEnergy(performance.now())
+  try {
+    const idx = findLineIndex(t)
+    if (idx !== curIdx) buildLine(idx)
+    paintWords(t)
+    paintFill(t)
+    paintProgress(t)
+    paintEnergy(performance.now())
+  } catch (e) {
+    // 任何一帧抛异常都不能让整个循环停掉（之前就是这么卡在 ♪ 上的）
+    reportError(e)
+  }
   requestAnimationFrame(frame)
 }
+
+let lastErr = ''
+function reportError(e) {
+  const msg = (e && e.message) || String(e)
+  if (msg === lastErr) return
+  lastErr = msg
+  try {
+    window.acdl.report({ error: msg, stack: String((e && e.stack) || '').slice(0, 400) })
+  } catch (_) { /* ignore */ }
+}
+
+window.addEventListener('error', (e) => reportError(e.error || e.message))
+window.addEventListener('unhandledrejection', (e) => reportError(e.reason))
 
 function fmtTime(sec) {
   const s = Math.max(0, Math.floor(sec))
@@ -366,7 +385,7 @@ function paintFill(t) {
   if (document.body.dataset.fill !== '1' || curIdx < 0 || !lines[curIdx]) return
   const row = lines[curIdx]
   let p = null
-  if (row.words && row.words.length && spans.length) p = wordFraction(t, row.words)
+  if (row.words && row.words.length && wordSpans.length) p = wordFraction(t, row.words)
   if (p == null) p = timeFraction(row, t)
 
   const er = elCur.getBoundingClientRect()
@@ -388,12 +407,12 @@ function wordFraction(t, words) {
     else break
   }
   if (wi < 0) return 0
-  const first = spans[0]
-  const last = spans[spans.length - 1]
+  const first = wordSpans[0]
+  const last = wordSpans[wordSpans.length - 1]
   if (!first || !last) return null
   const total = last.offsetLeft + last.offsetWidth - first.offsetLeft
   if (total <= 0) return null
-  const hit = spans[Math.min(wi, spans.length - 1)]
+  const hit = wordSpans[Math.min(wi, wordSpans.length - 1)]
   const edge = hit.offsetLeft + hit.offsetWidth - first.offsetLeft
   return Math.min(1, edge / total)
 }
@@ -413,7 +432,14 @@ function timeFraction(row, t) {
 function applyState(s) {
   if (!s) return
   track = s.track || null
-  duration = Number(track && track.duration) || 0
+  // 有些歌推来的 duration 是 0/undefined——直接写 0 会把进度条抹掉，
+  // 这时沿用上一首的时长（至少进度条还在，不会突然消失）
+  const d = Number(track && track.duration) || 0
+  if (d > 0) {
+    duration = d
+  } else if (!duration) {
+    duration = 0
+  }
   if (track && track.cover) {
     if (elArtImg.getAttribute('src') !== track.cover) elArtImg.src = track.cover
   } else {
@@ -535,3 +561,17 @@ if (window.acdl) {
 }
 
 requestAnimationFrame(frame)
+
+// 每 15s 往 app.log 自述一次状态：出现"只显示 ♪"时看这行就知道是哪一环断了
+setInterval(() => {
+  if (!window.acdl) return
+  window.acdl.report({
+    rows: lines.length,
+    curIdx,
+    t: Math.round((currentTime() - offsetSec) * 10) / 10,
+    dur: duration,
+    playing,
+    layout: document.body.dataset.layout,
+    first: lines[0] ? Math.round(lines[0].t * 10) / 10 : null,
+  })
+}, 15000)

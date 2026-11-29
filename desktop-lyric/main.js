@@ -856,6 +856,9 @@ ipcMain.on('fit-width', (_e, px) => fitWidth(px))
 // 高度同理：内容多高，窗口就多高
 ipcMain.on('fit-height', (_e, px) => fitHeight(px))
 
+// 渲染层每 15s 自述一次：行数 / 当前行下标 / 播放时间 / 时长
+ipcMain.on('renderer-report', (_e, p) => flog('render', JSON.stringify(p)))
+
 ipcMain.on('update-autowidth', (_e, enabled) => {
   settings.autoWidth = !!enabled
   saveSettings()

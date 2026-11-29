@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld('acdl', {
   updateAutoWidth: (enabled) => ipcRenderer.send('update-autowidth', enabled),
   fitWidth: (px) => ipcRenderer.send('fit-width', px),
   fitHeight: (px) => ipcRenderer.send('fit-height', px),
+  // 渲染层自述状态（写进 app.log，排查"只显示 ♪"这类问题）
+  report: (payload) => ipcRenderer.send('renderer-report', payload),
   setAutoStart: (enabled) => ipcRenderer.send('set-autostart', enabled),
   resetStyle: () => ipcRenderer.send('reset-style'),
 
