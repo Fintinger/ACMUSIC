@@ -74,7 +74,7 @@ body {
 .body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 4px; }
 
 .row {
-  padding: 3px 0;
+  padding: 2px 0;
 }
 
 /* 两个开关并排，省一行高度 */
@@ -88,7 +88,7 @@ body {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -101,7 +101,7 @@ body {
 
 .divider {
   height: 1px;
-  margin: 2px 0;
+  margin: 1px 0;
   background: var(--line);
 }
 
@@ -291,6 +291,29 @@ input[type="range"] {
 
 /* 背景为「无」时，浓度滑块没意义 */
 .row.is-disabled { opacity: 0.38; pointer-events: none; }
+.row.is-hidden { display: none; }
+
+/* 内边距：两个迷你滑块并排，省高度 */
+.pad-row .pad-group {
+  display: grid;
+  grid-template-columns: auto 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.pad-row label {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pad-row label b {
+  margin-left: 4px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.pad-row input[type="range"] { margin: 0; }
 
 /* ---------------- 底栏 ---------------- */
 .footer {

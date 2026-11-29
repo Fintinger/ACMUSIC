@@ -24,6 +24,16 @@ const elMetaTime = $('meta-time')
 const elMetaDur = $('meta-dur')
 const elRailFill = $('rail-fill')
 const elEnergy = $('energy')
+const elStage = $('stage')
+const elToast = $('toast')
+const elToastCover = $('toast-cover')
+const elToastTitle = $('toast-title')
+const elToastArtist = $('toast-artist')
+const elToastLyric = $('toast-lyric')
+const elIcoPlay = $('ico-play')
+
+const ICON_PLAY = '<path d="M8 5v14l11-7z"/>'
+const ICON_PAUSE = '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>'
 
 /** 当前歌曲信息（封面 / 时长），B/F 布局要用 */
 let track = null
@@ -173,8 +183,7 @@ function scheduleFit() {
     // 左右 padding 20×2 + 一点余量；封面列 56 + 间距 14，封面右边还有一列时间（约 62）
     const layout = (style && style.layout) || 'text'
     const artExtra = layout === 'cover' ? 132 : (layout === 'disc' ? 70 : 0)
-    window.acdl.fitWidth(Math.ceil(fitW + artExtra + 40 + 12))
-    scheduleHeightFit()
+    window.acdl.fitWidth(Math.ceil(fitW + artExtra + (style ? style.padX * 2 : 40) + 12))
   }, 120)
 }
 
@@ -187,7 +196,7 @@ function contentHeight() {
   const stage = document.getElementById('stage')
   if (!stage) return 0
   let h = 0
-  ;[document.querySelector('.row'), document.getElementById('rail'), document.getElementById('energy')].forEach((el) => {
+  ;[document.querySelector('.row'), document.getElementById('rail'), document.getElementById('energy'), document.getElementById('toast')].forEach((el) => {
     if (!el) return
     const cs = getComputedStyle(el)
     if (cs.display === 'none') return
@@ -254,6 +263,7 @@ function buildLine(idx) {
   elTr.textContent = line.tr || ''
   elPrev.textContent = prevLineText(idx)
   elNext.textContent = nextLineText(idx)
+  updateToastLyric()
   scheduleFit()
 }
 
@@ -316,6 +326,7 @@ function paintProgress(t) {
   if (playing !== lastPlaying) {
     lastPlaying = playing
     document.body.dataset.playing = playing ? '1' : '0'
+    if (elIcoPlay) elIcoPlay.innerHTML = playing ? ICON_PAUSE : ICON_PLAY
   }
   if (!duration || duration <= 0) return
   const p = Math.min(1, Math.max(0, t / duration))
@@ -323,7 +334,7 @@ function paintProgress(t) {
   lastProgress = p
   elRailFill.style.width = (p * 100).toFixed(2) + '%'
   elMetaTime.textContent = fmtTime(t)
-  elMetaDur.textContent = fmtTime(duration)
+  elMetaDur.textContent = '/ ' + fmtTime(duration)
   document.documentElement.style.setProperty('--prog', p.toFixed(4))
 }
 
@@ -427,6 +438,45 @@ function timeFraction(row, t) {
   return Math.min(1, Math.max(0, (t - row.t) / span))
 }
 
+/* ---------------- 唱片模式的「面包片」 ---------------- */
+
+function updateToastInfo() {
+  if (!elToastTitle) return
+  elToastTitle.textContent = (track && track.name) || ''
+  elToastArtist.textContent = (track && track.artists) || ''
+  if (track && track.cover) {
+    if (elToastCover.getAttribute('src') !== track.cover) elToastCover.src = track.cover
+  } else if (elToastCover) {
+    elToastCover.removeAttribute('src')
+  }
+}
+
+function updateToastLyric() {
+  if (!elToastLyric) return
+  if (style && style.toastLyric === false) {
+    elToastLyric.textContent = ''
+    return
+  }
+  if (curIdx >= 0 && lines[curIdx]) {
+    const text = lineText(lines[curIdx])
+    const tr = lines[curIdx].tr || ''
+    elToastLyric.textContent = tr ? text + '\n' + tr : text
+  } else {
+    elToastLyric.textContent = ''
+  }
+}
+
+function toastOpen() {
+  return elStage.classList.contains('toast-open')
+}
+
+function setToastOpen(open) {
+  elStage.classList.toggle('toast-open', open)
+  scheduleHeightFit()
+  // 展开后再量一次，等 CSS 过渡把高度撑开
+  setTimeout(scheduleHeightFit, 260)
+}
+
 /* ------------------------------------------------------------------ 输入 */
 
 function applyState(s) {
@@ -455,6 +505,8 @@ function applyState(s) {
   fitDirty = true
   curIdx = -2
   buildLine(-1)
+  updateToastInfo()
+  scheduleHeightFit()
 }
 
 /**
@@ -480,7 +532,13 @@ function applyStyle(st) {
   document.body.dataset.tr = st.showTranslation ? '1' : '0'
   document.body.dataset.theme = st.theme || 'classic'
   document.body.dataset.fill = st.fill === false ? '0' : '1'
+  document.body.dataset.dir = st.textDir || 'h'
+  root.style.setProperty('--pad-x', String(st.padX == null ? 16 : st.padX) + 'px')
+  root.style.setProperty('--pad-y', String(st.padY == null ? 4 : st.padY) + 'px')
+  root.style.setProperty('--rot', String(st.rot || 0))
   document.body.dataset.layout = st.layout || 'text'
+  // 切走唱片布局时把面包片收起来，别让它挂在别的布局上
+  if (st.layout !== 'disc' && elStage.classList.contains('toast-open')) setToastOpen(false)
   if (st.layout === 'hud') buildEnergy()
   background = st.background
   fontSize = st.fontSize
@@ -494,6 +552,8 @@ function applyStyle(st) {
   // 字号/字体/行数都会影响宽度，标记重算
   fitDirty = true
   scheduleFit()
+  // 高度只在配置变化时重算：跟着歌词逐行变会让文字上下跳
+  scheduleHeightFit()
 }
 
 let badgeTimer = null
@@ -555,6 +615,15 @@ if (window.acdl) {
   })
 
   $('btn-settings').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.openSettings() })
+  // 唱片：点封面弹出面包片；面包片里的按钮转给网页执行
+  $('art').addEventListener('click', (e) => {
+    e.stopPropagation()
+    if (document.body.dataset.layout !== 'disc') return
+    setToastOpen(!toastOpen())
+  })
+  $('btn-prev').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.command('prev') })
+  $('btn-play').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.command('playpause') })
+  $('btn-next').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.command('next') })
   // 点一下切换锁定 / 解锁（锁定后本窗口点不到，只能靠快捷键或托盘）
   $('btn-lock').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.setLock(!locked) })
   $('btn-close').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.close() })

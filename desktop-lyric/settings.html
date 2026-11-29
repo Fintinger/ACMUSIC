@@ -49,6 +49,16 @@
       <input type="range" id="fontSize" min="0.7" max="1.6" step="0.05">
     </section>
 
+    <section class="row pad-row">
+      <div class="label"><span>内边距</span></div>
+      <div class="pad-group">
+        <label>上下<b id="v-padY">4</b></label>
+        <input type="range" id="padY" min="0" max="40" step="1">
+        <label>左右<b id="v-padX">16</b></label>
+        <input type="range" id="padX" min="0" max="48" step="1">
+      </div>
+    </section>
+
     <section class="row">
       <div class="label">
         <span>字体</span>
@@ -73,6 +83,20 @@
         <button type="button" data-v="center">居中</button>
         <button type="button" data-v="left">左对齐</button>
       </div>
+    </section>
+
+    <section class="row">
+      <div class="label"><span>文字排布</span></div>
+      <div class="seg" data-key="textDir">
+        <button type="button" data-v="h">横排</button>
+        <button type="button" data-v="v">竖排</button>
+        <button type="button" data-v="rot">旋转</button>
+      </div>
+    </section>
+
+    <section class="row" id="row-rot">
+      <div class="label"><span>旋转角度</span><b id="v-rot">0°</b></div>
+      <input type="range" id="rot" min="0" max="360" step="5">
     </section>
 
     <div class="divider"></div>
@@ -133,6 +157,10 @@
       <label class="check">
         <input type="checkbox" id="showTranslation">
         <span>显示翻译</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="toastLyric">
+        <span>面包片带歌词</span>
       </label>
     </section>
 

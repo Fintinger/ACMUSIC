@@ -82,8 +82,16 @@ const DEFAULT_STYLE = {
   // 风格：classic 白字+暗投影 / outline 描边 / soft 柔焦（非当前行缩小变淡）
   // minimal 极简（无投影，靠亮度区分）
   theme: 'classic',
-  // 布局：text 纯文字 / cover 封面+进度条 / hud 单行+能量条 / disc 唱片+进度环
+  // 布局：text 纯文字 / cover 聊天气泡 / hud 单行+能量条 / disc 唱片+面包片
   layout: 'text',
+  // 内边距（px）：上下 / 左右分开调，0 就是贴着窗口边
+  padX: 16,
+  padY: 4,
+  // 纯文字模式的排布：h 横排 / v 竖排 / rot 任意角度（配合 rot）
+  textDir: 'h',
+  rot: 0,
+  // 唱片模式展开的面包片里是否显示歌词
+  toastLyric: true,
 }
 
 /** 老版本的字体 key → 实际字体族名 */
@@ -268,6 +276,11 @@ function normalizeStyle(s) {
   out.theme = ['classic', 'outline', 'soft', 'minimal'].indexOf(out.theme) >= 0 ? out.theme : 'classic'
   out.fill = out.fill !== false
   out.layout = ['text', 'cover', 'hud', 'disc'].indexOf(out.layout) >= 0 ? out.layout : 'text'
+  out.padX = Math.round(Math.min(48, Math.max(0, Number(out.padX) || 0)))
+  out.padY = Math.round(Math.min(48, Math.max(0, Number(out.padY) || 0)))
+  out.textDir = ['h', 'v', 'rot'].indexOf(out.textDir) >= 0 ? out.textDir : 'h'
+  out.rot = Math.round(Math.min(360, Math.max(-360, Number(out.rot) || 0)))
+  out.toastLyric = out.toastLyric !== false
   out.showTranslation = out.showTranslation !== false
   return out
 }

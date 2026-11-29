@@ -32,6 +32,8 @@ contextBridge.exposeInMainWorld('acdl', {
   fitHeight: (px) => ipcRenderer.send('fit-height', px),
   // 渲染层自述状态（写进 app.log，排查"只显示 ♪"这类问题）
   report: (payload) => ipcRenderer.send('renderer-report', payload),
+  // 面包片上的按钮：转给网页执行（next / prev / playpause / seek）
+  command: (action, value) => ipcRenderer.send('cmd', action, value),
   setAutoStart: (enabled) => ipcRenderer.send('set-autostart', enabled),
   resetStyle: () => ipcRenderer.send('reset-style'),
 
