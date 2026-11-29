@@ -32,8 +32,8 @@ const elToastTitle = $('toast-title')
 const elToastArtist = $('toast-artist')
 const elIcoPlay = $('ico-play')
 
-const ICON_PLAY = '<path d="M8 5v14l11-7z"/>'
-const ICON_PAUSE = '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>'
+const ICON_PLAY = '<path d="M9 6l9 6-9 6z"/>'
+const ICON_PAUSE = '<path d="M9 6v12"/><path d="M15 6v12"/>'
 
 /** 当前歌曲信息（封面 / 时长），B/F 布局要用 */
 let track = null

@@ -340,6 +340,31 @@ body[data-layout="cover"] .meta {
 }
 body[data-layout="cover"] .rail { display: none; }
 
+/* 封面·双行：上一句和当前句各一个气泡，中间留间距（像聊天记录） */
+body[data-layout="cover"][data-lines="2"] .lyrics {
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  gap: 10px;
+  align-items: stretch;
+}
+body[data-layout="cover"][data-lines="2"] .line.prev,
+body[data-layout="cover"][data-lines="2"] .line.cur {
+  display: block;
+  background: rgba(18, 20, 28, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 6px 12px;
+}
+body[data-layout="cover"][data-lines="2"] .line.prev {
+  display: block !important;
+  font-size: calc(15px * var(--fs));
+  color: rgba(255, 255, 255, 0.5);
+}
+body[data-layout="cover"][data-lines="2"] .line.next { display: none; }
+body[data-layout="cover"][data-lines="2"] .meta { padding-left: 2px; }
+
 /* F：唱片 + 进度环 */
 
 
