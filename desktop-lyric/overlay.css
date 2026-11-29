@@ -416,7 +416,7 @@ body[data-dir="rot"] .line { max-width: none; overflow: visible; text-overflow: 
   position: relative;
   flex-direction: column;
   align-items: center;
-  width: 268px;
+  width: 300px;
   -webkit-app-region: no-drag;
   padding-top: 22px; /* 给探出来的唱片留位置 */
 }
@@ -443,13 +443,13 @@ body[data-layout="disc"] .energy { display: none; }
   border-radius: 14px;
   background: rgba(24, 26, 32, 0.94);
   color: #f2f4f8;
-  /* 左列标题/歌手，右列进度条（卡片右半边） */
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  grid-template-rows: auto auto;
-  column-gap: 12px;
+  /* 单列左对齐；左边让开唱片 */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-left: calc(var(--disc, 76px) + 18px);
+  padding-right: 14px;
   row-gap: 2px;
-  align-items: center;
   opacity: 0;
   transform: translateY(18px);
   max-height: 0;
@@ -485,8 +485,7 @@ body[data-playing="1"] .toast-artist { opacity: 1; transform: none; transition-d
 body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-delay: 180ms; }
 
 .toast-title {
-  grid-column: 1;
-  grid-row: 1;
+  width: 100%;
   font-size: 13px;
   font-weight: 600;
   text-align: left;
@@ -495,8 +494,7 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
   text-overflow: ellipsis;
 }
 .toast-artist {
-  grid-column: 1;
-  grid-row: 2;
+  width: 100%;
   margin-top: 1px;
   font-size: 11px;
   text-align: left;
@@ -508,11 +506,10 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
 
 /* 进度条：白轨道 + 粉色填充 + 末端圆点（参考实现的那颗 knob） */
 .toast-rail {
-  grid-column: 2;
-  grid-row: 1 / span 2;
   position: relative;
+  width: 100%;
   height: 3px;
-  margin: 0;
+  margin: 9px 0 0;
   border-radius: 2px;
   background: #ffffff;
   box-shadow: inset 0 0 0 1px rgba(22, 24, 29, 0.06);
