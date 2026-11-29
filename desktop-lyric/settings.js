@@ -226,6 +226,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     syncZOrder()
   })
 
+  // 从托盘 / 快捷键 / 歌词窗悬浮按钮锁定时，面板底部的「解锁歌词」要跟着变，
+  // 否则面板还显示「锁定歌词」，再点一下反而又锁一次（用户报过）
+  window.acdl.onStatus((s) => {
+    if (!s) return
+    locked = !!s.locked
+    if (typeof s.lockKey === 'string') lockKey = s.lockKey
+    syncLockBtn()
+  })
+
   $('fontFamily').addEventListener('change', (e) => push({ fontFamily: e.target.value.trim() }))
   $('btn-font-default').addEventListener('click', () => {
     $('fontFamily').value = ''

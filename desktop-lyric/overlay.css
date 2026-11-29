@@ -10,7 +10,9 @@
  *   --accent    逐字高亮色（跟主题或自定义）
  *   --bg-alpha  背景浓度
  *   --shadow-k  文字投影强度
- *   data-bg / data-align / data-lines / data-tr
+ *   --row-len   旋转模式：歌词块沿文字方向的长度（固定宽度值或 auto）
+ *   --tb-space  旋转模式：顶部给工具栏留的带子高度
+ *   data-bg / data-align / data-lines / data-tr / data-dir / data-width
  */
 :root {
   --fs: 1;
@@ -68,34 +70,40 @@ body[data-bg="aurora"] .stage {
 }
 
 /**
- * 竖排 / 旋转时窗口会放大成能装下文字的方框（对角线），
- * 背景如果还铺在 .stage 上就会是一大块空白 —— 改成只包住文字那一块（.row）。
+ * 旋转：窗口贴着文字块旋转后的包围盒走（见 overlay.js 的 fitRotated）。
+ * 背景只铺在文字块 .row 上，跟着它一起转 —— 铺到 .stage 上会变成一大块空白。
+ * data-dir="v" 是旧版独立竖排，配置迁移时已经转成 rot=-90°，这里不再保留。
  */
-body[data-dir="v"] .stage,
-body[data-dir="rot"] .stage { background: none; }
+body[data-dir="rot"] .stage {
+  background: none;
+  /* 顶部留一条工具栏的带子（top 8 + 按钮 26 + 和文字留 8），
+     按钮就永远贴在歌词块上方，而不是飘到窗口的角落 */
+  padding: var(--tb-space, 42px) 0 0;
+}
 
-body[data-dir="v"] .row,
 body[data-dir="rot"] .row {
-  /* 关键：宽度别再是 100%，让 .row 收缩到文字本身的宽度，背景才会"包住字" */
-  width: auto;
-  max-width: 100%;
+  /* 固定宽度：宽度 = 面板里的固定值；跟随歌词：auto，由内容撑开 */
+  width: var(--row-len, auto);
+  /* 关键：不要限制 100%。先让文字块溢出当前窗口，主进程才能按真实包围盒把窗口放大 */
+  max-width: none;
   align-self: center;
-  /* 旋转时边距由 .row 承担（.stage 的 padding 已归零），面板里的边距才有效 */
+  /* 边距由 .row 承担（.stage 的 padding 只留工具栏那一条），面板里的边距才有效 */
   padding: var(--pad-y, 4px) var(--pad-x, 16px);
   border-radius: var(--radius, 18px);
 }
 
-/* 旋转：舞台不再吃边距，改由 .row 控制，避免内外两层叠加导致"边距没反应" */
-body[data-dir="rot"] .stage { padding: 0; }
+/* 固定宽度 + 旋转：超长句按固定长度裁掉（和横排固定宽度的省略号行为一致），
+   否则文字会画到背景外面，固定宽度也看不出边界 */
+body[data-dir="rot"][data-width="fixed"] .lyrics .line {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-
-
-body[data-bg="soft"][data-dir="v"] .row,
 body[data-bg="soft"][data-dir="rot"] .row {
   background: rgba(10, 12, 18, var(--bg-alpha));
 }
 
-body[data-bg="aurora"][data-dir="v"] .row,
 body[data-bg="aurora"][data-dir="rot"] .row {
   background:
     radial-gradient(120% 150% at 12% 6%, color-mix(in srgb, var(--accent) 70%, transparent), transparent 62%),
@@ -415,37 +423,11 @@ body[data-layout="cover"] .row,
 body[data-layout="disc"] .row { justify-content: flex-start; padding-left: 6px; }
 body[data-layout="hud"] .row { justify-content: center; }
 
-/* ---------------- 纯文字模式的排布：横排 / 竖排 / 任意角度 ---------------- */
-
-body[data-layout="text"][data-dir="v"] .row { align-items: flex-start; }
-/* 竖排：容器用 block（flex 在竖排书写模式里主轴会变成水平，把行压扁），
-   每行改成 inline-block，于是「一行 = 一列字」 */
-body[data-layout="text"][data-dir="v"] .lyrics {
-  display: block;
-  width: auto;
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
-  max-height: none;
-}
-body[data-layout="text"][data-dir="v"] .line {
-  display: inline-block;
-  writing-mode: vertical-rl;
-  /* mixed：中文保持一个字一个字竖排，英文按整词横向旋转（不再一个字母一列） */
-  text-orientation: mixed;
-  max-width: none;
-  max-height: none;
-  overflow: visible;
-  text-overflow: clip;
-  margin-left: 8px;
-}
+/* ---------------- 纯文字模式的排布：横排 / 旋转 ---------------- */
 
 body[data-dir="rot"] .row { transform: rotate(calc(var(--rot, 0) * 1deg)); transform-origin: center center; }
-/* 旋转时不裁字：窗口按对角线放大，行内不再 overflow / 省略号 */
+/* 旋转时行内不裁字：窗口按文字块的包围盒放大。固定宽度模式例外（上面那条规则按长度裁） */
 body[data-dir="rot"] .line { max-width: none; overflow: visible; text-overflow: clip; }
-/* 竖排时行显隐要压过 inline-block（否则设成单行/双行依然三行全显示） */
-body[data-layout="text"][data-dir="v"][data-lines="1"] .line.next,
-body[data-layout="text"][data-dir="v"][data-lines="1"] .line.prev { display: none !important; }
-body[data-layout="text"][data-dir="v"][data-lines="2"] .line.prev { display: none !important; }
 
 /* ---------------- 唱片模式（参考 music-player-concise） ----------------
    三处关键动效：
@@ -704,10 +686,8 @@ body[data-theme="soft"] .line.next {
   transform: scale(0.93);
 }
 
-/* 逐字填充（默认开启，和风格正交）：整行铺一条渐变当"进度"，唱到哪亮到哪
-   —— 渐变位置由 --p 驱动；描边/柔焦/极简风格可以叠在它上面 */
-/* 逐字填充：唱到的字亮、没唱到的暗（不用渐变蒙版，逐字更明确）。
-   cover 布局额外给一个闪烁光标，像打字机。 */
+/* 逐字填充（默认开启，和风格正交）：唱到的字亮、没唱到的暗，逐字更明确；
+   cover 布局额外给一个闪烁光标，像打字机。描边/柔焦/极简风格可以叠在它上面。 */
 body[data-fill="1"] .line.cur .w { color: rgba(255, 255, 255, 0.34); transition: color 140ms linear; }
 body[data-fill="1"] .line.cur .w.on { color: var(--accent); }
 body[data-fill="1"] .line.cur.line-only { color: var(--accent); }
@@ -724,10 +704,10 @@ body[data-fill="1"][data-layout="cover"] .line.cur::after {
 }
 
 @keyframes caret { 50% { opacity: 0; } }
-/* 风格叠在填充之上。
-   ⚠️ 填充模式下不能用 text-shadow：绘制顺序是「背景 → 投影 → 字形」，
-   字形是透明的，投影就会直接盖在渐变上，整行看起来像一块黑字（实测踩过）。
-   所以这里用 filter: drop-shadow()——它画在元素渲染结果的下层，不会盖住渐变。 */
+/* 风格叠在逐字填充之上。
+   ⚠️ 逐字模式下不能用 text-shadow：绘制顺序是「背景 → 投影 → 字形」，
+   未唱到的字形是半透明的，投影会直接盖在字上，整行看起来像一块黑字（实测踩过）。
+   所以这里用 filter: drop-shadow()——它画在元素渲染结果的下层，不会盖住字色。 */
 body[data-fill="1"][data-theme="classic"] .line.cur {
   filter: drop-shadow(0 1px calc(2px * var(--shadow-k)) #000);
 }

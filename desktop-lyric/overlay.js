@@ -25,7 +25,7 @@ const elMetaDur = $('meta-dur')
 const elRailFill = $('rail-fill')
 const elEnergy = $('energy')
 const elStage = $('stage')
-const elToast = $('toast')
+const elRow = document.querySelector('.row')
 const elDiscImg = $('disc-img')
 const elToastFill = $('toast-fill')
 const elToastTitle = $('toast-title')
@@ -43,6 +43,16 @@ let energyBars = []
 let lastEnergyAt = 0
 
 const STALE_MS = 1500
+
+/**
+ * 旋转模式的窗口几何（和 overlay.css 里的数值保持一致）：
+ *   窗口 = 文字块旋转后的真实包围盒 + 四周投影余量 + 顶部工具栏带
+ * 以前这里用 hypot(长, 厚) 当窗口边长（外接圆），文字缩在正中、按钮贴窗口角，
+ * 于是固定尺寸越大，按钮离文字越远——用户看到的"按钮跑到屏幕外"。
+ */
+const ROT_TOOLBAR_BAND = 42 // .toolbar 的 top(8) + 高(26) + 和文字留 8
+const ROT_MARGIN = 12       // 文字投影/圆角的安全边
+const ROT_MIN_WIDTH = 120   // 三个按钮横排约 86px，再窄就放不下（会被窗口裁掉）
 
 /** 兜底字体栈：用户选的字体不存在时，不至于变成方块 */
 const FONT_FALLBACK = '"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif'
@@ -135,7 +145,7 @@ function prevLineText(idx) {
   return ''
 }
 
-/* ------------------------------------------------------------------ 宽度自适应 */
+/* ------------------------------------------------------------------ 尺寸自适应 */
 
 /**
  * 量一行文字在"它自己那套字号/字重"下有多宽。
@@ -149,9 +159,8 @@ function measureWidth(text, kind) {
 }
 
 let fitTimer = null
-/** 整首歌最长那句的宽度：一首歌内恒定，所以换行时窗口不会左右晃 */
+/** 横排 / 能量条布局：当前显示的行里最宽的那句 */
 let fitW = 0
-let fitDirty = true
 
 function computeFitWidth() {
   const nLines = style ? Number(style.lines) : 3
@@ -163,48 +172,64 @@ function computeFitWidth() {
   if (nLines === 3) max = Math.max(max, measureWidth(elPrev.textContent, 'prev'))
   if (showTr) max = Math.max(max, measureWidth(elTr.textContent, 'trans'))
   fitW = max
-  fitDirty = false
 }
 
-/** 歌词/样式变化后节流一下再报给主进程，由它居中（或按左对齐）改宽度 */
+/** 只有「纯文字」布局才有旋转；封面/能量条/唱片各有自己的排布 */
+function isRotated() {
+  if (!style) return false
+  return (style.layout || 'text') === 'text' && style.textDir === 'rot'
+}
+
+/** 歌词/样式变化后节流一下再报给主进程，由它居中（或按左对齐）改尺寸 */
 function scheduleFit() {
   clearTimeout(fitTimer)
-  fitTimer = setTimeout(() => {
-    if (!window.acdl) return
-    // 宽度按当前行算，所以每次都重量（3 次 offsetWidth，很便宜）
-    computeFitWidth()
-    if (!fitW) {
-      window.acdl.fitWidth(0)
-      return
-    }
-    // 左右 padding ×2 + 一点余量；封面列 56 + 间距 14，封面右边还有一列时间（约 62）
-    const layout = (style && style.layout) || 'text'
-    const padX = style ? style.padX * 2 : 40
-    // 唱片模式没有歌词行，宽度就看药丸/卡片本身，别用歌词的测量值（会剩一大块空白）
-    if (layout === 'disc') {
-      const shell = document.getElementById('disc-shell')
-      const base = shell ? Math.max(268, Math.round(shell.getBoundingClientRect().width)) : 268
-      window.acdl.fitWidth(Math.ceil(base + padX + 8))
-      return
-    }
-    const artExtra = layout === 'cover' ? 132 : (layout === 'disc' ? 70 : 0)
-    let w = fitW + artExtra + (style ? style.padX * 2 : 40) + 12
-    // 旋转：直接给一个能容纳任意角度的方框（文字对角线），旋转过程中尺寸不变，不会跳也不会裁
-    if (style && style.layout !== 'disc' && style.layout !== 'cover' && style.textDir === 'rot') {
-      const hRow = Math.max(24, document.querySelector('.row') ? document.querySelector('.row').offsetHeight : 40)
-      const px = style ? style.padX * 2 : 32
-      const py = style ? style.padY * 2 : 8
-      const diag = Math.ceil(Math.hypot(fitW + px, hRow + py) + 16)
-      // 旋转：窗口给一个能装下旋转后文字的正方形（背景挂在 .row 上，跟着文字一起转）。
-      // 固定尺寸时，它表示"文字方向上的长度"，正方形边长按对角线反算。
-      const len = (style && style.widthMode === 'fixed') ? (style.fixedWidth || 560) : (fitW + px)
-      const side = Math.ceil(Math.hypot(len, hRow + py) + 16)
-      window.acdl.fitWidth(side)
-      window.acdl.fitHeight(side)
-      return
-    }
-    window.acdl.fitWidth(Math.ceil(w))
-  }, 120)
+  fitTimer = setTimeout(applyFit, 120)
+}
+
+function applyFit() {
+  if (!window.acdl || !style) return
+  const layout = style.layout || 'text'
+
+  // 唱片：没有歌词行，宽度看药丸/卡片本身，别用歌词的测量值（会剩一大块空白）
+  if (layout === 'disc') {
+    const shell = document.getElementById('disc-shell')
+    const base = shell ? Math.max(268, Math.round(shell.getBoundingClientRect().width)) : 268
+    window.acdl.fitWidth(Math.ceil(base + style.padX * 2 + 8))
+    return
+  }
+
+  // 旋转：窗口 = 文字块旋转后的真实包围盒（见 fitRotated）。
+  // 以前这里是 hypot(长, 厚) 的外接正方形，文字缩在正中、窗口四周全是空白，
+  // 才出现"按钮离歌词很远、固定尺寸只在放大空白"。
+  if (isRotated()) {
+    fitRotated()
+    return
+  }
+
+  computeFitWidth()
+  if (!fitW) {
+    window.acdl.fitWidth(0)
+    return
+  }
+  // 左右 padding ×2 + 一点余量；封面列 56 + 间距 14，封面右边还有一列时间（约 62）
+  const artExtra = layout === 'cover' ? 132 : 0
+  window.acdl.fitWidth(Math.ceil(fitW + artExtra + style.padX * 2 + 12))
+}
+
+/**
+ * 旋转模式：宽高都取 .row 旋转后的 getBoundingClientRect()。
+ * 浏览器已经把包围盒算好了，不用三角函数，也不会像 hypot 那样把窗口按外接圆放大。
+ *
+ * 固定宽度模式下 .row 的宽度就是面板里的固定值（CSS 的 --row-len），
+ * 所以"固定尺寸"直接作用在歌词块本身，而不是只撑大窗口。
+ * 顶部单独留一条工具栏的带子，三个按钮始终贴在歌词块上方。
+ */
+function fitRotated() {
+  const rect = elRow.getBoundingClientRect()
+  if (!rect.width || !rect.height) return
+  const w = Math.max(ROT_MIN_WIDTH, Math.ceil(rect.width + ROT_MARGIN * 2))
+  const h = Math.ceil(rect.height + ROT_TOOLBAR_BAND + ROT_MARGIN)
+  window.acdl.fitBox(w, h)
 }
 
 /* ------------------------------------------------------------------ 高度自适应 */
@@ -213,29 +238,22 @@ let heightTimer = null
 
 /** 内容实际占多高（不含窗口多出来的空白），主进程据此把窗口收到刚好放下 */
 function contentHeight() {
-  const stage = document.getElementById('stage')
-  if (!stage) return 0
+  if (!elStage) return 0
   let h = 0
-  ;[document.querySelector('.row'), document.getElementById('rail'), document.getElementById('energy'), document.getElementById('disc-shell')].forEach((el) => {
+  ;[elRow, document.getElementById('rail'), document.getElementById('energy'), document.getElementById('disc-shell')].forEach((el) => {
     if (!el) return
     const cs = getComputedStyle(el)
     if (cs.display === 'none') return
     h += el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0)
   })
-  const ss = getComputedStyle(stage)
-  let total = h + (parseFloat(ss.paddingTop) || 0) + (parseFloat(ss.paddingBottom) || 0) + 2
-  // 旋转时高度也要按包围盒放大
-  if (style && style.layout !== 'disc' && style.layout !== 'cover' && style.textDir === 'rot') {
-    const rad = ((style.rot || 0) * Math.PI) / 180
-    const c = Math.abs(Math.cos(rad))
-    const s = Math.abs(Math.sin(rad))
-    const w = Math.max(1, stage.clientWidth - (parseFloat(ss.paddingLeft) || 0) - (parseFloat(ss.paddingRight) || 0))
-    total = total * c + w * s + 8
-  }
-  return Math.ceil(total)
+  const ss = getComputedStyle(elStage)
+  return Math.ceil(h + (parseFloat(ss.paddingTop) || 0) + (parseFloat(ss.paddingBottom) || 0) + 2)
 }
 
 function scheduleHeightFit() {
+  // 旋转模式的宽高由 fitRotated 一次算完；这里再发一次 fit-height 会把它覆盖成
+  // 另一个数（两个 debounce 互相打架），窗口尺寸就会在两套值之间跳
+  if (isRotated()) return
   clearTimeout(heightTimer)
   heightTimer = setTimeout(() => {
     if (!window.acdl) return
@@ -342,7 +360,6 @@ function frame() {
     const idx = findLineIndex(t)
     if (idx !== curIdx) buildLine(idx)
     paintWords(t)
-    paintFill(t)
     paintProgress(t)
     paintEnergy(performance.now())
   } catch (e) {
@@ -389,7 +406,6 @@ function paintProgress(t) {
   if (elToastFill) elToastFill.style.width = (p * 100).toFixed(2) + '%'
   elMetaTime.textContent = fmtTime(t)
   elMetaDur.textContent = '/ ' + fmtTime(duration)
-  document.documentElement.style.setProperty('--prog', p.toFixed(4))
 }
 
 /**
@@ -446,54 +462,10 @@ function rebuildEnergy(n) {
   buildEnergy(n)
 }
 
-/**
- * 「逐字填充」：把进度映射成渐变的横向位置。
- *
- * - 有逐字时间轴（yrc）：按**每个字实际占的宽度**推进，唱到哪个字，渐变就停在那个字的右边缘
- * - 只有整行时间（lrc）：按"这句大概唱多久"估（每字约 0.28s），不用"到下一句的间隔"——
- *   间奏长的时候渐变会爬得特别慢，看起来就像卡住了
- * - 最后都要把"文字宽度"换算成"元素宽度"：左对齐/居中时文字只占元素的一部分，
- *   直接把比例套给 background-position 会整体偏左
- */
-function paintFill(t) {
-  if (document.body.dataset.fill !== '1' || curIdx < 0 || !lines[curIdx]) return
-  const row = lines[curIdx]
-  let p = null
-  if (row.words && row.words.length && wordSpans.length) p = wordFraction(t, row.words)
-  if (p == null) p = timeFraction(row, t)
-
-  const er = elCur.getBoundingClientRect()
-  if (!er.width) return
-  const range = document.createRange()
-  range.selectNodeContents(elCur)
-  const tr = range.getBoundingClientRect()
-  let frac = p
-  if (tr.width > 0 && er.width > 0) frac = (tr.x - er.x + p * tr.width) / er.width
-  const v = Math.max(0, Math.min(1, Math.round(frac * 1000) / 1000))
-  document.documentElement.style.setProperty('--p', String(v))
-}
-
-/** 有逐字时间轴时：唱到的字占整行宽度的比例 */
-function wordFraction(t, words) {
-  let wi = -1
-  for (let i = 0; i < words.length; i++) {
-    if (words[i].t <= t) wi = i
-    else break
-  }
-  if (wi < 0) return 0
-  const first = wordSpans[0]
-  const last = wordSpans[wordSpans.length - 1]
-  if (!first || !last) return null
-  const total = last.offsetLeft + last.offsetWidth - first.offsetLeft
-  if (total <= 0) return null
-  const hit = wordSpans[Math.min(wi, wordSpans.length - 1)]
-  const edge = hit.offsetLeft + hit.offsetWidth - first.offsetLeft
-  return Math.min(1, edge / total)
-}
-
 /** 只有整行时间时：按这句的时长推进。
  *  用「到下一句的间隔」当基准（正常歌曲 3–8 秒正好铺满一句）；
- *  间隔超过 12 秒（间奏/纯音乐段）才退回按字数估算，避免渐变爬半分钟。 */
+ *  间隔超过 12 秒（间奏/纯音乐段）才退回按字数估算。
+ *  逐字时间轴（yrc）由 paintWords 按真实字坐标走，不走这里。 */
 function timeFraction(row, t) {
   const next = lines[curIdx + 1]
   const chars = lineText(row).length || 8
@@ -549,7 +521,6 @@ function applyState(s) {
     })
   }
   // 换歌 / 换歌词：强制下一帧重建，宽度按新歌重算
-  fitDirty = true
   curIdx = -2
   buildLine(-1)
   updateToastInfo()
@@ -582,8 +553,12 @@ function applyStyle(st) {
   document.body.dataset.tr = st.showTranslation ? '1' : '0'
   document.body.dataset.theme = st.theme || 'classic'
   document.body.dataset.fill = st.fill === false ? '0' : '1'
-  document.body.dataset.dir = st.textDir || 'h'
+  // 排布只对「纯文字」有意义；其余布局始终横排，避免残留的 textDir 把它们的行转歪
+  document.body.dataset.dir = (st.layout || 'text') === 'text' ? (st.textDir || 'h') : 'h'
   document.body.dataset.width = st.widthMode || 'auto'
+  // 旋转模式：歌词块沿文字方向的长度。固定宽度 = 面板里的值，跟随后面 = 由内容撑开
+  root.style.setProperty('--row-len', st.widthMode === 'fixed' ? String(st.fixedWidth || 560) + 'px' : 'auto')
+  root.style.setProperty('--tb-space', ROT_TOOLBAR_BAND + 'px')
   root.style.setProperty('--pad-x', String(st.padX == null ? 16 : st.padX) + 'px')
   root.style.setProperty('--pad-y', String(st.padY == null ? 4 : st.padY) + 'px')
   root.style.setProperty('--rot', String(st.rot || 0))
@@ -603,8 +578,7 @@ function applyStyle(st) {
     curIdx = -2
     buildLine(keep)
   }
-  // 字号/字体/行数都会影响宽度，标记重算
-  fitDirty = true
+  // 字号/字体/行数都会影响尺寸，立刻重算
   scheduleFit()
   // 高度只在配置变化时重算：跟着歌词逐行变会让文字上下跳
   scheduleHeightFit()

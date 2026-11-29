@@ -96,6 +96,10 @@ const DEFAULT_STYLE = {
   maxWidth: 560,  // 封面气泡最大宽度 px
   barCount: 56,   // 能量条根数
   rot: 0,
+  // 宽度：auto 跟着歌词变 / fixed 用下面的固定值。
+  // 旋转模式下固定值表示"歌词块沿文字方向的长度"，窗口按它的包围盒收，不再放大空白。
+  widthMode: 'auto',
+  fixedWidth: 560,
   // 每个布局自己的一份配置（切布局时保存/恢复，互不覆盖）
   byLayout: {},
 }
@@ -120,9 +124,6 @@ const DEFAULTS = {
   lyricOffset: 0,
   // 窗口层级：off（普通窗口）/ top（置顶）/ taskbar（置顶且盖住任务栏）
   zOrder: 'taskbar',
-  // 宽度跟着歌词走：渲染层量出当前几行的宽度后发过来，这里只做夹取和居中
-  widthMode: 'auto',  // auto = 跟着歌词变；fixed = 用下面的固定值
-  fixedWidth: 560,
   // 开机自启（只在打包后生效，开发模式写启动项会把 electron 本身塞进去）
   autoStart: false,
 }
@@ -219,9 +220,12 @@ function applyZOrder() {
  */
 const MIN_WIDTH = 120
 const MAX_WIDTH = 1800
+// 和样式面板里「固定尺寸」滑块的 min/max 保持一致
+const FIXED_MIN = 200
+const FIXED_MAX = 1600
 
 /**
- * 切换排布（横排↔竖排/旋转）、行数、布局时，窗口尺寸会变，默认锚点会把内容整体挪走。
+ * 切换排布（横排 / 旋转）、行数、布局时，窗口尺寸会变，默认锚点会把内容整体挪走。
  * 这段窗口期内记住旧的中心点，改尺寸时按中心摆回去；窗口期过后恢复原来的锚点规则。
  */
 let centerLock = null
@@ -251,9 +255,15 @@ function centerLocked() {
   return true
 }
 
+/** 纯文字 + 旋转：窗口宽高由渲染层按文字块包围盒一次算完（fit-box），主进程不再单独改宽/高 */
+function isRotatedText(s) {
+  const st = s || settings.style
+  return (st.layout || 'text') === 'text' && st.textDir === 'rot'
+}
+
 function fitWidth(px) {
-  // 固定宽度：旋转模式下这个值对应高度，宽度（厚度）仍由渲染层给
-  if (settings.style.widthMode === 'fixed' && settings.style.textDir !== 'rot') return
+  // 旋转走 fit-box；固定宽度（横排）由 applyFixedWidth 直接定宽，渲染层的测量值不用管
+  if (isRotatedText() || settings.style.widthMode === 'fixed') return
   if (!win || win.isDestroyed()) return
   const b = win.getBounds()
   const work = screen.getDisplayMatching(b).workArea
@@ -263,7 +273,7 @@ function fitWidth(px) {
   const leftAligned = settings.style && settings.style.align === 'left'
   let x
   if (centerLocked()) {
-    // 切换排布期间：以旧中心为准，横竖切换后视觉位置不跑
+    // 切换排布期间：以旧中心为准，旋转/横排版式切换后视觉位置不跑
     x = Math.round(centerLock.x - width / 2)
   } else if (leftAligned) {
     x = b.x
@@ -272,6 +282,28 @@ function fitWidth(px) {
   }
   x = Math.round(Math.min(Math.max(x, work.x), Math.max(work.x, work.x + work.width - width)))
   win.setBounds({ x, y: b.y, width, height: b.height })
+}
+
+/**
+ * 旋转模式：宽高一次设置。
+ *
+ * 不能像以前那样先 fitWidth 再 fitHeight：两次 setBounds 用的锚点不同
+ * （宽度居中、高度贴底），中间那一帧会把歌词整体挪走；而且旋转模式下
+ * 宽高是一起算出来的，分开发还会互相覆盖。
+ */
+function fitBox(w, h) {
+  if (!win || win.isDestroyed()) return
+  const b = win.getBounds()
+  const work = screen.getDisplayMatching(b).workArea
+  const width = Math.round(Math.min(Math.min(MAX_WIDTH, work.width), Math.max(MIN_WIDTH, Number(w) || MIN_WIDTH)))
+  const height = Math.round(Math.min(work.height, Math.max(40, Number(h) || 40)))
+  if (Math.abs(width - b.width) < 4 && Math.abs(height - b.height) < 4) return
+  // 文字块在窗口里居中：保持窗口中心不动，文字就不会跟着窗口尺寸跳
+  const cx = centerLocked() ? centerLock.x : b.x + b.width / 2
+  const cy = centerLocked() ? centerLock.y : b.y + b.height / 2
+  const x = Math.round(Math.min(Math.max(cx - width / 2, work.x), Math.max(work.x, work.x + work.width - width)))
+  const y = Math.round(Math.min(Math.max(cy - height / 2, work.y), Math.max(work.y, work.y + work.height - height)))
+  win.setBounds({ x, y, width, height })
 }
 
 /* ------------------------------------------------------------------ 自启 */
@@ -311,7 +343,9 @@ function normalizeStyle(s) {
   if (out.background === 'pill') out.background = 'soft'
   out.maxWidth = Math.round(clamp(out.maxWidth, 240, 1200, 560))
   out.scale = Math.round(clamp(out.scale, 0.6, 1.6, 1) * 100) / 100
-  out.byLayout = (out.byLayout && typeof out.byLayout === 'object') ? out.byLayout : {}
+  // 深拷贝：DEFAULT_STYLE.byLayout 是共享对象，switchLayout 会往里写快照；
+  // 不拷贝的话「恢复默认」拿到的是被污染过的那份，切布局的配置会串
+  out.byLayout = (out.byLayout && typeof out.byLayout === 'object') ? structuredClone(out.byLayout) : {}
   out.accentMode = out.accentMode === 'custom' ? 'custom' : 'theme'
   out.accentColor = /^#[0-9a-fA-F]{6}$/.test(String(out.accentColor || '')) ? String(out.accentColor) : DEFAULT_STYLE.accentColor
   // 老配置里 "填充" 是 theme 的一个取值；现在拆成独立的 fill 开关
@@ -323,7 +357,7 @@ function normalizeStyle(s) {
   out.fill = out.fill !== false
   // 宽度：auto 跟着歌词变 / fixed 用固定值（老配置的 autoWidth=false 迁移到 fixed）
   out.widthMode = (out.widthMode === 'fixed' || out.autoWidth === false) ? 'fixed' : 'auto'
-  out.fixedWidth = Math.round(clamp(out.fixedWidth, 200, 2000, 560))
+  out.fixedWidth = Math.round(clamp(out.fixedWidth, FIXED_MIN, FIXED_MAX, 560))
   out.layout = ['text', 'cover', 'hud', 'disc'].indexOf(out.layout) >= 0 ? out.layout : 'text'
   out.padX = Math.round(Math.min(48, Math.max(0, Number(out.padX) || 0)))
   out.padY = Math.round(Math.min(48, Math.max(0, Number(out.padY) || 0)))
@@ -391,18 +425,26 @@ function listSystemFonts() {
 
 function loadSettings() {
   let saved = {}
-  try { saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {} } catch (e) { /* 首次运行 */ }
+  try {
+    // 配置文件被别人用记事本/编辑器改过时可能带 BOM；JSON.parse 会直接报错，
+    // 那样所有样式都会悄悄回到默认值。这里先把 BOM 去掉再解析。
+    const raw = String(fs.readFileSync(SETTINGS_FILE, 'utf8')).replace(/^\uFEFF/, '')
+    saved = JSON.parse(raw) || {}
+  } catch (e) { /* 首次运行 / 文件损坏 */ }
   // 旧版本是扁平的 {background, fontSize}，一起并进来，别让老用户掉配置
   const legacy = {}
   if (typeof saved.background === 'string') legacy.background = ['soft', 'aurora'].indexOf(saved.background) >= 0 ? saved.background : 'none'
   if (typeof saved.fontSize === 'number') legacy.fontSize = saved.fontSize
+  // 更老的宽度开关存在顶层 autoWidth；只有 style 里还没有 widthMode 时才拿它迁移，
+  // 否则残留的 autoWidth 会盖掉用户后来在面板里选的「跟随歌词」
+  const savedStyle = saved.style || {}
+  if (saved.autoWidth !== undefined && savedStyle.widthMode === undefined) legacy.autoWidth = saved.autoWidth
   settings = {
     bounds: saved.bounds || null,
     locked: !!saved.locked,
-    style: normalizeStyle({ ...legacy, ...(saved.style || {}) }),
+    style: normalizeStyle({ ...legacy, ...savedStyle }),
     lyricOffset: Math.round(clamp(saved.lyricOffset, -1000, 1000, 0) / 50) * 50,
     zOrder: ['off', 'top', 'taskbar'].indexOf(saved.zOrder) >= 0 ? saved.zOrder : 'taskbar',
-    autoWidth: saved.autoWidth !== false,
     autoStart: !!saved.autoStart,
   }
 }
@@ -516,6 +558,8 @@ function createWindow() {
     pushOffset()
     pushStatus()
     ensureOverlaySize()
+    // 上次是「固定宽度」时，启动后也要按固定值摆一次（不能只等面板再拖一次）
+    applyFixedWidth()
   })
 
   win.on('moved', persistBounds)
@@ -610,45 +654,44 @@ function ensureOverlaySize() {
 }
 
 /**
- * 高度跟随内容：渲染层量出「文字 + 进度条 + 能量条 + 内边距」的实际高度，
- * 这里把窗口收到刚好放下，**保持底边不动**（歌词一般贴着屏幕底部放，往上长更自然）。
- */
-/**
  * 固定尺寸：
  * - 横排：fixedWidth 对应窗口**宽度**（保持水平中心）
- * - 旋转：fixedWidth 对应窗口**高度**（视觉上的"宽度"就是窗口高度），
- *         宽度（文字厚度）交给渲染层算
+ * - 旋转：fixedWidth 是歌词块沿文字方向的长度，窗口由渲染层按包围盒重算（fit-box）
+ * - 跟随歌词：让渲染层重新量一次
  */
 function applyFixedWidth() {
   if (!win || win.isDestroyed()) return
-  if (settings.style.widthMode !== 'fixed') {
-    sendToOverlay('fit-now', true)
-    return
-  }
-  // 旋转模式：窗口是个正方形，宽高都由渲染层按固定尺寸算好发过来，这里不再插手
-  if (settings.style.textDir === 'rot') {
+  if (settings.style.widthMode !== 'fixed' || isRotatedText()) {
     sendToOverlay('fit-now', true)
     return
   }
   const b = win.getBounds()
-  const size = Math.round(Math.min(2000, Math.max(200, Number(settings.style.fixedWidth) || 560)))
-  if (settings.style.textDir === 'rot') {
-    if (Math.abs(size - b.height) < 4) return
-    win.setBounds({ x: b.x, y: Math.round(b.y + b.height / 2 - size / 2), width: b.width, height: size })
-    return
-  }
-  if (Math.abs(size - b.width) < 4) return
-  win.setBounds({ x: Math.round(b.x + b.width / 2 - size / 2), y: b.y, width: size, height: b.height })
+  const work = screen.getDisplayMatching(b).workArea
+  const size = Math.round(clamp(settings.style.fixedWidth, FIXED_MIN, FIXED_MAX, 560))
+  const width = Math.min(size, work.width)
+  if (Math.abs(width - b.width) < 4) return
+  const x = Math.round(Math.min(
+    Math.max(b.x + b.width / 2 - width / 2, work.x),
+    Math.max(work.x, work.x + work.width - width)
+  ))
+  win.setBounds({ x, y: b.y, width, height: b.height })
 }
 
+/**
+ * 高度跟随内容：渲染层量出「文字 + 进度条 + 能量条 + 内边距」的实际高度，
+ * 这里把窗口收到刚好放下，**保持底边不动**（歌词一般贴着屏幕底部放，往上长更自然）。
+ * 旋转模式宽高由 fitBox 一起负责，这里直接跳过。
+ */
 function fitHeight(px) {
+  if (isRotatedText()) return
   if (!win || win.isDestroyed()) return
-  const h = Math.round(Math.min(2000, Math.max(40, Number(px) || 40)))
-
   const b = win.getBounds()
+  const work = screen.getDisplayMatching(b).workArea
+  const h = Math.round(Math.min(work.height, Math.max(40, Number(px) || 40)))
   if (Math.abs(h - b.height) < 4) return
   // 切换排布期间按旧中心摆正，平时保持底边不动（往上长更自然）
-  const y = centerLocked() ? Math.round(centerLock.y - h / 2) : b.y + b.height - h
+  let y = centerLocked() ? Math.round(centerLock.y - h / 2) : b.y + b.height - h
+  y = Math.round(Math.min(Math.max(y, work.y), Math.max(work.y, work.y + work.height - h)))
   win.setBounds({ x: b.x, y, width: b.width, height: h })
 }
 
@@ -705,12 +748,15 @@ function pushTick() {
 }
 
 function pushStatus() {
-  sendToOverlay('status', {
+  const payload = {
     connected: !!publisher,
     locked: !!settings.locked,
     lockKey: prettyShortcut(activeShortcuts.lock),
-  settingsKey: prettyShortcut(activeShortcuts.settings),
-  })
+    settingsKey: prettyShortcut(activeShortcuts.settings),
+  }
+  sendToOverlay('status', payload)
+  // 样式面板底部也有锁定按钮：从托盘/快捷键/悬浮工具栏锁定时，面板要跟着变
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('status', payload)
   updateTrayMenu()
 }
 
@@ -950,8 +996,6 @@ ipcMain.handle('get-settings', () => ({
   lockKey: prettyShortcut(activeShortcuts.lock),
   lyricOffset: settings.lyricOffset,
   zOrder: settings.zOrder,
-  widthMode: settings.style.widthMode,
-  fixedWidth: settings.style.fixedWidth,
   autoStart: !!settings.autoStart,
   packaged: !!app.isPackaged,
 }))
@@ -974,14 +1018,11 @@ ipcMain.on('fit-width', (_e, px) => fitWidth(px))
 // 高度同理：内容多高，窗口就多高
 ipcMain.on('fit-height', (_e, px) => fitHeight(px))
 
+// 旋转：宽高一起算好再发（先宽后高会把歌词挪走，见 fitBox 注释）
+ipcMain.on('fit-box', (_e, w, h) => fitBox(w, h))
+
 // 渲染层每 15s 自述一次：行数 / 当前行下标 / 播放时间 / 时长
 ipcMain.on('renderer-report', (_e, p) => flog('render', JSON.stringify(p)))
-
-ipcMain.on('update-autowidth', (_e, enabled) => {
-  settings.autoWidth = !!enabled
-  saveSettings()
-  if (settings.autoWidth) sendToOverlay('fit-now', true)
-})
 
 ipcMain.on('update-zorder', (_e, value) => {
   if (['off', 'top', 'taskbar'].indexOf(value) < 0) return
@@ -1032,26 +1073,34 @@ function switchLayout(nextLayout) {
 
 ipcMain.on('update-style', (_e, patch) => {
   if (!patch || typeof patch !== 'object') return
-  const nextLayout = patch.layout && patch.layout !== settings.style.layout ? patch.layout : null
+  const nextLayout = ['text', 'cover', 'hud', 'disc'].indexOf(patch.layout) >= 0 && patch.layout !== settings.style.layout
+    ? patch.layout
+    : null
   // 这些字段一变，窗口尺寸就会变：先记住旧中心，改完按中心摆回去
-  // 改这些字段会让窗口尺寸变：先把中心锁住，尺寸变完再摆回原位
+  // （字号/边距不在这里：左对齐时它们本来就该保持左边不动，锁中心反而会让窗口左右漂）
   const geo = ['layout', 'textDir', 'lines', 'rot', 'fixedWidth', 'widthMode']
   if (geo.some((k) => patch[k] !== undefined)) lockCenter()
-  const { layout: _ignored, ...rest } = patch
+  const rest = { ...patch }
+  delete rest.layout
   settings.style = normalizeStyle({ ...settings.style, ...rest })
   if (nextLayout) {
     switchLayout(nextLayout)
     settings.style = normalizeStyle(settings.style)
   }
   saveSettings()
-  if (patch.widthMode !== undefined || patch.fixedWidth !== undefined || patch.textDir !== undefined) applyFixedWidth()
+  // 切布局也可能改变"固定宽度"的语义（比如横排 ↔ 旋转），要重新摆一次
+  if (nextLayout || patch.widthMode !== undefined || patch.fixedWidth !== undefined || patch.textDir !== undefined) {
+    applyFixedWidth()
+  }
   pushStyle()
   ensureOverlaySize()
 })
 
 ipcMain.on('reset-style', () => {
-  settings.style = { ...DEFAULT_STYLE }
+  lockCenter()
+  settings.style = normalizeStyle({})
   saveSettings()
+  applyFixedWidth()
   pushStyle()
   ensureOverlaySize()
 })
