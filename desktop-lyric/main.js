@@ -23,6 +23,29 @@ const PORT = Number(process.env.ACDL_PORT || 3721)
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json')
 
 /**
+ * 启动日志：双击没反应时唯一能查的东西（GUI 模式没有控制台）。
+ * 路径：%APPDATA%\acmusic-desktop-lyric\app.log
+ */
+const LOG_FILE = path.join(app.getPath('userData'), 'app.log')
+
+function flog(...args) {
+  const line = new Date().toISOString().slice(11, 19) + ' ' + args.join(' ')
+  try {
+    if (fs.existsSync(LOG_FILE) && fs.statSync(LOG_FILE).size > 256 * 1024) fs.rmSync(LOG_FILE)
+    fs.appendFileSync(LOG_FILE, line + '\n')
+  } catch (e) { /* 日志写不进去就算了 */ }
+  try { console.log(line) } catch (e) { /* GUI 模式没有 stdout */ }
+}
+
+flog('---- boot ----', 'exe=' + process.execPath, 'cwd=' + process.cwd())
+
+process.on('uncaughtException', (e) => {
+  flog('uncaughtException', (e && e.stack) || String(e))
+  try { dialog.showErrorBox('ACMUSIC 桌面歌词', String((e && e.message) || e)) } catch (_) { /* ignore */ }
+})
+process.on('unhandledRejection', (e) => flog('unhandledRejection', (e && e.stack) || String(e)))
+
+/**
  * 样式默认值。面板（settings.html）和歌词窗（overlay.js）共用这一份 schema：
  * 主进程是唯一的状态源，面板只发 patch，歌词窗只负责把值落到 CSS 变量上。
  */
@@ -644,7 +667,7 @@ function startBridge() {
   })
 
   httpServer.listen(PORT, '127.0.0.1', () => {
-    console.log(`[desktop-lyric] bridge listening on ws://127.0.0.1:${PORT}`)
+    flog('bridge listening on ws://127.0.0.1:' + PORT)
   })
 }
 
@@ -861,6 +884,7 @@ if (!gotLock) {
   })
 
   app.whenReady().then(() => {
+  flog('ready', 'packaged=' + app.isPackaged)
     loadSettings()
     createWindow()
     startBridge()

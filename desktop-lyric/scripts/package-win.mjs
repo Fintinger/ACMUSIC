@@ -160,4 +160,14 @@ console.log(`\n[package] 完成 → ${path.relative(process.cwd(), outDir) || ou
 console.log(`[package]   ${asarUsed ? 'app.asar' : 'resources/app 目录'} · 语言包 ${KEEP_LOCALES.join('/')}`)
 console.log(`[package]   文件夹 ${dirMB(outDir)} MB`)
 if (zipped) console.log(`[package]   zip    ${mb(fs.statSync(zipPath).size)} MB → ${path.basename(zipPath)}`)
-console.log('[package] 双击「ACMUSIC桌面歌词.exe」运行；目标机器不需要装 Node\n')
+console.log('[package] 双击「ACMUSIC桌面歌词.exe」运行；目标机器不需要装 Node')
+
+// .agents 这类 agent 工作区目录下，打包产物双击会静默不启动（同 exe 复制到桌面就正常，
+// 进程在 Chromium 初始化前就退出了，连日志都没有）。提醒一下，别在这上面浪费时间。
+if (/[\\/]\.agents[\\/]/i.test(outDir)) {
+  console.log('')
+  console.log('[package] ⚠ 产物在 agent 工作区（.agents）里，双击可能直接闪退且没有任何提示。')
+  console.log('[package]   复制到工作区外再运行，例如：')
+  console.log(`[package]   robocopy "${outDir}" "%USERPROFILE%\\Desktop\\ACMUSIC桌面歌词" /E`)
+}
+console.log('')
