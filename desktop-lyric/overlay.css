@@ -394,20 +394,20 @@ body[data-theme="outline"] .line.next {
 body[data-theme="outline"] .line.trans { -webkit-text-stroke-color: rgba(255, 255, 255, 0.6); }
 body[data-theme="outline"] .line.prev { -webkit-text-stroke-color: rgba(255, 255, 255, 0.22); }
 
-/* 柔焦：当前行略微放大，其余更淡更小，读起来有层次（AMLL 那类的克制版） */
+/* 柔焦：当前行放大、其余更淡更小，读起来有层次（AMLL 那类的克制版） */
 body[data-theme="soft"] .line.cur {
-  transform: scale(1.04);
+  transform: scale(1.06);
   transition: transform 240ms ease, opacity 200ms ease;
 }
 
 body[data-theme="soft"] .line.prev {
-  opacity: 0.5;
-  transform: scale(0.92);
+  opacity: 0.32;
+  transform: scale(0.88);
 }
 
 body[data-theme="soft"] .line.next {
-  opacity: 0.7;
-  transform: scale(0.96);
+  opacity: 0.55;
+  transform: scale(0.93);
 }
 
 /* 逐字填充（默认开启，和风格正交）：整行铺一条渐变当"进度"，唱到哪亮到哪
@@ -417,7 +417,6 @@ body[data-fill="1"] .line.cur .w,
 body[data-fill="1"] .line.cur.line-only {
   color: transparent;
   -webkit-text-fill-color: transparent;
-  text-shadow: none;
   background-image: linear-gradient(
     90deg,
     var(--accent) 0%,
@@ -429,9 +428,33 @@ body[data-fill="1"] .line.cur.line-only {
   background-clip: text;
 }
 
+/* 逐字 span 自己的投影必须清掉：它们颜色透明，投影会直接显示成黑字把渐变盖住 */
+body[data-fill="1"] .line.cur,
+body[data-fill="1"] .line.cur .w,
+body[data-fill="1"] .line.cur .w.on {
+  text-shadow: none;
+  -webkit-text-fill-color: transparent;
+}
+
 body[data-fill="1"] .line.trans,
 body[data-fill="1"] .line.prev,
 body[data-fill="1"] .line.next {
+  text-shadow: none;
+}
+
+/* 风格叠在填充之上。
+   ⚠️ 填充模式下不能用 text-shadow：绘制顺序是「背景 → 投影 → 字形」，
+   字形是透明的，投影就会直接盖在渐变上，整行看起来像一块黑字（实测踩过）。
+   所以这里用 filter: drop-shadow()——它画在元素渲染结果的下层，不会盖住渐变。 */
+body[data-fill="1"][data-theme="classic"] .line.cur {
+  filter: drop-shadow(0 1px calc(2px * var(--shadow-k)) #000);
+}
+
+body[data-fill="1"][data-theme="soft"] .line.cur {
+  filter: drop-shadow(0 2px calc(7px * var(--shadow-k)) #000);
+}
+
+body[data-fill="1"][data-theme="minimal"] .line.cur {
   text-shadow: none;
 }
 
@@ -448,3 +471,7 @@ body[data-theme="minimal"] .placeholder {
 
 body[data-theme="minimal"] .line.next { color: rgba(255, 255, 255, 0.45); }
 body[data-theme="minimal"] .line.prev { color: rgba(255, 255, 255, 0.32); }
+
+/* 极简在填充模式下：当前行不要任何投影和描边，邻居压得更暗 */
+body[data-fill="1"][data-theme="minimal"] .line.next { opacity: 0.38; }
+body[data-fill="1"][data-theme="minimal"] .line.prev { opacity: 0.26; }

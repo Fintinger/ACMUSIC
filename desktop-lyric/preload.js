@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('acdl', {
   updateZOrder: (value) => ipcRenderer.send('update-zorder', value),
   updateAutoWidth: (enabled) => ipcRenderer.send('update-autowidth', enabled),
   fitWidth: (px) => ipcRenderer.send('fit-width', px),
+  fitHeight: (px) => ipcRenderer.send('fit-height', px),
   setAutoStart: (enabled) => ipcRenderer.send('set-autostart', enabled),
   resetStyle: () => ipcRenderer.send('reset-style'),
 

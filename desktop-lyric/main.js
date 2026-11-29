@@ -480,13 +480,22 @@ function persistBounds() {
  */
 function ensureOverlaySize() {
   if (!win || win.isDestroyed()) return
-  const st = settings.style
-  const lineH = 34 * st.fontSize * 1.24
-  const transH = st.showTranslation ? 17 * st.fontSize * 1.5 : 0
-  const count = st.lines === 1 ? 1 : st.lines === 2 ? 2 : 3
-  const need = Math.ceil(24 + count * lineH + transH + 16)
+  // 现在高度由渲染层实测内容后发 fit-height 决定，这里只兜一个最小值，
+  // 避免窗口被收成一条缝（拖不动也看不见）
   const b = win.getBounds()
-  if (b.height < need) win.setBounds({ x: b.x, y: b.y - (need - b.height), width: b.width, height: need })
+  if (b.height < 40) win.setBounds({ x: b.x, y: b.y, width: b.width, height: 40 })
+}
+
+/**
+ * 高度跟随内容：渲染层量出「文字 + 进度条 + 能量条 + 内边距」的实际高度，
+ * 这里把窗口收到刚好放下，**保持底边不动**（歌词一般贴着屏幕底部放，往上长更自然）。
+ */
+function fitHeight(px) {
+  if (!win || win.isDestroyed()) return
+  const h = Math.round(Math.min(600, Math.max(40, Number(px) || 40)))
+  const b = win.getBounds()
+  if (Math.abs(h - b.height) < 4) return
+  win.setBounds({ x: b.x, y: b.y + b.height - h, width: b.width, height: h })
 }
 
 /* ------------------------------------------------------------------ 锁定 */
@@ -789,6 +798,9 @@ ipcMain.handle('list-fonts', () => listSystemFonts())
 
 // 渲染层量好宽度后发过来（自己会节流，这里只做夹取）
 ipcMain.on('fit-width', (_e, px) => fitWidth(px))
+
+// 高度同理：内容多高，窗口就多高
+ipcMain.on('fit-height', (_e, px) => fitHeight(px))
 
 ipcMain.on('update-autowidth', (_e, enabled) => {
   settings.autoWidth = !!enabled

@@ -174,7 +174,36 @@ function scheduleFit() {
     const layout = (style && style.layout) || 'text'
     const artExtra = layout === 'cover' ? 132 : (layout === 'disc' ? 70 : 0)
     window.acdl.fitWidth(Math.ceil(fitW + artExtra + 40 + 12))
+    scheduleHeightFit()
   }, 120)
+}
+
+/* ------------------------------------------------------------------ 高度自适应 */
+
+let heightTimer = null
+
+/** 内容实际占多高（不含窗口多出来的空白），主进程据此把窗口收到刚好放下 */
+function contentHeight() {
+  const stage = document.getElementById('stage')
+  if (!stage) return 0
+  let h = 0
+  ;[document.querySelector('.row'), document.getElementById('rail'), document.getElementById('energy')].forEach((el) => {
+    if (!el) return
+    const cs = getComputedStyle(el)
+    if (cs.display === 'none') return
+    h += el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0)
+  })
+  const ss = getComputedStyle(stage)
+  return Math.ceil(h + (parseFloat(ss.paddingTop) || 0) + (parseFloat(ss.paddingBottom) || 0) + 2)
+}
+
+function scheduleHeightFit() {
+  clearTimeout(heightTimer)
+  heightTimer = setTimeout(() => {
+    if (!window.acdl) return
+    const h = contentHeight()
+    if (h > 0) window.acdl.fitHeight(h)
+  }, 160)
 }
 /* ------------------------------------------------------------------ 渲染 */
 
@@ -325,16 +354,58 @@ function buildEnergy() {
 }
 
 /**
- * 「逐字填充」风格用：把当前行的时间进度映射成一条渐变的位置。
- * 比逐字跳色顺滑，接近 AMLL 那种"字被唱亮"的观感。
+ * 「逐字填充」：把进度映射成渐变的横向位置。
+ *
+ * - 有逐字时间轴（yrc）：按**每个字实际占的宽度**推进，唱到哪个字，渐变就停在那个字的右边缘
+ * - 只有整行时间（lrc）：按"这句大概唱多久"估（每字约 0.28s），不用"到下一句的间隔"——
+ *   间奏长的时候渐变会爬得特别慢，看起来就像卡住了
+ * - 最后都要把"文字宽度"换算成"元素宽度"：左对齐/居中时文字只占元素的一部分，
+ *   直接把比例套给 background-position 会整体偏左
  */
 function paintFill(t) {
   if (document.body.dataset.fill !== '1' || curIdx < 0 || !lines[curIdx]) return
   const row = lines[curIdx]
+  let p = null
+  if (row.words && row.words.length && spans.length) p = wordFraction(t, row.words)
+  if (p == null) p = timeFraction(row, t)
+
+  const er = elCur.getBoundingClientRect()
+  if (!er.width) return
+  const range = document.createRange()
+  range.selectNodeContents(elCur)
+  const tr = range.getBoundingClientRect()
+  let frac = p
+  if (tr.width > 0 && er.width > 0) frac = (tr.x - er.x + p * tr.width) / er.width
+  const v = Math.max(0, Math.min(1, Math.round(frac * 1000) / 1000))
+  document.documentElement.style.setProperty('--p', String(v))
+}
+
+/** 有逐字时间轴时：唱到的字占整行宽度的比例 */
+function wordFraction(t, words) {
+  let wi = -1
+  for (let i = 0; i < words.length; i++) {
+    if (words[i].t <= t) wi = i
+    else break
+  }
+  if (wi < 0) return 0
+  const first = spans[0]
+  const last = spans[spans.length - 1]
+  if (!first || !last) return null
+  const total = last.offsetLeft + last.offsetWidth - first.offsetLeft
+  if (total <= 0) return null
+  const hit = spans[Math.min(wi, spans.length - 1)]
+  const edge = hit.offsetLeft + hit.offsetWidth - first.offsetLeft
+  return Math.min(1, edge / total)
+}
+
+/** 只有整行时间时：按估算的演唱时长推进 */
+function timeFraction(row, t) {
   const next = lines[curIdx + 1]
-  const span = next ? Math.max(0.1, next.t - row.t) : 3
-  const p = Math.min(1, Math.max(0, (t - row.t) / span))
-  document.documentElement.style.setProperty('--p', String(Math.round(p * 1000) / 1000))
+  const chars = lineText(row).length || 8
+  const est = Math.max(1.2, chars * 0.28)
+  const gap = next ? next.t - row.t : est
+  const span = Math.max(0.3, Math.min(gap, Math.max(est, 1.2)))
+  return Math.min(1, Math.max(0, (t - row.t) / span))
 }
 
 /* ------------------------------------------------------------------ 输入 */
