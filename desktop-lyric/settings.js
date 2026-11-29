@@ -76,8 +76,12 @@ function syncSwatches() {
 
 function applyTab(tab) {
   document.body.dataset.tab = tab
+  const layout = (style && style.layout) || 'text'
   document.querySelectorAll('#tabs button').forEach((btn) => {
-    btn.classList.toggle('is-on', btn.dataset.tab === tab)
+    const t = btn.dataset.tab
+    // is-on：当前页（有选中底色）；is-layout：当前布局（绿点常驻，切到通用也不消失）
+    btn.classList.toggle('is-on', t === tab)
+    btn.classList.toggle('is-layout', t === layout)
   })
   document.querySelectorAll('[data-for]').forEach((el) => {
     const list = String(el.dataset.for).split(/\s+/)

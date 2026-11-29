@@ -193,13 +193,13 @@ function scheduleFit() {
     }
     const artExtra = layout === 'cover' ? 132 : (layout === 'disc' ? 70 : 0)
     let w = fitW + artExtra + (style ? style.padX * 2 : 40) + 12
-    // 旋转之后文字的包围盒会变大，窗口得跟着放大，否则斜着就被裁掉
+    // 旋转：直接给一个能容纳任意角度的方框（文字对角线），旋转过程中尺寸不变，不会跳也不会裁
     if (style && style.layout !== 'disc' && style.layout !== 'cover' && style.textDir === 'rot') {
-      const rad = ((style.rot || 0) * Math.PI) / 180
-      const c = Math.abs(Math.cos(rad))
-      const s = Math.abs(Math.sin(rad))
       const hRow = Math.max(24, document.querySelector('.row') ? document.querySelector('.row').offsetHeight : 40)
-      w = w * c + hRow * s + 8
+      const diag = Math.ceil(Math.hypot(fitW, hRow) + 28)
+      window.acdl.fitWidth(diag)
+      window.acdl.fitHeight(diag)
+      return
     }
     window.acdl.fitWidth(Math.ceil(w))
   }, 120)
@@ -272,7 +272,7 @@ function buildLine(idx) {
     ph.className = 'placeholder'
     ph.textContent = '♪'
     elCur.appendChild(ph)
-  } else if (line.words && line.words.length) {
+  } else if (line.words && line.words.length && document.body.dataset.fill === '1') {
     hasWords = true
     const frag = document.createDocumentFragment()
     line.words.forEach((w) => {

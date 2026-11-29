@@ -403,6 +403,10 @@ body[data-layout="text"][data-dir="v"] .line {
 body[data-dir="rot"] .row { transform: rotate(calc(var(--rot, 0) * 1deg)); transform-origin: center center; }
 /* 旋转时不裁字：窗口按对角线放大，行内不再 overflow / 省略号 */
 body[data-dir="rot"] .line { max-width: none; overflow: visible; text-overflow: clip; }
+/* 竖排时行显隐要压过 inline-block（否则设成单行/双行依然三行全显示） */
+body[data-layout="text"][data-dir="v"][data-lines="1"] .line.next,
+body[data-layout="text"][data-dir="v"][data-lines="1"] .line.prev { display: none !important; }
+body[data-layout="text"][data-dir="v"][data-lines="2"] .line.prev { display: none !important; }
 
 /* ---------------- 唱片模式（参考 music-player-concise） ----------------
    三处关键动效：

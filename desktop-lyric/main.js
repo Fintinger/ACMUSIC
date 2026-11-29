@@ -293,7 +293,7 @@ function normalizeStyle(s) {
   out.discSize = Math.min(96, Math.max(56, Number(out.discSize) || 76))
   out.avatarSize = Math.min(72, Math.max(40, Number(out.avatarSize) || 56))
   out.barCount = Math.min(72, Math.max(32, Number(out.barCount) || 56))
-  out.rot = Math.round(Math.min(360, Math.max(-360, Number(out.rot) || 0)))
+  out.rot = Math.round(Math.min(180, Math.max(-180, Number(out.rot) || 0)))
   out.showTranslation = out.showTranslation !== false
   return out
 }

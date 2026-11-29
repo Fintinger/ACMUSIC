@@ -141,7 +141,7 @@ body {
   transition: background 160ms ease, box-shadow 160ms ease;
 }
 
-.tabs button.is-on .dot {
+.tabs button.is-layout .dot {
   background: #4ade80;
   box-shadow: 0 0 6px rgba(74, 222, 128, 0.75);
 }
@@ -166,8 +166,11 @@ body {
 
 .tabs button.is-on {
   color: #fff;
-  background: color-mix(in srgb, var(--accent) 32%, transparent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
+
+/* 当前布局：即使切到「通用」也保留绿点 */
+.tabs button.is-layout { color: #fff; }
 
 .tabs-hint {
   margin-top: auto;
