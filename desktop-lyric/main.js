@@ -219,6 +219,32 @@ function applyZOrder() {
 const MIN_WIDTH = 260
 const MAX_WIDTH = 1800
 
+/**
+ * 切换排布（横排↔竖排/旋转）、行数、布局时，窗口尺寸会变，默认锚点会把内容整体挪走。
+ * 这段窗口期内记住旧的中心点，改尺寸时按中心摆回去；窗口期过后恢复原来的锚点规则。
+ */
+let centerLock = null
+let centerLockAt = 0
+const CENTER_LOCK_MS = 1600
+
+function lockCenter() {
+  if (!win || win.isDestroyed()) return
+  const b = win.getBounds()
+  centerLock = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+  centerLockAt = Date.now()
+  clearTimeout(lockCenter.timer)
+  lockCenter.timer = setTimeout(() => { centerLock = null }, CENTER_LOCK_MS)
+}
+
+function centerLocked() {
+  if (!centerLock) return false
+  if (Date.now() - centerLockAt > CENTER_LOCK_MS) {
+    centerLock = null
+    return false
+  }
+  return true
+}
+
 function fitWidth(px) {
   if (!settings.autoWidth) return
   if (!win || win.isDestroyed()) return
@@ -229,7 +255,10 @@ function fitWidth(px) {
   if (Math.abs(width - b.width) < 8) return
   const leftAligned = settings.style && settings.style.align === 'left'
   let x
-  if (leftAligned) {
+  if (centerLocked()) {
+    // 切换排布期间：以旧中心为准，横竖切换后视觉位置不跑
+    x = Math.round(centerLock.x - width / 2)
+  } else if (leftAligned) {
     x = b.x
   } else {
     x = Math.round(b.x + b.width / 2 - width / 2)
@@ -574,7 +603,9 @@ function fitHeight(px) {
   const h = Math.round(Math.min(600, Math.max(40, Number(px) || 40)))
   const b = win.getBounds()
   if (Math.abs(h - b.height) < 4) return
-  win.setBounds({ x: b.x, y: b.y + b.height - h, width: b.width, height: h })
+  // 切换排布期间按旧中心摆正，平时保持底边不动（往上长更自然）
+  const y = centerLocked() ? Math.round(centerLock.y - h / 2) : b.y + b.height - h
+  win.setBounds({ x: b.x, y, width: b.width, height: h })
 }
 
 /* ------------------------------------------------------------------ 锁定 */
@@ -957,6 +988,9 @@ function switchLayout(nextLayout) {
 ipcMain.on('update-style', (_e, patch) => {
   if (!patch || typeof patch !== 'object') return
   const nextLayout = patch.layout && patch.layout !== settings.style.layout ? patch.layout : null
+  // 这些字段一变，窗口尺寸就会变：先记住旧中心，改完按中心摆回去
+  const geo = ['layout', 'textDir', 'lines', 'rot']
+  if (geo.some((k) => patch[k] !== undefined)) lockCenter()
   const { layout: _ignored, ...rest } = patch
   settings.style = normalizeStyle({ ...settings.style, ...rest })
   if (nextLayout) {
