@@ -12,6 +12,17 @@ let style = null
 let offset = 0
 /** 窗口层级：off | top | taskbar */
 let zOrder = 'taskbar'
+/** 锁定状态（面板底部按钮是唯一能点回来的解锁入口） */
+let locked = false
+let lockKey = ''
+
+function syncLockBtn() {
+  const btn = $('btn-lock')
+  if (!btn) return
+  btn.textContent = locked ? '解锁歌词' : '锁定歌词'
+  btn.title = `${locked ? '解锁' : '锁定'}${lockKey ? '（' + lockKey + '）' : ''}`
+  btn.classList.toggle('is-locked', locked)
+}
 
 function pct(v, base) {
   return Math.round((v / base) * 100) + '%'
@@ -79,6 +90,7 @@ function render() {
   $('v-shadow').textContent = pct(style.shadow, 1)
 
   $('showTranslation').checked = style.showTranslation !== false
+  $('fill').checked = style.fill !== false
 
   syncSegs()
   syncSwatches()
@@ -100,6 +112,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   style = saved.style
   offset = Number(saved.lyricOffset) || 0
   zOrder = saved.zOrder || 'taskbar'
+  locked = !!saved.locked
+  lockKey = saved.lockKey || ''
   $('autoStart').checked = !!saved.autoStart
   $('autoWidth').checked = saved.autoWidth !== false
   if (saved.packaged) {
@@ -111,6 +125,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   render()
   renderOffset()
   syncZOrder()
+  syncLockBtn()
 
   // 系统字体：主进程枚举一次并缓存，这里只负责填 datalist（可搜索 + 可手打）
   try {
@@ -160,6 +175,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('bgOpacity').addEventListener('input', (e) => push({ bgOpacity: Number(e.target.value) }))
   $('shadow').addEventListener('input', (e) => push({ shadow: Number(e.target.value) }))
   $('showTranslation').addEventListener('change', (e) => push({ showTranslation: e.target.checked }))
+$('fill').addEventListener('change', (e) => push({ fill: e.target.checked }))
   $('lyricOffset').addEventListener('input', (e) => {
     offset = Number(e.target.value) || 0
     renderOffset()
@@ -185,7 +201,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   })
 
   $('btn-reset').addEventListener('click', () => window.acdl.resetStyle())
-  $('btn-lock').addEventListener('click', () => window.acdl.setLock(true))
+  $('btn-lock').addEventListener('click', () => {
+  locked = !locked
+  window.acdl.setLock(locked)
+  syncLockBtn()
+})
   $('btn-close').addEventListener('click', () => window.acdl.closeSettings())
 
   document.addEventListener('keydown', (e) => {

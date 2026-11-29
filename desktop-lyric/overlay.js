@@ -329,7 +329,7 @@ function buildEnergy() {
  * 比逐字跳色顺滑，接近 AMLL 那种"字被唱亮"的观感。
  */
 function paintFill(t) {
-  if (!style || style.theme !== 'fill' || curIdx < 0 || !lines[curIdx]) return
+  if (document.body.dataset.fill !== '1' || curIdx < 0 || !lines[curIdx]) return
   const row = lines[curIdx]
   const next = lines[curIdx + 1]
   const span = next ? Math.max(0.1, next.t - row.t) : 3
@@ -382,6 +382,7 @@ function applyStyle(st) {
   document.body.dataset.lines = String(st.lines)
   document.body.dataset.tr = st.showTranslation ? '1' : '0'
   document.body.dataset.theme = st.theme || 'classic'
+  document.body.dataset.fill = st.fill === false ? '0' : '1'
   document.body.dataset.layout = st.layout || 'text'
   if (st.layout === 'hud') buildEnergy()
   background = st.background
@@ -400,8 +401,9 @@ function applyStyle(st) {
 
 let badgeTimer = null
 let locked = false
-/** 主进程实际注册上的锁定快捷键（可能不是 Ctrl+Alt+L，也可能为空） */
+/** 主进程实际注册上的快捷键（可能不是文档里写的默认值，也可能为空） */
 let lockKey = ''
+let settingsKey = ''
 
 function flashBadge(text, ms) {
   elBadge.textContent = text
@@ -410,21 +412,23 @@ function flashBadge(text, ms) {
   badgeTimer = setTimeout(() => { document.body.dataset.lockHint = '0' }, ms || 2600)
 }
 
-function lockHint() {
-  return lockKey ? `已锁定 · ${lockKey} 解锁` : '已锁定 · 从托盘菜单解锁'
+/** 工具栏按钮的悬浮提示直接写实际生效的快捷键（窗口上不再单独显示快捷键） */
+function syncToolbarTitles() {
+  const lockTitle = locked
+    ? `解锁${lockKey ? '（' + lockKey + '）' : ''}`
+    : `锁定${lockKey ? '（' + lockKey + '）' : ''}`
+  const settingsTitle = `样式设置${settingsKey ? '（' + settingsKey + '）' : ''}`
+  if ($('btn-lock')) $('btn-lock').title = lockTitle
+  if ($('btn-settings')) $('btn-settings').title = settingsTitle
 }
 
 function applyStatus(s) {
   if (!s) return
-  const wasLocked = locked
   locked = !!s.locked
   if (typeof s.lockKey === 'string') lockKey = s.lockKey
+  if (typeof s.settingsKey === 'string') settingsKey = s.settingsKey
   document.body.dataset.locked = locked ? '1' : '0'
-  if (locked) {
-    // 锁定后工具栏出不来，靠角标提示怎么解锁；悬停时由 CSS 显示
-    elBadge.textContent = lockHint()
-    if (!wasLocked) flashBadge(lockHint() + '（拖不动是正常的）', 3600)
-  }
+  syncToolbarTitles()
   if (!s.connected) flashBadge('等待网页连接…', 2400)
 }
 
@@ -454,7 +458,8 @@ if (window.acdl) {
   })
 
   $('btn-settings').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.openSettings() })
-  $('btn-lock').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.setLock(true) })
+  // 点一下切换锁定 / 解锁（锁定后本窗口点不到，只能靠快捷键或托盘）
+  $('btn-lock').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.setLock(!locked) })
   $('btn-close').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.close() })
 }
 

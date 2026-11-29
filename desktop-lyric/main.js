@@ -41,8 +41,10 @@ const DEFAULT_STYLE = {
   accentMode: 'theme',    // theme = 跟网页主题色；custom = 用下面的色值
   accentColor: '#8a7ef2',
   shadow: 1,              // 0.4 – 2 倍，文字投影强度（透明窗上只能用不透明色）
-  // 风格预设：classic 白字+暗投影 / outline 描边 / soft 柔焦（非当前行模糊）
-  // minimal 极简（无投影，靠亮度区分）/ fill 逐字填充
+  // 逐字填充：渐变随播放推进（默认开），和下面的风格是两回事，可以叠加
+  fill: true,
+  // 风格：classic 白字+暗投影 / outline 描边 / soft 柔焦（非当前行缩小变淡）
+  // minimal 极简（无投影，靠亮度区分）
   theme: 'classic',
   // 布局：text 纯文字 / cover 封面+进度条 / hud 单行+能量条 / disc 唱片+进度环
   layout: 'text',
@@ -221,7 +223,13 @@ function normalizeStyle(s) {
   out.background = ['soft', 'pill', 'aurora'].indexOf(out.background) >= 0 ? out.background : 'none'
   out.accentMode = out.accentMode === 'custom' ? 'custom' : 'theme'
   out.accentColor = /^#[0-9a-fA-F]{6}$/.test(String(out.accentColor || '')) ? String(out.accentColor) : DEFAULT_STYLE.accentColor
-  out.theme = ['classic', 'outline', 'soft', 'minimal', 'fill'].indexOf(out.theme) >= 0 ? out.theme : 'classic'
+  // 老配置里 "填充" 是 theme 的一个取值；现在拆成独立的 fill 开关
+  if (out.theme === 'fill') {
+    out.theme = 'classic'
+    out.fill = true
+  }
+  out.theme = ['classic', 'outline', 'soft', 'minimal'].indexOf(out.theme) >= 0 ? out.theme : 'classic'
+  out.fill = out.fill !== false
   out.layout = ['text', 'cover', 'hud', 'disc'].indexOf(out.layout) >= 0 ? out.layout : 'text'
   out.showTranslation = out.showTranslation !== false
   return out
@@ -537,6 +545,7 @@ function pushStatus() {
     connected: !!publisher,
     locked: !!settings.locked,
     lockKey: prettyShortcut(activeShortcuts.lock),
+  settingsKey: prettyShortcut(activeShortcuts.settings),
   })
   updateTrayMenu()
 }
@@ -768,6 +777,7 @@ ipcMain.on('close', () => {
 ipcMain.handle('get-settings', () => ({
   style: settings.style,
   locked: !!settings.locked,
+  lockKey: prettyShortcut(activeShortcuts.lock),
   lyricOffset: settings.lyricOffset,
   zOrder: settings.zOrder,
   autoWidth: !!settings.autoWidth,

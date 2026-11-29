@@ -329,3 +329,9 @@ input[type="range"] {
 }
 
 .primary:hover { filter: brightness(1.08); }
+
+/* 已锁定时按钮变成"解锁"，视觉上弱化一点 */
+.primary.is-locked {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}

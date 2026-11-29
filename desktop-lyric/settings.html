@@ -34,8 +34,14 @@
         <button type="button" data-v="outline">描边</button>
         <button type="button" data-v="soft">柔焦</button>
         <button type="button" data-v="minimal">极简</button>
-        <button type="button" data-v="fill">填充</button>
       </div>
+    </section>
+
+    <section class="row">
+      <label class="check">
+        <input type="checkbox" id="fill">
+        <span>逐字填充（渐变随播放推进）</span>
+      </label>
     </section>
 
     <section class="row">
@@ -124,6 +130,10 @@
         <input type="checkbox" id="autoStart">
         <span>开机自启</span>
       </label>
+      <label class="check">
+        <input type="checkbox" id="showTranslation">
+        <span>显示翻译</span>
+      </label>
     </section>
 
     <p class="sub" id="autostart-hint"></p>
@@ -136,13 +146,6 @@
         <b id="v-offset">0 ms</b>
       </div>
       <input type="range" id="lyricOffset" min="-1000" max="1000" step="50">
-    </section>
-
-    <section class="row">
-      <label class="check">
-        <input type="checkbox" id="showTranslation">
-        <span>显示翻译</span>
-      </label>
     </section>
   </main>
 
