@@ -244,7 +244,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   })
 
   $('autoStart').addEventListener('change', (e) => window.acdl.setAutoStart(e.target.checked))
-  $('autoWidth').addEventListener('change', (e) => window.acdl.updateAutoWidth(e.target.checked))
 
   $('fontSize').addEventListener('input', (e) => push({ fontSize: Number(e.target.value) }))
   $('bgOpacity').addEventListener('input', (e) => push({ bgOpacity: Number(e.target.value) }))
