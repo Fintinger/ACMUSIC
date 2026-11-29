@@ -216,7 +216,7 @@ function applyZOrder() {
  * 否则每换一行窗口就变一次，左对齐时文字会左右晃）。
  * 只改宽度：居中模式保持水平中心，左对齐模式保持左边不动。
  */
-const MIN_WIDTH = 260
+const MIN_WIDTH = 120
 const MAX_WIDTH = 1800
 
 /**

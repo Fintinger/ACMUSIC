@@ -156,17 +156,12 @@ let fitDirty = true
 function computeFitWidth() {
   const nLines = style ? Number(style.lines) : 3
   const showTr = !style || style.showTranslation !== false
-  let max = 0
-  for (let i = 0; i < lines.length; i++) {
-    const text = lineText(lines[i])
-    if (text) {
-      // 同一行可能以「当前 / 下一句 / 上一句」三种字号出现，取最宽的那个
-      max = Math.max(max, measureWidth(text, 'cur'))
-      if (nLines > 1) max = Math.max(max, measureWidth(text, 'next'))
-      if (nLines === 3) max = Math.max(max, measureWidth(text, 'prev'))
-    }
-    if (showTr && lines[i].tr) max = Math.max(max, measureWidth(lines[i].tr, 'trans'))
-  }
+  // 按**当前显示的行**量，不要再按"整首最长那句"——
+  // 那样短句会被长句撑出左右一大片空白，内边距设成 0 也看不出效果
+  let max = measureWidth(elCur.textContent, 'cur')
+  if (nLines > 1) max = Math.max(max, measureWidth(elNext.textContent, 'next'))
+  if (nLines === 3) max = Math.max(max, measureWidth(elPrev.textContent, 'prev'))
+  if (showTr) max = Math.max(max, measureWidth(elTr.textContent, 'trans'))
   fitW = max
   fitDirty = false
 }
@@ -176,7 +171,8 @@ function scheduleFit() {
   clearTimeout(fitTimer)
   fitTimer = setTimeout(() => {
     if (!window.acdl) return
-    if (fitDirty) computeFitWidth()
+    // 宽度按当前行算，所以每次都重量（3 次 offsetWidth，很便宜）
+    computeFitWidth()
     if (!fitW) {
       window.acdl.fitWidth(0)
       return
