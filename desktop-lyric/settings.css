@@ -110,9 +110,15 @@ body {
 }
 
 .tabs button.top {
+  /* 和「样式」分组标题同一套字重/字号，只是它本身可点（是通用页） */
+  padding: 10px 6px 8px;
+  font-size: 11px;
   font-weight: 700;
-  color: rgba(232, 234, 242, 0.78);
+  letter-spacing: 0.6px;
+  color: rgba(232, 234, 242, 0.42);
 }
+
+.tabs button.top.is-on { color: #fff; }
 
 .tabs .dot {
   position: absolute;
