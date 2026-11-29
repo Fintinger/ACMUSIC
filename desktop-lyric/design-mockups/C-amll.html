@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>C Apple Music 感</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1200px; height: 340px; overflow: hidden;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    background:
+      radial-gradient(600px 300px at 18% 20%, rgba(120, 90, 200, .55), transparent 70%),
+      radial-gradient(700px 340px at 78% 30%, rgba(40, 140, 160, .45), transparent 70%),
+      radial-gradient(500px 260px at 55% 90%, rgba(200, 90, 120, .30), transparent 70%),
+      linear-gradient(135deg, #1a1f2e, #0d1016 60%, #141a24);
+  }
+  .stack {
+    position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%);
+    width: 900px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    text-align: center;
+  }
+  .prev { font-size: 17px; color: rgba(255,255,255,.22); letter-spacing: .6px; }
+  .cur {
+    font-size: 42px; font-weight: 800; letter-spacing: 1.2px; color: #fff;
+    text-shadow: 0 2px 18px rgba(0,0,0,.7);
+  }
+  .cur .on { color: #8a7ef2; }
+  .next { font-size: 18px; color: rgba(255,255,255,.30); letter-spacing: .6px; }
+  /* 细进度线 + 两端时间 */
+  .rail {
+    position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%);
+    width: 620px; display: flex; align-items: center; gap: 10px;
+  }
+  .rail .line { position: relative; flex: 1 1 auto; height: 1px; background: rgba(255,255,255,.14); }
+  .rail .line .done { position: absolute; left: 0; top: -1px; height: 2px; width: 52%; background: #8a7ef2; }
+  .rail .t { font-size: 10px; color: rgba(255,255,255,.42); font-variant-numeric: tabular-nums; }
+  .tag { position: absolute; left: 28px; bottom: 20px; font-size: 12px; color: rgba(255,255,255,.45); }
+</style>
+</head>
+<body>
+  <div class="stack">
+    <div class="prev">我祈祷拥有一颗透明的心灵</div>
+    <div class="cur">夜空中最<span class="on">亮的星</span></div>
+    <div class="next">能否听清</div>
+  </div>
+  <div class="rail">
+    <span class="t">02:14</span>
+    <span class="line"><span class="done"></span></span>
+    <span class="t">04:18</span>
+  </div>
+  <div class="tag">C · 三行 + 细进度线（Apple Music 感）</div>
+</body>
+</html>

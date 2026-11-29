@@ -183,6 +183,20 @@ git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
 两个后端共用同一份歌词和进度：`PlayerCore` 往两边各推一次，不重复取数据。
 浏览器不允许后台标签页开 PiP（`visibilityState === 'hidden'` 时直接卡住），代码里先拦了一道。
 
+## 布局（可随时切换，无背景）
+
+![四种布局对比](./design-mockups/layouts-compare.png)
+
+| 布局 | 内容 | 需要的数据 |
+|---|---|---|
+| 纯文字 | 只有歌词（默认） | — |
+| 封面 | 专辑封面 + 歌词 + 进度条 + 两端时间 | `track.cover`、`track.duration` |
+| 能量条 | 单行歌词 + 一排"能量条"（左边按进度点亮）+ 进度线 | `track.duration` |
+| 唱片 | 圆形封面 + 进度环 + 歌词 | `track.cover`、`track.duration` |
+
+三套额外布局都是**透明底**，不画卡片/胶囊，所以不会挡住桌面内容。
+能量条的律动是"假"的：音频在网页端，桌面窗拿不到音频流，做不了真频谱。
+
 ## 风格预设
 
 ![五种风格对比](./styles-compare.png)

@@ -28,12 +28,25 @@
       </button>
     </div>
 
-    <div class="lyrics">
-      <div id="line-prev" class="line prev"></div>
-      <div id="line-current" class="line cur"><span class="placeholder">等待 ACMUSIC 推送…</span></div>
-      <div id="line-trans" class="line trans"></div>
-      <div id="line-next" class="line next"></div>
+    <div class="row">
+      <div id="art" class="art">
+        <img id="art-img" alt="">
+        <i id="art-ring" class="ring"></i>
+      </div>
+      <div class="lyrics">
+        <div id="line-prev" class="line prev"></div>
+        <div id="line-current" class="line cur"><span class="placeholder">等待 ACMUSIC 推送…</span></div>
+        <div id="line-trans" class="line trans"></div>
+        <div id="line-next" class="line next"></div>
+      </div>
+      <div id="meta" class="meta">
+        <span id="meta-time">0:00</span>
+        <span id="meta-dur">0:00</span>
+      </div>
     </div>
+
+    <div id="rail" class="rail"><div id="rail-fill" class="rail-fill"></div></div>
+    <div id="energy" class="energy"></div>
 
     <div id="badge" class="badge"></div>
     <!-- 量文字宽度用：和歌词行同样式，挪到屏幕外 -->

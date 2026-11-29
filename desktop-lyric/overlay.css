@@ -216,6 +216,119 @@ body[data-lock-hint="1"] .badge { opacity: 1; }
 /* 锁定状态下悬停：工具栏出不来，用角标告诉用户怎么解锁 */
 body[data-hover="1"][data-locked="1"] .badge { opacity: 1; }
 
+/* ---------------- 布局（B 封面 / D 能量条 / F 唱片） ---------------- */
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* 封面 / 唱片：默认不显示，只有对应布局才出现 */
+.art {
+  display: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+}
+
+.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.art .ring { display: none; }
+
+.meta {
+  display: none;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.45);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #000;
+}
+
+.rail {
+  display: none;
+  position: relative;
+  width: min(560px, 74%);
+  height: 3px;
+  margin-top: 10px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.rail-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+  transition: width 200ms linear;
+}
+
+.energy {
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  height: 24px;
+  margin-top: 8px;
+}
+
+.energy i {
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.25;
+  transition: height 140ms linear, opacity 140ms linear;
+}
+
+/* B：封面 + 进度 */
+body[data-layout="cover"] .art { display: block; }
+body[data-layout="cover"] .lyrics { align-items: flex-start; text-align: left; }
+body[data-layout="cover"] .meta { display: flex; }
+body[data-layout="cover"] .rail { display: block; }
+
+/* F：唱片 + 进度环 */
+body[data-layout="disc"] .art { display: block; }
+body[data-layout="disc"] .art img { border-radius: 50%; }
+body[data-layout="disc"] .art .ring {
+  display: block;
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--prog, 0) * 100%), rgba(255, 255, 255, 0.12) 0);
+  -webkit-mask: radial-gradient(circle, transparent 62%, #000 63%);
+  mask: radial-gradient(circle, transparent 62%, #000 63%);
+}
+body[data-layout="disc"] .lyrics { align-items: flex-start; text-align: left; }
+
+/* D：单行 + 能量条 */
+body[data-layout="hud"] .energy { display: flex; }
+body[data-layout="hud"] .rail { display: block; width: min(620px, 86%); }
+body[data-layout="hud"] .line.trans { font-size: calc(12px * var(--fs)); letter-spacing: 2px; text-transform: uppercase; }
+
+/* 布局激活时，别让"居中"的旧规则把内容顶歪 */
+body[data-layout="cover"] .row,
+body[data-layout="disc"] .row { justify-content: flex-start; padding-left: 6px; }
+body[data-layout="hud"] .row { justify-content: center; }
+
 /* ---------------- 量宽度的探针 ---------------- */
 .measure {
   position: fixed;

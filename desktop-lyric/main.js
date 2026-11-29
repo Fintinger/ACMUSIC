@@ -44,8 +44,10 @@ const DEFAULT_STYLE = {
   textColor: '',
   shadow: 1,              // 0.4 – 2 倍，文字投影强度（透明窗上只能用不透明色）
   // 风格预设：classic 白字+暗投影 / outline 描边 / soft 柔焦（非当前行模糊）
-  // minimal 极简（无投影，靠亮度区分）
+  // minimal 极简（无投影，靠亮度区分）/ fill 逐字填充
   theme: 'classic',
+  // 布局：text 纯文字 / cover 封面+进度条 / hud 单行+能量条 / disc 唱片+进度环
+  layout: 'text',
 }
 
 /** 老版本的字体 key → 实际字体族名 */
@@ -224,6 +226,7 @@ function normalizeStyle(s) {
   // 正文色：留空表示默认白；非法值也回落到空
   out.textColor = /^#[0-9a-fA-F]{6}$/.test(String(out.textColor || '')) ? String(out.textColor) : ''
   out.theme = ['classic', 'outline', 'soft', 'minimal', 'fill'].indexOf(out.theme) >= 0 ? out.theme : 'classic'
+  out.layout = ['text', 'cover', 'hud', 'disc'].indexOf(out.layout) >= 0 ? out.layout : 'text'
   out.showTranslation = out.showTranslation !== false
   return out
 }

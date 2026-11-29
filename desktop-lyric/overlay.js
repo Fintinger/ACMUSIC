@@ -19,6 +19,18 @@ const elTr = $('line-trans')
 const elNext = $('line-next')
 const elBadge = $('badge')
 const elMeasure = $('measure')
+const elArtImg = $('art-img')
+const elMetaTime = $('meta-time')
+const elMetaDur = $('meta-dur')
+const elRailFill = $('rail-fill')
+const elEnergy = $('energy')
+
+/** 当前歌曲信息（封面 / 时长），B/F 布局要用 */
+let track = null
+let duration = 0
+let lastProgress = -1
+let energyBars = []
+let lastEnergyAt = 0
 
 const STALE_MS = 1500
 
@@ -155,8 +167,10 @@ function scheduleFit() {
       window.acdl.fitWidth(0)
       return
     }
-    // 左右 padding 28×2 + 一点余量，避免贴边
-    window.acdl.fitWidth(Math.ceil(songMaxWidth + 56 + 20))
+    // 左右 padding 28×2 + 一点余量，避免贴边；有封面/唱片时再给那一列留位置
+    const layout = (style && style.layout) || 'text'
+    const artExtra = (layout === 'cover' || layout === 'disc') ? 70 : 0
+    window.acdl.fitWidth(Math.ceil(songMaxWidth + artExtra + 56 + 20))
   }, 120)
 }
 
@@ -236,7 +250,54 @@ function frame() {
   if (idx !== curIdx) buildLine(idx)
   paintWords(t)
   paintFill(t)
+  paintProgress(t)
+  paintEnergy(performance.now())
   requestAnimationFrame(frame)
+}
+
+function fmtTime(sec) {
+  const s = Math.max(0, Math.floor(sec))
+  const m = Math.floor(s / 60)
+  return m + ':' + String(s % 60).padStart(2, '0')
+}
+
+/** 进度条 / 进度环 / 时间：B、D、F 三套布局共用 */
+function paintProgress(t) {
+  if (!duration || duration <= 0) return
+  const p = Math.min(1, Math.max(0, t / duration))
+  if (Math.abs(p - lastProgress) < 0.001) return
+  lastProgress = p
+  elRailFill.style.width = (p * 100).toFixed(2) + '%'
+  elMetaTime.textContent = fmtTime(t)
+  elMetaDur.textContent = fmtTime(duration)
+  document.documentElement.style.setProperty('--prog', p.toFixed(4))
+}
+
+/** D 布局的"能量条"：假律动（真频谱拿不到——音频在网页端），按进度左边亮右边暗 */
+function paintEnergy(now) {
+  if (document.body.dataset.layout !== 'hud' || !energyBars.length) return
+  if (now - lastEnergyAt < 110) return
+  lastEnergyAt = now
+  const n = energyBars.length
+  const active = Math.round(n * (lastProgress > 0 ? lastProgress : 0))
+  for (let i = 0; i < n; i++) {
+    const center = 1 - Math.abs(i - (n - 1) / 2) / ((n - 1) / 2)
+    const lit = i <= active
+    const h = 3 + center * 17 * (0.45 + Math.random() * 0.55) * (lit ? 1 : 0.5)
+    energyBars[i].style.height = h.toFixed(0) + 'px'
+    energyBars[i].style.opacity = lit ? String(0.3 + center * 0.6) : '0.12'
+  }
+}
+
+function buildEnergy() {
+  if (energyBars.length) return
+  const n = 56
+  for (let i = 0; i < n; i++) {
+    const bar = document.createElement('i')
+    bar.style.height = '3px'
+    energyBars.push(bar)
+    elEnergy.appendChild(bar)
+  }
 }
 
 /**
@@ -256,6 +317,14 @@ function paintFill(t) {
 
 function applyState(s) {
   if (!s) return
+  track = s.track || null
+  duration = Number(track && track.duration) || 0
+  if (track && track.cover) {
+    if (elArtImg.getAttribute('src') !== track.cover) elArtImg.src = track.cover
+  } else {
+    elArtImg.removeAttribute('src')
+  }
+  lastProgress = -1
   lines = Array.isArray(s.lines) ? s.lines.filter((l) => l && typeof l.t === 'number') : []
   songWidthDirty = true
   if (s.accent) {
@@ -289,6 +358,8 @@ function applyStyle(st) {
   document.body.dataset.lines = String(st.lines)
   document.body.dataset.tr = st.showTranslation ? '1' : '0'
   document.body.dataset.theme = st.theme || 'classic'
+  document.body.dataset.layout = st.layout || 'text'
+  if (st.layout === 'hud') buildEnergy()
   background = st.background
   fontSize = st.fontSize
 
