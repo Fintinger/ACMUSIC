@@ -80,9 +80,13 @@ body[data-dir="rot"] .row {
   width: auto;
   max-width: 100%;
   align-self: center;
-  padding: 10px 14px;
+  /* 旋转时边距由 .row 承担（.stage 的 padding 已归零），面板里的边距才有效 */
+  padding: var(--pad-y, 4px) var(--pad-x, 16px);
   border-radius: var(--radius, 18px);
 }
+
+/* 旋转：舞台不再吃边距，改由 .row 控制，避免内外两层叠加导致"边距没反应" */
+body[data-dir="rot"] .stage { padding: 0; }
 
 body[data-bg="soft"][data-dir="v"] .row,
 body[data-bg="soft"][data-dir="rot"] .row {

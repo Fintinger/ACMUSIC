@@ -317,7 +317,12 @@ function normalizeStyle(s) {
   out.layout = ['text', 'cover', 'hud', 'disc'].indexOf(out.layout) >= 0 ? out.layout : 'text'
   out.padX = Math.round(Math.min(48, Math.max(0, Number(out.padX) || 0)))
   out.padY = Math.round(Math.min(48, Math.max(0, Number(out.padY) || 0)))
-  out.textDir = ['h', 'v', 'rot'].indexOf(out.textDir) >= 0 ? out.textDir : 'h'
+  out.textDir = ['h', 'rot'].indexOf(out.textDir) >= 0 ? out.textDir : 'h'
+  // 老配置的「竖排」已经合并到「旋转」，迁移成 -90°（自上而下读）
+  if (out.textDir === 'v' || s && s.textDir === 'v') {
+    out.textDir = 'rot'
+    if (!out.rot) out.rot = -90
+  }
   out.discSpeed = Math.min(12, Math.max(2, Number(out.discSpeed) || 4))
   out.discSize = Math.min(96, Math.max(56, Number(out.discSize) || 76))
   out.avatarSize = Math.min(72, Math.max(40, Number(out.avatarSize) || 56))

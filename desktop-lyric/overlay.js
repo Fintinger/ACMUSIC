@@ -196,7 +196,9 @@ function scheduleFit() {
     // 旋转：直接给一个能容纳任意角度的方框（文字对角线），旋转过程中尺寸不变，不会跳也不会裁
     if (style && style.layout !== 'disc' && style.layout !== 'cover' && style.textDir === 'rot') {
       const hRow = Math.max(24, document.querySelector('.row') ? document.querySelector('.row').offsetHeight : 40)
-      const diag = Math.ceil(Math.hypot(fitW, hRow) + 28)
+      const px = style ? style.padX * 2 : 32
+      const py = style ? style.padY * 2 : 8
+      const diag = Math.ceil(Math.hypot(fitW + px, hRow + py) + 16)
       window.acdl.fitWidth(diag)
       window.acdl.fitHeight(diag)
       return
