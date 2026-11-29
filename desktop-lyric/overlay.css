@@ -67,6 +67,33 @@ body[data-bg="aurora"] .stage {
     rgba(12, 14, 20, calc(var(--bg-alpha) * 0.92));
 }
 
+/**
+ * 竖排 / 旋转时窗口会放大成能装下文字的方框（对角线），
+ * 背景如果还铺在 .stage 上就会是一大块空白 —— 改成只包住文字那一块（.row）。
+ */
+body[data-dir="v"] .stage,
+body[data-dir="rot"] .stage { background: none; }
+
+body[data-dir="v"] .row,
+body[data-dir="rot"] .row {
+  padding: 10px 14px;
+  border-radius: var(--radius, 18px);
+}
+
+body[data-bg="soft"][data-dir="v"] .row,
+body[data-bg="soft"][data-dir="rot"] .row {
+  background: rgba(10, 12, 18, var(--bg-alpha));
+}
+
+body[data-bg="aurora"][data-dir="v"] .row,
+body[data-bg="aurora"][data-dir="rot"] .row {
+  background:
+    radial-gradient(120% 150% at 12% 6%, color-mix(in srgb, var(--accent) 70%, transparent), transparent 62%),
+    radial-gradient(120% 150% at 88% 18%, color-mix(in srgb, #5eead4 48%, transparent), transparent 64%),
+    radial-gradient(140% 170% at 52% 116%, color-mix(in srgb, #f472b6 42%, transparent), transparent 66%),
+    rgba(12, 14, 20, calc(var(--bg-alpha) * 0.92));
+}
+
 .lyrics {
   min-width: 0;
   /* 撑满可用宽度：这样下面的能量条（width:100%）和歌词是同一个左右边界 */
