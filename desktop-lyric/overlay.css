@@ -78,6 +78,8 @@ body[data-bg="aurora"] .stage {
 
 .lyrics {
   min-width: 0;
+  /* 撑满可用宽度：这样下面的能量条（width:100%）和歌词是同一个左右边界 */
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -343,8 +345,9 @@ body[data-layout="disc"] .art img {
 body[data-layout="disc"][data-playing="0"] .art img { animation-play-state: paused; }
 @keyframes disc-spin { to { transform: rotate(360deg); } }
 
-/* D：单行 + 能量条（不放进度线，能量条本身就是进度） */
-body[data-layout="hud"] .energy { display: flex; width: min(420px, 82%); justify-content: space-between; }
+/* D：单行 + 能量条（不放进度线，能量条本身就是进度）
+   宽度 100% 且和 .lyrics 同一个父级，左右边界才对得齐 */ 
+body[data-layout="hud"] .energy { display: flex; width: 100%; justify-content: space-between; }
 body[data-layout="hud"] .line.trans { font-size: calc(12px * var(--fs)); letter-spacing: 2px; text-transform: uppercase; }
 
 /* 布局激活时，别让"居中"的旧规则把内容顶歪 */
