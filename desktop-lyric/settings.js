@@ -83,6 +83,19 @@ function applyTab(tab) {
     const list = String(el.dataset.for).split(/\s+/)
     el.style.display = (list.indexOf('all') >= 0 || list.indexOf(tab) >= 0) ? '' : 'none'
   })
+  reportHeight()
+}
+
+/** 内容多高，窗口就多高：每个 tab 行数差别很大，固定高度会留一大块空白 */
+function reportHeight() {
+  requestAnimationFrame(() => {
+    if (!window.acdl || !window.acdl.panelHeight) return
+    const body = document.querySelector('.body')
+    const titlebar = document.querySelector('.titlebar')
+    if (!body) return
+    const h = Math.ceil((titlebar ? titlebar.offsetHeight : 40) + body.scrollHeight + 14)
+    window.acdl.panelHeight(h)
+  })
 }
 
 function bindTabs() {

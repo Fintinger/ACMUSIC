@@ -18,12 +18,13 @@
 
   <div class="app">
     <nav class="tabs" id="tabs">
-      <button type="button" data-tab="common">通用</button>
-      <button type="button" data-tab="text">纯文字</button>
-      <button type="button" data-tab="cover">封面</button>
-      <button type="button" data-tab="hud">能量条</button>
-      <button type="button" data-tab="disc">唱片</button>
-      <div class="tabs-hint">切到某个布局时<br>只保存这个布局自己的设置</div>
+      <div class="group-label">样式</div>
+      <button type="button" data-tab="text"><i class="dot"></i>纯文字</button>
+      <button type="button" data-tab="cover"><i class="dot"></i>封面</button>
+      <button type="button" data-tab="hud"><i class="dot"></i>能量条</button>
+      <button type="button" data-tab="disc"><i class="dot"></i>唱片</button>
+      <div class="tabs-sep"></div>
+      <button type="button" data-tab="common" class="top"><i class="dot"></i>通用</button>
     </nav>
 
     <main class="body">
@@ -84,7 +85,7 @@
         </label>
       </section>
 
-      <p class="sub" id="autostart-hint"></p>
+      <p class="sub" id="autostart-hint" data-for="common"></p>
 
       <section class="row" data-for="common">
         <div class="label">
@@ -92,6 +93,9 @@
           <b id="v-offset">0 ms</b>
         </div>
         <input type="range" id="lyricOffset" min="-1000" max="1000" step="50">
+      </section>      <section class="row actions" data-for="common">
+        <button id="btn-reset" class="ghost" type="button">恢复默认</button>
+        <button id="btn-lock" class="primary" type="button">锁定歌词</button>
       </section>
 
       <!-- ===== 纯文字 ===== -->
@@ -216,10 +220,6 @@
     </main>
   </div>
 
-  <footer class="footer">
-    <button id="btn-reset" class="ghost" type="button">恢复默认</button>
-    <button id="btn-lock" class="primary" type="button">锁定歌词</button>
-  </footer>
 
   <script src="settings.js"></script>
 </body>

@@ -808,7 +808,7 @@ function openSettingsWindow() {
   const { workArea } = screen.getPrimaryDisplay()
   const width = 620
   // 内容越来越长：给到 900，但别超过工作区（768p 笔记本上 body 会滚动）
-  const height = Math.min(860, Math.max(520, Math.round(workArea.height - 40)))
+  const height = Math.min(560, Math.max(360, Math.round(workArea.height - 40)))
   settingsWin = new BrowserWindow({
     width,
     height,
@@ -881,6 +881,16 @@ ipcMain.handle('get-settings', () => ({
 }))
 
 ipcMain.handle('list-fonts', () => listSystemFonts())
+
+// 样式面板：内容多高窗口就多高（不同 tab 行数不一样）
+ipcMain.on('panel-height', (_e, h) => {
+  if (!settingsWin || settingsWin.isDestroyed()) return
+  const b = settingsWin.getBounds()
+  const work = screen.getDisplayMatching(b).workArea
+  const height = Math.min(work.height - 40, Math.max(320, Math.round(Number(h) || 520)))
+  if (Math.abs(height - b.height) < 8) return
+  settingsWin.setBounds({ x: b.x, y: b.y, width: b.width, height })
+})
 
 // 渲染层量好宽度后发过来（自己会节流，这里只做夹取）
 ipcMain.on('fit-width', (_e, px) => fitWidth(px))

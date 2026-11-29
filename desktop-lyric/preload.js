@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld('acdl', {
   report: (payload) => ipcRenderer.send('renderer-report', payload),
   // 面包片上的按钮：转给网页执行（next / prev / playpause / seek）
   command: (action, value) => ipcRenderer.send('cmd', action, value),
+  // 样式面板按内容高度自适应
+  panelHeight: (h) => ipcRenderer.send('panel-height', h),
   setAutoStart: (enabled) => ipcRenderer.send('set-autostart', enabled),
   resetStyle: () => ipcRenderer.send('reset-style'),
 
