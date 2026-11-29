@@ -195,7 +195,8 @@ function scheduleFit() {
       const px = style ? style.padX * 2 : 32
       const py = style ? style.padY * 2 : 8
       const diag = Math.ceil(Math.hypot(fitW + px, hRow + py) + 16)
-      window.acdl.fitWidth(diag)
+      // 固定宽度模式：宽度交给主进程里的 applyFixedWidth，这里只调高度
+      if (!style || style.widthMode !== 'fixed') window.acdl.fitWidth(diag)
       window.acdl.fitHeight(diag)
       return
     }
@@ -579,6 +580,7 @@ function applyStyle(st) {
   document.body.dataset.theme = st.theme || 'classic'
   document.body.dataset.fill = st.fill === false ? '0' : '1'
   document.body.dataset.dir = st.textDir || 'h'
+  document.body.dataset.width = st.widthMode || 'auto'
   root.style.setProperty('--pad-x', String(st.padX == null ? 16 : st.padX) + 'px')
   root.style.setProperty('--pad-y', String(st.padY == null ? 4 : st.padY) + 'px')
   root.style.setProperty('--rot', String(st.rot || 0))
