@@ -12,6 +12,9 @@ let style = null
 let offset = 0
 /** 窗口层级：off | top | taskbar */
 let zOrder = 'taskbar'
+/** 上一次渲染时对应的布局 tab：只在布局真的变了才切 tab，
+    否则每次改设置都会把「通用」tab 拽回当前布局（用户报的 bug） */
+let renderedLayout = null
 /** 锁定状态（面板底部按钮是唯一能点回来的解锁入口） */
 let locked = false
 let lockKey = ''
@@ -117,7 +120,11 @@ function render() {
   $('barCount').value = style.barCount || 56
   $('v-barCount').textContent = String(style.barCount || 56)
 
-  applyTab(style.layout || 'text')
+  const nextLayout = style.layout || 'text'
+  if (nextLayout !== renderedLayout) {
+    renderedLayout = nextLayout
+    applyTab(nextLayout)
+  }
 
   // 字体输入框：空串表示「用默认」，不回填占位文案，否则用户会以为选了它
   $('fontFamily').value = style.fontFamily || ''
