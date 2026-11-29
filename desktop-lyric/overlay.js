@@ -195,9 +195,10 @@ function scheduleFit() {
       const px = style ? style.padX * 2 : 32
       const py = style ? style.padY * 2 : 8
       const diag = Math.ceil(Math.hypot(fitW + px, hRow + py) + 16)
-      // 固定宽度模式：宽度交给主进程里的 applyFixedWidth，这里只调高度
-      if (!style || style.widthMode !== 'fixed') window.acdl.fitWidth(diag)
-      window.acdl.fitHeight(diag)
+      // 旋转：窗口的窄边 = 文字厚度 + 内边距；长边在固定模式下由面板的固定值决定
+      window.acdl.fitWidth(Math.ceil(hRow + py + 14))
+      if (style && style.widthMode === 'fixed') window.acdl.fitHeight(style.fixedWidth || 560)
+      else window.acdl.fitHeight(diag)
       return
     }
     window.acdl.fitWidth(Math.ceil(w))

@@ -247,7 +247,8 @@ function centerLocked() {
 }
 
 function fitWidth(px) {
-  if (settings.style.widthMode === 'fixed') return
+  // 固定宽度：旋转模式下这个值对应高度，宽度（厚度）仍由渲染层给
+  if (settings.style.widthMode === 'fixed' && settings.style.textDir !== 'rot') return
   if (!win || win.isDestroyed()) return
   const b = win.getBounds()
   const work = screen.getDisplayMatching(b).workArea
@@ -607,7 +608,12 @@ function ensureOverlaySize() {
  * 高度跟随内容：渲染层量出「文字 + 进度条 + 能量条 + 内边距」的实际高度，
  * 这里把窗口收到刚好放下，**保持底边不动**（歌词一般贴着屏幕底部放，往上长更自然）。
  */
-/** 固定宽度：直接把窗口宽度设成 fixedWidth（保持水平中心） */
+/**
+ * 固定尺寸：
+ * - 横排：fixedWidth 对应窗口**宽度**（保持水平中心）
+ * - 旋转：fixedWidth 对应窗口**高度**（视觉上的"宽度"就是窗口高度），
+ *         宽度（文字厚度）交给渲染层算
+ */
 function applyFixedWidth() {
   if (!win || win.isDestroyed()) return
   if (settings.style.widthMode !== 'fixed') {
@@ -615,14 +621,21 @@ function applyFixedWidth() {
     return
   }
   const b = win.getBounds()
-  const width = Math.round(Math.min(2000, Math.max(200, Number(settings.style.fixedWidth) || 560)))
-  if (Math.abs(width - b.width) < 4) return
-  win.setBounds({ x: Math.round(b.x + b.width / 2 - width / 2), y: b.y, width, height: b.height })
+  const size = Math.round(Math.min(2000, Math.max(200, Number(settings.style.fixedWidth) || 560)))
+  if (settings.style.textDir === 'rot') {
+    if (Math.abs(size - b.height) < 4) return
+    win.setBounds({ x: b.x, y: Math.round(b.y + b.height / 2 - size / 2), width: b.width, height: size })
+    return
+  }
+  if (Math.abs(size - b.width) < 4) return
+  win.setBounds({ x: Math.round(b.x + b.width / 2 - size / 2), y: b.y, width: size, height: b.height })
 }
 
 function fitHeight(px) {
   if (!win || win.isDestroyed()) return
-  const h = Math.round(Math.min(600, Math.max(40, Number(px) || 40)))
+  const h = Math.round(Math.min(2000, Math.max(40, Number(px) || 40)))
+  // 旋转 + 固定尺寸：高度由 applyFixedWidth 定，这里别覆盖
+  if (settings.style.widthMode === 'fixed' && settings.style.textDir === 'rot') return
   const b = win.getBounds()
   if (Math.abs(h - b.height) < 4) return
   // 切换排布期间按旧中心摆正，平时保持底边不动（往上长更自然）
@@ -1021,7 +1034,7 @@ ipcMain.on('update-style', (_e, patch) => {
     settings.style = normalizeStyle(settings.style)
   }
   saveSettings()
-  if (patch.widthMode !== undefined || patch.fixedWidth !== undefined) applyFixedWidth()
+  if (patch.widthMode !== undefined || patch.fixedWidth !== undefined || patch.textDir !== undefined) applyFixedWidth()
   pushStyle()
   ensureOverlaySize()
 })
