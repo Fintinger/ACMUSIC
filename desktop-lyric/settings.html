@@ -71,10 +71,7 @@
       </section>
 
       <section class="row check-row" data-for="common">
-        <label class="check">
-          <input type="checkbox" id="autoWidth">
-          <span>宽度跟随歌词</span>
-        </label>
+
         <label class="check">
           <input type="checkbox" id="autoStart">
           <span>开机自启</span>
@@ -203,6 +200,19 @@
           <input type="checkbox" id="fill">
           <span>逐字填充（唱到哪个字亮哪个字）</span>
         </label>
+      </section>
+
+      <section class="row" data-for="common">
+        <div class="label"><span>宽度</span></div>
+        <div class="seg" data-key="widthMode">
+          <button type="button" data-v="auto">跟随歌词</button>
+          <button type="button" data-v="fixed">固定宽度</button>
+        </div>
+      </section>
+
+      <section class="row" id="row-fixedWidth" data-for="common">
+        <div class="label"><span>固定宽度</span><b id="v-fixedWidth">560px</b></div>
+        <input type="range" id="fixedWidth" min="200" max="1600" step="20">
       </section>
 
       <section class="row" data-for="common">

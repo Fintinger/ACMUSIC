@@ -121,7 +121,8 @@ const DEFAULTS = {
   // 窗口层级：off（普通窗口）/ top（置顶）/ taskbar（置顶且盖住任务栏）
   zOrder: 'taskbar',
   // 宽度跟着歌词走：渲染层量出当前几行的宽度后发过来，这里只做夹取和居中
-  autoWidth: true,
+  widthMode: 'auto',  // auto = 跟着歌词变；fixed = 用下面的固定值
+  fixedWidth: 560,
   // 开机自启（只在打包后生效，开发模式写启动项会把 electron 本身塞进去）
   autoStart: false,
 }
@@ -246,7 +247,7 @@ function centerLocked() {
 }
 
 function fitWidth(px) {
-  if (!settings.autoWidth) return
+  if (settings.style.widthMode === 'fixed') return
   if (!win || win.isDestroyed()) return
   const b = win.getBounds()
   const work = screen.getDisplayMatching(b).workArea
@@ -314,6 +315,9 @@ function normalizeStyle(s) {
   }
   out.theme = ['classic', 'outline', 'soft', 'minimal'].indexOf(out.theme) >= 0 ? out.theme : 'classic'
   out.fill = out.fill !== false
+  // 宽度：auto 跟着歌词变 / fixed 用固定值（老配置的 autoWidth=false 迁移到 fixed）
+  out.widthMode = (out.widthMode === 'fixed' || out.autoWidth === false) ? 'fixed' : 'auto'
+  out.fixedWidth = Math.round(clamp(out.fixedWidth, 200, 2000, 560))
   out.layout = ['text', 'cover', 'hud', 'disc'].indexOf(out.layout) >= 0 ? out.layout : 'text'
   out.padX = Math.round(Math.min(48, Math.max(0, Number(out.padX) || 0)))
   out.padY = Math.round(Math.min(48, Math.max(0, Number(out.padY) || 0)))
@@ -603,6 +607,19 @@ function ensureOverlaySize() {
  * 高度跟随内容：渲染层量出「文字 + 进度条 + 能量条 + 内边距」的实际高度，
  * 这里把窗口收到刚好放下，**保持底边不动**（歌词一般贴着屏幕底部放，往上长更自然）。
  */
+/** 固定宽度：直接把窗口宽度设成 fixedWidth（保持水平中心） */
+function applyFixedWidth() {
+  if (!win || win.isDestroyed()) return
+  if (settings.style.widthMode !== 'fixed') {
+    sendToOverlay('fit-now', true)
+    return
+  }
+  const b = win.getBounds()
+  const width = Math.round(Math.min(2000, Math.max(200, Number(settings.style.fixedWidth) || 560)))
+  if (Math.abs(width - b.width) < 4) return
+  win.setBounds({ x: Math.round(b.x + b.width / 2 - width / 2), y: b.y, width, height: b.height })
+}
+
 function fitHeight(px) {
   if (!win || win.isDestroyed()) return
   const h = Math.round(Math.min(600, Math.max(40, Number(px) || 40)))
@@ -911,7 +928,8 @@ ipcMain.handle('get-settings', () => ({
   lockKey: prettyShortcut(activeShortcuts.lock),
   lyricOffset: settings.lyricOffset,
   zOrder: settings.zOrder,
-  autoWidth: !!settings.autoWidth,
+  widthMode: settings.style.widthMode,
+  fixedWidth: settings.style.fixedWidth,
   autoStart: !!settings.autoStart,
   packaged: !!app.isPackaged,
 }))
@@ -1003,6 +1021,7 @@ ipcMain.on('update-style', (_e, patch) => {
     settings.style = normalizeStyle(settings.style)
   }
   saveSettings()
+  if (patch.widthMode !== undefined || patch.fixedWidth !== undefined) applyFixedWidth()
   pushStyle()
   ensureOverlaySize()
 })

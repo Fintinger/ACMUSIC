@@ -160,6 +160,9 @@ function render() {
   $('v-scale').textContent = Math.round((style.scale || 1) * 100) + '%'
   $('maxWidth').value = style.maxWidth || 560
   $('v-maxWidth').textContent = (style.maxWidth || 560) + 'px'
+  $('fixedWidth').value = style.fixedWidth || 560
+  $('v-fixedWidth').textContent = (style.fixedWidth || 560) + 'px'
+  $('row-fixedWidth').classList.toggle('is-hidden', style.widthMode !== 'fixed')
 
   $('showTranslation').checked = style.showTranslation !== false
   $('fill').checked = style.fill !== false
@@ -187,7 +190,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   locked = !!saved.locked
   lockKey = saved.lockKey || ''
   $('autoStart').checked = !!saved.autoStart
-  $('autoWidth').checked = saved.autoWidth !== false
   if (saved.packaged) {
     $('autostart-hint').textContent = ''
   } else {
@@ -249,6 +251,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('radius').addEventListener('input', (e) => push({ radius: Number(e.target.value) }))
 $('scale').addEventListener('input', (e) => push({ scale: Number(e.target.value) }))
 $('maxWidth').addEventListener('input', (e) => push({ maxWidth: Number(e.target.value) }))
+$('fixedWidth').addEventListener('input', (e) => push({ fixedWidth: Number(e.target.value) }))
   $('showTranslation').addEventListener('change', (e) => push({ showTranslation: e.target.checked }))
 $('fill').addEventListener('change', (e) => push({ fill: e.target.checked }))
 $('padX').addEventListener('input', (e) => push({ padX: Number(e.target.value) }))
