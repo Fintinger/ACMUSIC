@@ -88,26 +88,7 @@ body[data-dir="rot"] .row {
 /* 旋转：舞台不再吃边距，改由 .row 控制，避免内外两层叠加导致"边距没反应" */
 body[data-dir="rot"] .stage { padding: 0; }
 
-/* 固定宽度 + 旋转：背景铺满固定宽度的窗口，否则"固定宽度"看不出任何效果 */
-body[data-width="fixed"][data-dir="rot"] .row {
-  background: none;
-  padding: 0;
-  border-radius: 0;
-}
-body[data-width="fixed"][data-dir="rot"] .stage {
-  padding: var(--pad-y, 4px) var(--pad-x, 16px);
-  border-radius: var(--radius, 18px);
-}
-body[data-bg="soft"][data-width="fixed"][data-dir="rot"] .stage {
-  background: rgba(10, 12, 18, var(--bg-alpha));
-}
-body[data-bg="aurora"][data-width="fixed"][data-dir="rot"] .stage {
-  background:
-    radial-gradient(120% 150% at 12% 6%, color-mix(in srgb, var(--accent) 70%, transparent), transparent 62%),
-    radial-gradient(120% 150% at 88% 18%, color-mix(in srgb, #5eead4 48%, transparent), transparent 64%),
-    radial-gradient(140% 170% at 52% 116%, color-mix(in srgb, #f472b6 42%, transparent), transparent 66%),
-    rgba(12, 14, 20, calc(var(--bg-alpha) * 0.92));
-}
+
 
 body[data-bg="soft"][data-dir="v"] .row,
 body[data-bg="soft"][data-dir="rot"] .row {

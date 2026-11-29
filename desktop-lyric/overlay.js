@@ -195,10 +195,12 @@ function scheduleFit() {
       const px = style ? style.padX * 2 : 32
       const py = style ? style.padY * 2 : 8
       const diag = Math.ceil(Math.hypot(fitW + px, hRow + py) + 16)
-      // 旋转：窗口的窄边 = 文字厚度 + 内边距；长边在固定模式下由面板的固定值决定
-      window.acdl.fitWidth(Math.ceil(hRow + py + 14))
-      if (style && style.widthMode === 'fixed') window.acdl.fitHeight(style.fixedWidth || 560)
-      else window.acdl.fitHeight(diag)
+      // 旋转：窗口给一个能装下旋转后文字的正方形（背景挂在 .row 上，跟着文字一起转）。
+      // 固定尺寸时，它表示"文字方向上的长度"，正方形边长按对角线反算。
+      const len = (style && style.widthMode === 'fixed') ? (style.fixedWidth || 560) : (fitW + px)
+      const side = Math.ceil(Math.hypot(len, hRow + py) + 16)
+      window.acdl.fitWidth(side)
+      window.acdl.fitHeight(side)
       return
     }
     window.acdl.fitWidth(Math.ceil(w))

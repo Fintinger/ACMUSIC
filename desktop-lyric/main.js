@@ -620,6 +620,11 @@ function applyFixedWidth() {
     sendToOverlay('fit-now', true)
     return
   }
+  // 旋转模式：窗口是个正方形，宽高都由渲染层按固定尺寸算好发过来，这里不再插手
+  if (settings.style.textDir === 'rot') {
+    sendToOverlay('fit-now', true)
+    return
+  }
   const b = win.getBounds()
   const size = Math.round(Math.min(2000, Math.max(200, Number(settings.style.fixedWidth) || 560)))
   if (settings.style.textDir === 'rot') {
@@ -634,8 +639,7 @@ function applyFixedWidth() {
 function fitHeight(px) {
   if (!win || win.isDestroyed()) return
   const h = Math.round(Math.min(2000, Math.max(40, Number(px) || 40)))
-  // 旋转 + 固定尺寸：高度由 applyFixedWidth 定，这里别覆盖
-  if (settings.style.widthMode === 'fixed' && settings.style.textDir === 'rot') return
+
   const b = win.getBounds()
   if (Math.abs(h - b.height) < 4) return
   // 切换排布期间按旧中心摆正，平时保持底边不动（往上长更自然）
