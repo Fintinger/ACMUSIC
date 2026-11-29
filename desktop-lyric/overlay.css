@@ -52,15 +52,28 @@ html, body {
   transition: background 160ms ease;
 }
 
-/* 背景模式 */
+/* 背景模式：淡黑 = 铺满整窗（直角），卡片 = 圆角 + 描边，炫彩 = 主色渐变 */
 body[data-bg="soft"] .stage {
   background: rgba(10, 12, 18, var(--bg-alpha));
+  border-radius: 0;
 }
 
 body[data-bg="pill"] .stage {
   background: rgba(10, 12, 18, var(--bg-alpha));
   border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
   padding: 12px 26px;
+}
+
+body[data-bg="aurora"] .stage {
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 150% at 12% 6%, color-mix(in srgb, var(--accent) 62%, transparent), transparent 62%),
+    radial-gradient(120% 150% at 88% 18%, color-mix(in srgb, #5eead4 42%, transparent), transparent 64%),
+    radial-gradient(140% 170% at 52% 116%, color-mix(in srgb, #f472b6 38%, transparent), transparent 66%),
+    rgba(12, 14, 20, calc(var(--bg-alpha) * 0.92));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 .lyrics {
@@ -151,6 +164,7 @@ body[data-align="left"] .lyrics {
 
 /* 行数 / 翻译开关 */
 body[data-lines="1"] .line.next,
+body[data-lines="1"] .line.prev,
 body[data-lines="2"] .line.prev { display: none; }
 body[data-tr="0"] .line.trans { display: none; }
 
@@ -280,7 +294,6 @@ body[data-hover="1"][data-locked="1"] .badge { opacity: 1; }
   width: 0;
   border-radius: 2px;
   background: var(--accent);
-  box-shadow: 0 0 10px var(--accent);
   transition: width 200ms linear;
 }
 
@@ -322,10 +335,16 @@ body[data-layout="disc"] .art .ring {
 }
 body[data-layout="disc"] .lyrics { align-items: flex-start; text-align: left; }
 
-/* D：单行 + 能量条 */
-/* 能量条和进度线同宽、同左右边界，才不会看着错位 */
+/* 唱片缓慢自转，暂停播放时停在原地（进度环是兄弟节点，不跟着转） */
+body[data-layout="disc"] .art img {
+  border-radius: 50%;
+  animation: disc-spin 9s linear infinite;
+}
+body[data-layout="disc"][data-playing="0"] .art img { animation-play-state: paused; }
+@keyframes disc-spin { to { transform: rotate(360deg); } }
+
+/* D：单行 + 能量条（不放进度线，能量条本身就是进度） */
 body[data-layout="hud"] .energy { display: flex; width: min(420px, 82%); justify-content: space-between; }
-body[data-layout="hud"] .rail { display: block; width: min(420px, 82%); }
 body[data-layout="hud"] .line.trans { font-size: calc(12px * var(--fs)); letter-spacing: 2px; text-transform: uppercase; }
 
 /* 布局激活时，别让"居中"的旧规则把内容顶歪 */

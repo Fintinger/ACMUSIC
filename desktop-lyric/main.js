@@ -36,12 +36,10 @@ const DEFAULT_STYLE = {
   align: 'center',        // center | left
   showTranslation: true,
   // 外观
-  background: 'none',     // none | soft | pill
+  background: 'none',     // none | soft（整窗淡黑）| pill（圆角卡片）| aurora（主色炫彩）
   bgOpacity: 0.55,        // 0.15 – 0.95，只有 soft / pill 才有意义
   accentMode: 'theme',    // theme = 跟网页主题色；custom = 用下面的色值
   accentColor: '#8a7ef2',
-  // 正文颜色：空串 = 用默认白。只有"唱到的字"用主色，其余都走这个色。
-  textColor: '',
   shadow: 1,              // 0.4 – 2 倍，文字投影强度（透明窗上只能用不透明色）
   // 风格预设：classic 白字+暗投影 / outline 描边 / soft 柔焦（非当前行模糊）
   // minimal 极简（无投影，靠亮度区分）/ fill 逐字填充
@@ -220,11 +218,9 @@ function normalizeStyle(s) {
   if (Object.prototype.hasOwnProperty.call(LEGACY_FONT_KEYS, fam)) fam = LEGACY_FONT_KEYS[fam]
   out.fontFamily = fam.slice(0, 64).replace(/["'\\<>]/g, '')
   out.align = out.align === 'left' ? 'left' : 'center'
-  out.background = ['soft', 'pill'].indexOf(out.background) >= 0 ? out.background : 'none'
+  out.background = ['soft', 'pill', 'aurora'].indexOf(out.background) >= 0 ? out.background : 'none'
   out.accentMode = out.accentMode === 'custom' ? 'custom' : 'theme'
   out.accentColor = /^#[0-9a-fA-F]{6}$/.test(String(out.accentColor || '')) ? String(out.accentColor) : DEFAULT_STYLE.accentColor
-  // 正文色：留空表示默认白；非法值也回落到空
-  out.textColor = /^#[0-9a-fA-F]{6}$/.test(String(out.textColor || '')) ? String(out.textColor) : ''
   out.theme = ['classic', 'outline', 'soft', 'minimal', 'fill'].indexOf(out.theme) >= 0 ? out.theme : 'classic'
   out.layout = ['text', 'cover', 'hud', 'disc'].indexOf(out.layout) >= 0 ? out.layout : 'text'
   out.showTranslation = out.showTranslation !== false
@@ -283,7 +279,7 @@ function loadSettings() {
   try { saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {} } catch (e) { /* 首次运行 */ }
   // 旧版本是扁平的 {background, fontSize}，一起并进来，别让老用户掉配置
   const legacy = {}
-  if (typeof saved.background === 'string') legacy.background = saved.background === 'pill' ? 'pill' : 'none'
+  if (typeof saved.background === 'string') legacy.background = ['soft', 'pill', 'aurora'].indexOf(saved.background) >= 0 ? saved.background : 'none'
   if (typeof saved.fontSize === 'number') legacy.fontSize = saved.fontSize
   settings = {
     bounds: saved.bounds || null,

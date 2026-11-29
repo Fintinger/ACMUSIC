@@ -265,6 +265,21 @@ input[type="range"] {
   cursor: pointer;
 }
 
+/* 挂在主色色板行里的自定义取色器：跟色板同高 */
+.swatches .color-input {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.swatches .color-input::-webkit-color-swatch-wrapper { padding: 0; }
+.swatches .color-input::-webkit-color-swatch { border: none; border-radius: 50%; }
+
+.swatches .color-input.is-on {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent, #8a7ef2);
+}
+
 .color-input::-webkit-color-swatch-wrapper { padding: 2px; }
 .color-input::-webkit-color-swatch { border: none; border-radius: 4px; }
 

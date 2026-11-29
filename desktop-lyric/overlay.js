@@ -47,6 +47,8 @@ let style = null
 let themeAccent = '#8685ef'
 let lines = []
 let pos = null // { time, playing, rate, at }
+let playing = false
+let lastPlaying = null
 let background = 'none'
 let fontSize = 1
 /** 歌词偏移（秒）。正值 = 歌词延后：渲染时间 = 播放时间 − 偏移 */
@@ -136,25 +138,26 @@ function measureWidth(text, kind) {
 }
 
 let fitTimer = null
+/** 整首歌最长那句的宽度：一首歌内恒定，所以换行时窗口不会左右晃 */
+let fitW = 0
+let fitDirty = true
 
-/**
- * 窗口宽度 = 当前行 / 下一句 / 翻译里最宽的那个。
- *
- * 不用"整首最长那句"：那样一首歌里只要有句长歌词，窗口就一直很宽，大部分时间右边空一大块。
- * 也不用"只算当前行"：那样下一句长的时候会在切换瞬间被裁一下。
- * 取"当前 + 下一句"的最大值，既有预测余量，又比整首窄得多。
- *
- * 注意别把这里改回"居中锚定"——配合左对齐会把文字拽着左右跑（之前晃动的根因），
- * 锚点逻辑在主进程 fitWidth() 里按 align 处理。
- */
-function currentFitWidth() {
+function computeFitWidth() {
   const nLines = style ? Number(style.lines) : 3
   const showTr = !style || style.showTranslation !== false
-  let w = measureWidth(elCur.textContent, 'cur')
-  if (nLines > 1) w = Math.max(w, measureWidth(elNext.textContent, 'next'))
-  if (nLines === 3) w = Math.max(w, measureWidth(elPrev.textContent, 'prev'))
-  if (showTr) w = Math.max(w, measureWidth(elTr.textContent, 'trans'))
-  return w
+  let max = 0
+  for (let i = 0; i < lines.length; i++) {
+    const text = lineText(lines[i])
+    if (text) {
+      // 同一行可能以「当前 / 下一句 / 上一句」三种字号出现，取最宽的那个
+      max = Math.max(max, measureWidth(text, 'cur'))
+      if (nLines > 1) max = Math.max(max, measureWidth(text, 'next'))
+      if (nLines === 3) max = Math.max(max, measureWidth(text, 'prev'))
+    }
+    if (showTr && lines[i].tr) max = Math.max(max, measureWidth(lines[i].tr, 'trans'))
+  }
+  fitW = max
+  fitDirty = false
 }
 
 /** 歌词/样式变化后节流一下再报给主进程，由它居中（或按左对齐）改宽度 */
@@ -162,19 +165,17 @@ function scheduleFit() {
   clearTimeout(fitTimer)
   fitTimer = setTimeout(() => {
     if (!window.acdl) return
-    const widest = currentFitWidth()
-    if (!widest) {
+    if (fitDirty) computeFitWidth()
+    if (!fitW) {
       window.acdl.fitWidth(0)
       return
     }
-    // 左右 padding 20×2 + 一点余量；有封面/唱片时再给那一列留位置（56 + 14 间距）
+    // 左右 padding 20×2 + 一点余量；封面列 56 + 间距 14，封面右边还有一列时间（约 62）
     const layout = (style && style.layout) || 'text'
-    // 封面列 56 + 间距 14；封面布局右边还有一列时间（约 62），别让它把歌词挤成省略号
     const artExtra = layout === 'cover' ? 132 : (layout === 'disc' ? 70 : 0)
-    window.acdl.fitWidth(Math.ceil(widest + artExtra + 40 + 12))
+    window.acdl.fitWidth(Math.ceil(fitW + artExtra + 40 + 12))
   }, 120)
 }
-
 /* ------------------------------------------------------------------ 渲染 */
 
 function buildLine(idx) {
@@ -264,6 +265,10 @@ function fmtTime(sec) {
 
 /** 进度条 / 进度环 / 时间：B、D、F 三套布局共用 */
 function paintProgress(t) {
+  if (playing !== lastPlaying) {
+    lastPlaying = playing
+    document.body.dataset.playing = playing ? '1' : '0'
+  }
   if (!duration || duration <= 0) return
   const p = Math.min(1, Math.max(0, t / duration))
   if (Math.abs(p - lastProgress) < 0.001) return
@@ -274,20 +279,38 @@ function paintProgress(t) {
   document.documentElement.style.setProperty('--prog', p.toFixed(4))
 }
 
-/** D 布局的"能量条"：假律动（真频谱拿不到——音频在网页端），按进度左边亮右边暗 */
+/**
+ * D 布局的"能量条"：
+ * - 从中间向两边点亮（不是从左往右扫）
+ * - 亮度跟的是"当前这一句"的进度，不是整首的进度——否则刚开唱就亮了一大半
+ * - 律动是假的：音频在网页端，桌面窗拿不到音频流，做不了真频谱
+ */
 function paintEnergy(now) {
   if (document.body.dataset.layout !== 'hud' || !energyBars.length) return
   if (now - lastEnergyAt < 110) return
   lastEnergyAt = now
   const n = energyBars.length
-  const active = Math.round(n * (lastProgress > 0 ? lastProgress : 0))
+  const half = (n - 1) / 2
+  const p = lineProgress()
   for (let i = 0; i < n; i++) {
-    const center = 1 - Math.abs(i - (n - 1) / 2) / ((n - 1) / 2)
-    const lit = i <= active
-    const h = 3 + center * 17 * (0.45 + Math.random() * 0.55) * (lit ? 1 : 0.5)
+    const dist = Math.abs(i - half) / half   // 0 = 正中，1 = 两端
+    const lit = dist <= p
+    const center = 1 - dist
+    const h = 3 + center * 17 * (0.45 + Math.random() * 0.55) * (lit ? 1 : 0.45)
     energyBars[i].style.height = h.toFixed(0) + 'px'
     energyBars[i].style.background = lit ? 'var(--accent)' : 'rgba(0, 0, 0, 0.3)'
   }
+}
+
+/** 当前这一句的进度 0–1；没有下一句时退回整首进度 */
+function lineProgress() {
+  const t = currentTime() - offsetSec
+  if (curIdx < 0 || !lines[curIdx]) return 0
+  const row = lines[curIdx]
+  const next = lines[curIdx + 1]
+  if (!next) return lastProgress > 0 ? lastProgress : 0
+  const span = Math.max(0.1, next.t - row.t)
+  return Math.min(1, Math.max(0, (t - row.t) / span))
 }
 
 function buildEnergy() {
@@ -331,7 +354,8 @@ function applyState(s) {
     themeAccent = accentCss(s.accent)
     document.documentElement.style.setProperty('--accent', resolveAccent())
   }
-  // 换歌 / 换歌词：强制下一帧重建
+  // 换歌 / 换歌词：强制下一帧重建，宽度按新歌重算
+  fitDirty = true
   curIdx = -2
   buildLine(-1)
 }
@@ -351,8 +375,8 @@ function applyStyle(st) {
   root.style.setProperty('--accent', resolveAccent())
   root.style.setProperty('--bg-alpha', String(st.bgOpacity))
   root.style.setProperty('--shadow-k', String(st.shadow))
-  // 正文色为空 = 默认白；只有唱到的字用主色
-  root.style.setProperty('--text', st.textColor || '#ffffff')
+  // 正文色固定白（自定义文字颜色实测对整行主色无效，已从面板去掉）
+  root.style.setProperty('--text', '#ffffff')
   document.body.dataset.bg = st.background
   document.body.dataset.align = st.align
   document.body.dataset.lines = String(st.lines)
@@ -369,7 +393,8 @@ function applyStyle(st) {
     curIdx = -2
     buildLine(keep)
   }
-  // 字号/字体/行数都会影响宽度，重新量一次
+  // 字号/字体/行数都会影响宽度，标记重算
+  fitDirty = true
   scheduleFit()
 }
 
@@ -410,7 +435,10 @@ document.documentElement.style.setProperty('--fs', String(fontSize))
 
 if (window.acdl) {
   window.acdl.onState(applyState)
-  window.acdl.onTick((p) => { pos = p })
+  window.acdl.onTick((p) => {
+    pos = p
+    playing = !!(p && p.playing)
+  })
   window.acdl.onStatus(applyStatus)
   window.acdl.onStyle(applyStyle)
   window.acdl.onOffset(({ ms }) => {

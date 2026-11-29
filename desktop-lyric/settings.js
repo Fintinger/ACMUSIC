@@ -67,9 +67,9 @@ function render() {
   // 字体输入框：空串表示「用默认」，不回填占位文案，否则用户会以为选了它
   $('fontFamily').value = style.fontFamily || ''
 
-  // 文字颜色：空串 = 默认白，这时取色器也要有个可见的颜色
-  $('textColor').value = style.textColor || '#ffffff'
-  $('v-textColor').textContent = style.textColor ? style.textColor : '默认'
+  // 主色：自定义取色器回填当前色（主题模式下也显示但不高亮）
+  $('accentCustom').value = style.accentColor || '#8a7ef2'
+  $('accentCustom').classList.toggle('is-on', style.accentMode === 'custom')
 
   $('bgOpacity').value = style.bgOpacity
   $('v-bgOpacity').textContent = pct(style.bgOpacity, 1)
@@ -143,8 +143,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   })
 
   // 取色器拖的时候高频触发，直接用 input 事件（主进程只做落盘节流，不影响显示）
-  $('textColor').addEventListener('input', (e) => push({ textColor: e.target.value }))
-  $('btn-text-default').addEventListener('click', () => push({ textColor: '' }))
+  $('accentCustom').addEventListener('input', (e) => push({ accentMode: 'custom', accentColor: e.target.value }))
 
   $('seg-zorder').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-v]')
