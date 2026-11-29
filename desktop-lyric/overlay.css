@@ -404,58 +404,136 @@ body[data-layout="text"][data-dir="v"] .line {
 
 body[data-dir="rot"] .row { transform: rotate(calc(var(--rot, 0) * 1deg)); transform-origin: center center; }
 
-/* ---------------- 唱片模式：向上展开的「面包片」 ---------------- */
+/* ---------------- 唱片模式：唱片 + 控制条 + 播放时弹出的卡片 ---------------- */
 
-body[data-layout="disc"] .art { cursor: pointer; -webkit-app-region: no-drag; }
-
-.toast {
+.disc-shell {
   display: none;
-  order: -1;
-  width: 268px;
-  padding: 12px 14px 10px;
-  margin-bottom: 10px;
-  border-radius: 16px;
-  background: rgba(16, 18, 26, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  flex-direction: column;
+  align-items: center;
   -webkit-app-region: no-drag;
-  opacity: 0;
-  transform: translateY(10px) scale(0.97);
-  transition: opacity 160ms ease, transform 220ms cubic-bezier(.2, .8, .2, 1);
 }
 
-.stage.toast-open .toast {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+body[data-layout="disc"] .disc-shell { display: flex; }
+/* 唱片模式下不显示歌词（用户要求：只留唱片和按钮） */
+body[data-layout="disc"] .row,
+body[data-layout="disc"] .rail,
+body[data-layout="disc"] .energy { display: none; }
+
+/* 卡片：播放时才出现，暂停时整块收起，高度归零 */
+.toast {
+  order: -1;
+  width: 232px;
+  padding: 10px 14px 12px;
+  margin-bottom: -14px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(244, 246, 250, 0.96), rgba(226, 230, 238, 0.96));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  color: #16181d;
+  opacity: 0;
+  transform: translateY(16px) scale(0.96);
+  transform-origin: bottom center;
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-bottom: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 240ms cubic-bezier(.2, .8, .2, 1), max-height 240ms ease,
+    padding 240ms ease, margin 240ms ease;
+}
+
+body[data-playing="1"] .toast {
   opacity: 1;
   transform: translateY(0) scale(1);
+  max-height: 90px;
+  padding-top: 10px;
+  padding-bottom: 12px;
+  margin-bottom: -14px;
+  pointer-events: auto;
 }
 
-.toast-head { display: flex; align-items: center; gap: 10px; }
-.toast-cover { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; flex: 0 0 auto; background: rgba(255,255,255,.08); }
-.toast-id { min-width: 0; }
 .toast-title {
-  font-size: 13px; font-weight: 600; color: #fff;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .toast-artist {
-  font-size: 11px; color: rgba(255, 255, 255, 0.5);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin-top: 1px;
+  font-size: 11px;
+  text-align: center;
+  color: rgba(22, 24, 29, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.toast-lyric {
-  font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.72);
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+.toast-rail {
+  position: relative;
+  height: 3px;
+  margin-top: 10px;
+  border-radius: 2px;
+  background: rgba(22, 24, 29, 0.14);
 }
-.toast-lyric:empty { display: none; }
-.toast-actions { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 2px; }
-.tb.big {
-  width: 34px; height: 34px; border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.82);
+.toast-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: 2px;
+  background: #e8799a;
+  transition: width 220ms linear;
 }
-.tb.big:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+
+/* 控制条：浅色药丸，唱片从左边探出来 */
+.disc-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 18px 6px 6px;
+  border-radius: 999px;
+  background: rgba(248, 249, 252, 0.94);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+}
+
+.disc-avatar {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 auto;
+}
+.disc-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  background: #22252c;
+  animation: disc-spin 9s linear infinite;
+}
+body[data-playing="0"] .disc-avatar img { animation-play-state: paused; }
+.disc-avatar .ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--prog, 0) * 100%), rgba(0, 0, 0, 0.18) 0);
+  -webkit-mask: radial-gradient(circle, transparent 63%, #000 64%);
+  mask: radial-gradient(circle, transparent 63%, #000 64%);
+}
+
+.disc-actions { display: flex; align-items: center; gap: 6px; }
+.disc-actions .tb {
+  width: 34px;
+  height: 34px;
+  border: none;
+  background: transparent;
+  color: #9aa0ab;
+}
+.disc-actions .tb:hover { color: #5b6170; background: rgba(22, 24, 29, 0.06); }
+.disc-actions .tb.play { color: #4c7bd9; width: 42px; height: 42px; }
+.disc-actions .tb.play:hover { background: rgba(76, 123, 217, 0.1); }
 .measure {
   position: fixed;
   left: -9999px;

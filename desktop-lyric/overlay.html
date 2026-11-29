@@ -48,26 +48,29 @@
     <div id="rail" class="rail"><div id="rail-fill" class="rail-fill"></div></div>
     <div id="energy" class="energy"></div>
 
-    <!-- 唱片模式：点唱片向上弹出的「面包片」 -->
-    <div id="toast" class="toast">
-      <div class="toast-head">
-        <img id="toast-cover" class="toast-cover" alt="">
-        <div class="toast-id">
-          <div id="toast-title" class="toast-title"></div>
-          <div id="toast-artist" class="toast-artist"></div>
-        </div>
+    <!-- 唱片模式：唱片 + 控制条；播放时向上弹出卡片（暂停只剩唱片和按钮） -->
+    <div id="disc-shell" class="disc-shell">
+      <div id="toast" class="toast">
+        <div class="toast-title" id="toast-title"></div>
+        <div class="toast-artist" id="toast-artist"></div>
+        <div class="toast-rail"><div id="toast-fill" class="toast-fill"></div></div>
       </div>
-      <div id="toast-lyric" class="toast-lyric"></div>
-      <div class="toast-actions">
-        <button id="btn-prev" class="tb big" type="button" title="上一曲（Ctrl+Alt+←）">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M7 5h2v14H7zM20 5v14L10 12z"/></svg>
-        </button>
-        <button id="btn-play" class="tb big" type="button" title="播放 / 暂停（Ctrl+Alt+P）">
-          <svg id="ico-play" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-        </button>
-        <button id="btn-next" class="tb big" type="button" title="下一曲（Ctrl+Alt+→）">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M15 5h2v14h-2zM4 5l10 7-10 7z"/></svg>
-        </button>
+      <div class="disc-bar">
+        <div class="disc-avatar">
+          <img id="disc-img" alt="">
+          <i class="ring"></i>
+        </div>
+        <div class="disc-actions">
+          <button id="btn-prev" class="tb" type="button" title="上一曲">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 5h2v14H7zM20 5v14L10 12z"/></svg>
+          </button>
+          <button id="btn-play" class="tb play" type="button" title="播放 / 暂停">
+            <svg id="ico-play" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <button id="btn-next" class="tb" type="button" title="下一曲">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M15 5h2v14h-2zM4 5l10 7-10 7z"/></svg>
+          </button>
+        </div>
       </div>
     </div>
 

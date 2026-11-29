@@ -83,7 +83,6 @@ function render() {
   $('rot').value = style.rot || 0
   $('v-rot').textContent = (style.rot || 0) + '°'
   $('row-rot').classList.toggle('is-hidden', (style.textDir || 'h') !== 'rot')
-  $('toastLyric').checked = style.toastLyric !== false
 
   // 字体输入框：空串表示「用默认」，不回填占位文案，否则用户会以为选了它
   $('fontFamily').value = style.fontFamily || ''
@@ -186,7 +185,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('shadow').addEventListener('input', (e) => push({ shadow: Number(e.target.value) }))
   $('showTranslation').addEventListener('change', (e) => push({ showTranslation: e.target.checked }))
 $('fill').addEventListener('change', (e) => push({ fill: e.target.checked }))
-$('toastLyric').addEventListener('change', (e) => push({ toastLyric: e.target.checked }))
 $('padX').addEventListener('input', (e) => push({ padX: Number(e.target.value) }))
 $('padY').addEventListener('input', (e) => push({ padY: Number(e.target.value) }))
 $('rot').addEventListener('input', (e) => push({ rot: Number(e.target.value) }))

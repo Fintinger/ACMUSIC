@@ -90,8 +90,6 @@ const DEFAULT_STYLE = {
   // 纯文字模式的排布：h 横排 / v 竖排 / rot 任意角度（配合 rot）
   textDir: 'h',
   rot: 0,
-  // 唱片模式展开的面包片里是否显示歌词
-  toastLyric: true,
 }
 
 /** 老版本的字体 key → 实际字体族名 */
@@ -280,7 +278,6 @@ function normalizeStyle(s) {
   out.padY = Math.round(Math.min(48, Math.max(0, Number(out.padY) || 0)))
   out.textDir = ['h', 'v', 'rot'].indexOf(out.textDir) >= 0 ? out.textDir : 'h'
   out.rot = Math.round(Math.min(360, Math.max(-360, Number(out.rot) || 0)))
-  out.toastLyric = out.toastLyric !== false
   out.showTranslation = out.showTranslation !== false
   return out
 }
