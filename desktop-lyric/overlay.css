@@ -52,29 +52,19 @@ html, body {
   transition: background 160ms ease;
 }
 
-/* 背景模式：淡黑 = 铺满整窗（直角），卡片 = 圆角 + 描边，炫彩 = 主色渐变 */
+/* 背景：淡黑（圆角可调）/ 炫彩（固定三色，跟着主色走） */
 body[data-bg="soft"] .stage {
   background: rgba(10, 12, 18, var(--bg-alpha));
-  border-radius: 0;
-}
-
-body[data-bg="pill"] .stage {
-  background: rgba(10, 12, 18, var(--bg-alpha));
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 18px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
-  padding: var(--pad-y, 4px) calc(var(--pad-x, 16px) + 4px);
+  border-radius: var(--radius, 18px);
 }
 
 body[data-bg="aurora"] .stage {
-  border-radius: 18px;
-  /* 三个颜色来自封面取色（网页端 extractPalette），没有就用主色兜底 */
+  border-radius: var(--radius, 18px);
   background:
-    radial-gradient(120% 150% at 12% 6%, color-mix(in srgb, var(--c1, var(--accent)) 78%, transparent), transparent 62%),
-    radial-gradient(120% 150% at 88% 18%, color-mix(in srgb, var(--c2, #5eead4) 66%, transparent), transparent 64%),
-    radial-gradient(140% 170% at 52% 116%, color-mix(in srgb, var(--c3, #f472b6) 58%, transparent), transparent 66%),
+    radial-gradient(120% 150% at 12% 6%, color-mix(in srgb, var(--accent) 70%, transparent), transparent 62%),
+    radial-gradient(120% 150% at 88% 18%, color-mix(in srgb, #5eead4 48%, transparent), transparent 64%),
+    radial-gradient(140% 170% at 52% 116%, color-mix(in srgb, #f472b6 42%, transparent), transparent 66%),
     rgba(12, 14, 20, calc(var(--bg-alpha) * 0.92));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 .lyrics {
@@ -334,6 +324,7 @@ body[data-layout="cover"] .lyrics {
   align-items: flex-start;
   text-align: left;
   padding: 8px 12px 6px;
+  max-width: var(--maxw, 560px);
   border-radius: 14px 14px 14px 4px;
   background: rgba(18, 20, 28, 0.55);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -385,6 +376,8 @@ body[data-layout="text"][data-dir="v"] .line {
 }
 
 body[data-dir="rot"] .row { transform: rotate(calc(var(--rot, 0) * 1deg)); transform-origin: center center; }
+/* 旋转时不裁字：窗口按对角线放大，行内不再 overflow / 省略号 */
+body[data-dir="rot"] .line { max-width: none; overflow: visible; text-overflow: clip; }
 
 /* ---------------- 唱片模式（参考 music-player-concise） ----------------
    三处关键动效：
@@ -403,7 +396,12 @@ body[data-dir="rot"] .row { transform: rotate(calc(var(--rot, 0) * 1deg)); trans
   padding-top: 22px; /* 给探出来的唱片留位置 */
 }
 
-body[data-layout="disc"] .disc-shell { display: flex; }
+body[data-layout="disc"] .disc-shell {
+  display: flex;
+  /* 整体等比缩放（唱片、药丸、卡片一起放大缩小） */
+  transform: scale(var(--scale, 1));
+  transform-origin: bottom center;
+}
 body[data-layout="disc"] .stage { justify-content: flex-end; }
 body[data-layout="disc"] .row,
 body[data-layout="disc"] .rail,
@@ -428,13 +426,8 @@ body[data-layout="disc"] .energy { display: none; }
   margin-bottom: 0;
   overflow: hidden;
   pointer-events: none;
-  /* 参考实现用的是 top 过渡 .6s，这里换成 transform + 高度，曲线保持 ease */
-  transition:
-    opacity 200ms ease,
-    transform 600ms ease,
-    max-height 600ms ease,
-    padding 600ms ease,
-    margin 600ms ease;
+  /* 只动 opacity/transform：高度和窗口尺寸同步切换，避免"卡片在长、窗口在跳"的闪烁 */
+  transition: opacity 180ms ease, transform 420ms cubic-bezier(.22, 1.3, .36, 1);
 }
 
 body[data-playing="1"] .toast {
@@ -462,7 +455,7 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
 .toast-title {
   font-size: 13px;
   font-weight: 600;
-  text-align: center;
+  text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -470,7 +463,7 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
 .toast-artist {
   margin-top: 1px;
   font-size: 11px;
-  text-align: center;
+  text-align: left;
   color: rgba(242, 244, 248, 0.55);
   white-space: nowrap;
   overflow: hidden;
@@ -540,8 +533,8 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
   border-radius: 50%;
   object-fit: cover;
   display: block;
-  background: #22252c;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
+  background: rgba(24, 26, 32, 0.94);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
   animation: disc-spin var(--spin, 4s) linear infinite;
   animation-play-state: paused;
   will-change: transform;
@@ -635,36 +628,24 @@ body[data-theme="soft"] .line.next {
 
 /* 逐字填充（默认开启，和风格正交）：整行铺一条渐变当"进度"，唱到哪亮到哪
    —— 渐变位置由 --p 驱动；描边/柔焦/极简风格可以叠在它上面 */
-body[data-fill="1"] .line.cur,
-body[data-fill="1"] .line.cur .w,
-body[data-fill="1"] .line.cur.line-only {
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  background-image: linear-gradient(
-    90deg,
-    var(--accent) 0%,
-    var(--accent) calc(var(--p, 0) * 100%),
-    rgba(255, 255, 255, 0.34) calc(var(--p, 0) * 100%),
-    rgba(255, 255, 255, 0.34) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
+/* 逐字填充：唱到的字亮、没唱到的暗（不用渐变蒙版，逐字更明确）。
+   cover 布局额外给一个闪烁光标，像打字机。 */
+body[data-fill="1"] .line.cur .w { color: rgba(255, 255, 255, 0.34); transition: color 140ms linear; }
+body[data-fill="1"] .line.cur .w.on { color: var(--accent); }
+body[data-fill="1"] .line.cur.line-only { color: var(--accent); }
+
+body[data-fill="1"][data-layout="cover"] .line.cur::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -0.14em;
+  background: var(--accent);
+  animation: caret 1s steps(1) infinite;
 }
 
-/* 逐字 span 自己的投影必须清掉：它们颜色透明，投影会直接显示成黑字把渐变盖住 */
-body[data-fill="1"] .line.cur,
-body[data-fill="1"] .line.cur .w,
-body[data-fill="1"] .line.cur .w.on {
-  text-shadow: none;
-  -webkit-text-fill-color: transparent;
-}
-
-body[data-fill="1"] .line.trans,
-body[data-fill="1"] .line.prev,
-body[data-fill="1"] .line.next {
-  text-shadow: none;
-}
-
+@keyframes caret { 50% { opacity: 0; } }
 /* 风格叠在填充之上。
    ⚠️ 填充模式下不能用 text-shadow：绘制顺序是「背景 → 投影 → 字形」，
    字形是透明的，投影就会直接盖在渐变上，整行看起来像一块黑字（实测踩过）。

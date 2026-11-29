@@ -66,6 +66,7 @@ let offsetSec = 0
 
 let curIdx = -2
 let wordIdx = -1
+let charMode = false
 let wordSpans = []
 let hasWords = false
 
@@ -246,6 +247,7 @@ function buildLine(idx) {
   curIdx = idx
   wordIdx = -1
   hasWords = false
+  charMode = false
   wordSpans = []
   elCur.textContent = ''
   elCur.classList.remove('line-only')
@@ -283,7 +285,22 @@ function buildLine(idx) {
     elCur.appendChild(frag)
   } else {
     elCur.classList.add('line-only')
-    elCur.textContent = text
+    // 逐字填充：没有逐字时间轴时，把整行拆成单字 span，按时间一个个点亮
+    if (document.body.dataset.fill === '1' && Array.from(text).length > 1) {
+      hasWords = true
+      charMode = true
+      const frag = document.createDocumentFragment()
+      Array.from(text).forEach((ch) => {
+        const span = document.createElement('span')
+        span.className = 'w'
+        span.textContent = ch
+        wordSpans.push(span)
+        frag.appendChild(span)
+      })
+      elCur.appendChild(frag)
+    } else {
+      elCur.textContent = text
+    }
   }
 
   elTr.textContent = line.tr || ''
@@ -296,9 +313,15 @@ function paintWords(t) {
   if (!hasWords || !lines[curIdx]) return
   const words = lines[curIdx].words
   let wi = -1
-  for (let i = 0; i < words.length; i++) {
-    if (words[i][0] <= t) wi = i
-    else break
+  if (words && words.length) {
+    for (let i = 0; i < words.length; i++) {
+      if (words[i][0] <= t) wi = i
+      else break
+    }
+  } else if (charMode && wordSpans.length) {
+    // 整行拆字：按「这句唱多久」平均分配给每个字
+    const p = timeFraction(lines[curIdx], t)
+    wi = Math.min(wordSpans.length - 1, Math.floor(p * wordSpans.length) - 1)
   }
   if (wi === wordIdx) return
   // 往回跳（用户拖了进度条）时要把已点亮的字撤掉
@@ -539,13 +562,16 @@ function applyState(s) {
 function applyStyle(st) {
   if (!st) return
   const prevLines = style && style.lines
+  const prevFill = style ? style.fill !== false : true
   style = st
   const root = document.documentElement
   root.style.setProperty('--fs', String(st.fontSize))
   root.style.setProperty('--font', fontStack(st.fontFamily))
   root.style.setProperty('--accent', resolveAccent())
   root.style.setProperty('--bg-alpha', String(st.bgOpacity))
-  root.style.setProperty('--shadow-k', String(st.shadow))
+  root.style.setProperty('--radius', String(st.radius == null ? 18 : st.radius) + 'px')
+  root.style.setProperty('--scale', String(st.scale || 1))
+  root.style.setProperty('--maxw', String(st.maxWidth || 560) + 'px')
   // 正文色固定白（自定义文字颜色实测对整行主色无效，已从面板去掉）
   root.style.setProperty('--text', '#ffffff')
   document.body.dataset.bg = st.background
@@ -568,8 +594,8 @@ function applyStyle(st) {
   background = st.background
   fontSize = st.fontSize
 
-  // 行数/对齐变了才需要重排内容；纯粹拖字号只动 CSS
-  if (prevLines !== st.lines) {
+  // 行数/逐字填充变了要重建当前行（逐字填充会把整行拆成单字 span）
+  if (prevLines !== st.lines || prevFill !== (st.fill !== false)) {
     const keep = curIdx
     curIdx = -2
     buildLine(keep)

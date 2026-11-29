@@ -90,8 +90,8 @@ function bindTabs() {
     if (!btn) return
     const tab = btn.dataset.tab
     applyTab(tab)
-    // tab 就是布局：点一下直接切过去，面板跟着变
-    push({ layout: tab })
+    // 「通用」不是布局，不切；其余四个 tab 就是布局，点一下直接切过去
+    if (tab !== 'common') push({ layout: tab })
   })
 }
 
@@ -112,8 +112,6 @@ function render() {
 
   $('discSpeed').value = style.discSpeed || 4
   $('v-discSpeed').textContent = (style.discSpeed || 4) + 's / 圈'
-  $('discSize').value = style.discSize || 76
-  $('v-discSize').textContent = (style.discSize || 76) + 'px'
   $('avatarSize').value = style.avatarSize || 56
   $('v-avatarSize').textContent = (style.avatarSize || 56) + 'px'
   $('barCount').value = style.barCount || 56
@@ -132,8 +130,12 @@ function render() {
   $('v-bgOpacity').textContent = pct(style.bgOpacity, 1)
   $('row-bgOpacity').classList.toggle('is-disabled', style.background === 'none')
 
-  $('shadow').value = style.shadow
-  $('v-shadow').textContent = pct(style.shadow, 1)
+  $('radius').value = style.radius == null ? 18 : style.radius
+  $('v-radius').textContent = (style.radius == null ? 18 : style.radius) + 'px'
+  $('scale').value = style.scale || 1
+  $('v-scale').textContent = Math.round((style.scale || 1) * 100) + '%'
+  $('maxWidth').value = style.maxWidth || 560
+  $('v-maxWidth').textContent = (style.maxWidth || 560) + 'px'
 
   $('showTranslation').checked = style.showTranslation !== false
   $('fill').checked = style.fill !== false
@@ -220,12 +222,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   $('fontSize').addEventListener('input', (e) => push({ fontSize: Number(e.target.value) }))
   $('bgOpacity').addEventListener('input', (e) => push({ bgOpacity: Number(e.target.value) }))
-  $('shadow').addEventListener('input', (e) => push({ shadow: Number(e.target.value) }))
+  $('radius').addEventListener('input', (e) => push({ radius: Number(e.target.value) }))
+$('scale').addEventListener('input', (e) => push({ scale: Number(e.target.value) }))
+$('maxWidth').addEventListener('input', (e) => push({ maxWidth: Number(e.target.value) }))
   $('showTranslation').addEventListener('change', (e) => push({ showTranslation: e.target.checked }))
 $('fill').addEventListener('change', (e) => push({ fill: e.target.checked }))
 $('padX').addEventListener('input', (e) => push({ padX: Number(e.target.value) }))
 $('discSpeed').addEventListener('input', (e) => push({ discSpeed: Number(e.target.value) }))
-$('discSize').addEventListener('input', (e) => push({ discSize: Number(e.target.value) }))
 $('avatarSize').addEventListener('input', (e) => push({ avatarSize: Number(e.target.value) }))
 $('barCount').addEventListener('input', (e) => push({ barCount: Number(e.target.value) }))
 $('padY').addEventListener('input', (e) => push({ padY: Number(e.target.value) }))

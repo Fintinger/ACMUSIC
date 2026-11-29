@@ -72,11 +72,11 @@ const DEFAULT_STYLE = {
   align: 'center',        // center | left
   showTranslation: true,
   // 外观
-  background: 'none',     // none | soft（整窗淡黑）| pill（圆角卡片）| aurora（主色炫彩）
-  bgOpacity: 0.55,        // 0.15 – 0.95，只有 soft / pill 才有意义
+  background: 'none',     // none | soft（整窗淡黑）| aurora（炫彩）
+  bgOpacity: 0.55,        // 0.15 – 0.95
   accentMode: 'theme',    // theme = 跟网页主题色；custom = 用下面的色值
   accentColor: '#8a7ef2',
-  shadow: 1,              // 0.4 – 2 倍，文字投影强度（透明窗上只能用不透明色）
+  radius: 18,             // 淡黑/炫彩背景的圆角 px
   // 逐字填充：渐变随播放推进（默认开），和下面的风格是两回事，可以叠加
   fill: true,
   // 风格：classic 白字+暗投影 / outline 描边 / soft 柔焦（非当前行缩小变淡）
@@ -91,10 +91,13 @@ const DEFAULT_STYLE = {
   textDir: 'h',
   // 布局各自的参数
   discSpeed: 4,   // 唱片转一圈几秒
-  discSize: 76,   // 唱片直径 px
+  scale: 1,       // 唱片模式整体缩放
   avatarSize: 56, // 封面布局头像直径 px
+  maxWidth: 560,  // 封面气泡最大宽度 px
   barCount: 56,   // 能量条根数
   rot: 0,
+  // 每个布局自己的一份配置（切布局时保存/恢复，互不覆盖）
+  byLayout: {},
 }
 
 /** 老版本的字体 key → 实际字体族名 */
@@ -260,7 +263,7 @@ function normalizeStyle(s) {
   const out = { ...DEFAULT_STYLE, ...(s || {}) }
   out.fontSize = Math.round(clamp(out.fontSize, 0.7, 1.6, 1) * 100) / 100
   out.bgOpacity = Math.round(clamp(out.bgOpacity, 0.15, 0.95, 0.55) * 100) / 100
-  out.shadow = Math.round(clamp(out.shadow, 0.4, 2, 1) * 10) / 10
+  out.radius = Math.round(clamp(out.radius, 0, 32, 18))
   out.lines = [1, 2, 3].indexOf(Number(out.lines)) >= 0 ? Number(out.lines) : 2
   // 字体：老 key 迁移成族名；族名只做长度/字符过滤，不校验是否真的装了
   // （没装的话 CSS 会回落到后面的默认栈，不会变成方块）
@@ -268,7 +271,11 @@ function normalizeStyle(s) {
   if (Object.prototype.hasOwnProperty.call(LEGACY_FONT_KEYS, fam)) fam = LEGACY_FONT_KEYS[fam]
   out.fontFamily = fam.slice(0, 64).replace(/["'\\<>]/g, '')
   out.align = out.align === 'left' ? 'left' : 'center'
-  out.background = ['soft', 'pill', 'aurora'].indexOf(out.background) >= 0 ? out.background : 'none'
+  out.background = ['soft', 'aurora'].indexOf(out.background) >= 0 ? out.background : 'none'
+  if (out.background === 'pill') out.background = 'soft'
+  out.maxWidth = Math.round(clamp(out.maxWidth, 240, 1200, 560))
+  out.scale = Math.round(clamp(out.scale, 0.6, 1.6, 1) * 100) / 100
+  out.byLayout = (out.byLayout && typeof out.byLayout === 'object') ? out.byLayout : {}
   out.accentMode = out.accentMode === 'custom' ? 'custom' : 'theme'
   out.accentColor = /^#[0-9a-fA-F]{6}$/.test(String(out.accentColor || '')) ? String(out.accentColor) : DEFAULT_STYLE.accentColor
   // 老配置里 "填充" 是 theme 的一个取值；现在拆成独立的 fill 开关
@@ -343,7 +350,7 @@ function loadSettings() {
   try { saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {} } catch (e) { /* 首次运行 */ }
   // 旧版本是扁平的 {background, fontSize}，一起并进来，别让老用户掉配置
   const legacy = {}
-  if (typeof saved.background === 'string') legacy.background = ['soft', 'pill', 'aurora'].indexOf(saved.background) >= 0 ? saved.background : 'none'
+  if (typeof saved.background === 'string') legacy.background = ['soft', 'aurora'].indexOf(saved.background) >= 0 ? saved.background : 'none'
   if (typeof saved.fontSize === 'number') legacy.fontSize = saved.fontSize
   settings = {
     bounds: saved.bounds || null,
@@ -914,9 +921,38 @@ ipcMain.on('update-offset', (_e, ms) => {
   }
 })
 
+/** 切布局时要"各存一份"的字段；其余（字号/字体/对齐/边距…）是全局公用 */
+const PER_LAYOUT_KEYS = [
+  'lines', 'fill', 'background', 'bgOpacity', 'radius', 'theme',
+  'textDir', 'rot', 'discSpeed', 'scale', 'avatarSize', 'barCount', 'maxWidth',
+]
+
+/** 切换布局：把当前布局的配置存进 byLayout，再把目标布局的配置取出来 */
+function switchLayout(nextLayout) {
+  const st = settings.style
+  if (!st.byLayout || typeof st.byLayout !== 'object') st.byLayout = {}
+  const from = st.layout || 'text'
+  const snapshot = {}
+  PER_LAYOUT_KEYS.forEach((k) => { snapshot[k] = st[k] })
+  st.byLayout[from] = snapshot
+
+  const saved = st.byLayout[nextLayout] || {}
+  PER_LAYOUT_KEYS.forEach((k) => {
+    if (saved[k] !== undefined) st[k] = saved[k]
+    else if (DEFAULT_STYLE[k] !== undefined) st[k] = DEFAULT_STYLE[k]
+  })
+  st.layout = nextLayout
+}
+
 ipcMain.on('update-style', (_e, patch) => {
   if (!patch || typeof patch !== 'object') return
-  settings.style = normalizeStyle({ ...settings.style, ...patch })
+  const nextLayout = patch.layout && patch.layout !== settings.style.layout ? patch.layout : null
+  const { layout: _ignored, ...rest } = patch
+  settings.style = normalizeStyle({ ...settings.style, ...rest })
+  if (nextLayout) {
+    switchLayout(nextLayout)
+    settings.style = normalizeStyle(settings.style)
+  }
   saveSettings()
   pushStyle()
   ensureOverlaySize()
