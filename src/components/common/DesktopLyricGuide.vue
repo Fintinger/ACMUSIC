@@ -9,8 +9,8 @@
   >
     <div class="dlg-body">
       <p class="dlg-lead">
-        桌面歌词有两种用法：<b>免安装的浏览器置顶窗</b>，或<b>本机组件</b>的完整桌面窗。
-        组件需要先配对，配对码显示在组件「设置 › 连接」里。
+        优先推荐<b>本机组件</b>：透明、置顶、鼠标穿透，功能完整。不想安装的话，
+        也可以用<b>浏览器置顶窗</b>，免安装但只有基础置顶。组件需要先配对，配对码在组件设置里。
       </p>
 
       <div class="dlg-status" :class="'is-' + state">
@@ -20,26 +20,26 @@
       </div>
 
       <div class="dlg-methods">
-        <section class="method is-pip">
+        <section class="method is-recommended">
           <header>
-            <span class="badge">推荐 · 免安装</span>
-            <h3>浏览器置顶窗</h3>
-          </header>
-          <p class="method-desc">不装任何东西，浏览器给一个系统级置顶的独立窗，支持逐字高亮和翻译。</p>
-          <p class="method-note">Chrome / Edge 116+，Firefox 151+</p>
-          <button type="button" class="method-btn is-primary" @click="usePip">用置顶窗</button>
-        </section>
-
-        <section class="method">
-          <header>
-            <span class="badge is-soft">完整功能</span>
+            <span class="badge">推荐 · 完整功能</span>
             <h3>本机组件</h3>
           </header>
           <p class="method-desc">透明、置顶、鼠标穿透、锁定、托盘、播放器样式；只支持 Windows 10 1809+。</p>
           <p class="method-note">绿色 zip，解压即用，不需要 Node</p>
-          <a class="method-btn" :href="downloadUrl" target="_blank" rel="noopener noreferrer">
+          <a class="method-btn is-primary" :href="downloadUrl" target="_blank" rel="noopener noreferrer">
             <BaseIcon name="download" :size="15"/> 下载组件
           </a>
+        </section>
+
+        <section class="method">
+          <header>
+            <span class="badge is-soft">免安装</span>
+            <h3>浏览器置顶窗</h3>
+          </header>
+          <p class="method-desc">不装任何东西，浏览器给一个系统级置顶的独立窗，支持逐字高亮和翻译。</p>
+          <p class="method-note">Chrome / Edge 116+，Firefox 151+</p>
+          <button type="button" class="method-btn" @click="usePip">用置顶窗</button>
         </section>
       </div>
 
@@ -278,7 +278,7 @@ export default {
   border-radius: 10px;
   background: var(--c-bg-sunken, rgba(127, 127, 127, 0.08));
 
-  &.is-pip {
+  &.is-recommended {
     border-color: var(--c-accent, #8685ef);
     background: color-mix(in srgb, var(--c-accent, #8685ef) 8%, transparent);
   }

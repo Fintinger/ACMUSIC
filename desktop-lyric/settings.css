@@ -180,6 +180,55 @@ body {
   color: rgba(232, 234, 242, 0.3);
 }
 
+/* ---------------- 未连接：只显示配对码 ---------------- */
+.pairing-view {
+  display: none;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+body.is-pairing .app { display: none; }
+body.is-pairing .pairing-view { display: flex; }
+
+.pairing-inner {
+  width: 100%;
+  max-width: 340px;
+  text-align: center;
+}
+
+.pairing-title {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.pairing-sub {
+  margin: 8px 0 20px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: rgba(232, 234, 242, 0.48);
+}
+
+.pairing-code {
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 12px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-indent: 12px;
+}
+
+.pairing-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
 /* ---------------- 内容 ---------------- */
 .body {
   flex: 1 1 auto;

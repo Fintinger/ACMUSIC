@@ -43,6 +43,10 @@ function syncShortcuts() {
   el.textContent = `快捷键：锁定 ${lock} · 设置 ${settings}`
 }
 
+function applyGate() {
+  document.body.classList.toggle('is-pairing', !connected)
+}
+
 function syncConn() {
   const state = $('v-conn')
   if (state) state.textContent = connected ? '已连接' : '等待网页连接'
@@ -52,10 +56,12 @@ function syncConn() {
     : '网页端打开 ACMUSIC 后会自动连到桌面歌词。'
   const p = $('v-port')
   if (p) p.textContent = String(port)
+  applyGate()
 }
 
 function syncPair() {
   if ($('v-pairCode')) $('v-pairCode').textContent = pairCode || '------'
+  if ($('pairingCode')) $('pairingCode').textContent = pairCode || '------'
   if ($('v-pairedCount')) $('v-pairedCount').textContent = String(pairedCount)
 }
 
@@ -396,6 +402,22 @@ $('vertCJK').addEventListener('change', (e) => push({ cjkVertical: e.target.chec
     clearPairings.addEventListener('click', async () => {
       await window.acdl.clearPairings()
       pairedCount = 0
+      syncPair()
+    })
+  }
+  const copyPairing = $('btn-copy-pairing')
+  if (copyPairing) {
+    copyPairing.addEventListener('click', () => {
+      window.acdl.copyPairCode()
+      const old = copyPairing.textContent
+      copyPairing.textContent = '已复制'
+      setTimeout(() => { copyPairing.textContent = old }, 1200)
+    })
+  }
+  const refreshPairing = $('btn-refresh-pairing')
+  if (refreshPairing) {
+    refreshPairing.addEventListener('click', async () => {
+      pairCode = await window.acdl.refreshPairCode()
       syncPair()
     })
   }

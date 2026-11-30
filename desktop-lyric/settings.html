@@ -6,7 +6,7 @@
 <title>桌面歌词设置</title>
 <link rel="stylesheet" href="settings.css">
 </head>
-<body data-tab="appearance">
+<body data-tab="appearance" class="is-pairing">
   <header class="titlebar">
     <span class="title">桌面歌词设置</span>
     <button id="btn-close" class="close" type="button" title="隐藏到托盘">
@@ -15,6 +15,19 @@
       </svg>
     </button>
   </header>
+
+  <!-- 未连接：只显示配对码，配对成功后自动切到完整设置 -->
+  <div id="pairing-view" class="pairing-view">
+    <div class="pairing-inner">
+      <div class="pairing-title">等待网页配对</div>
+      <p class="pairing-sub">在网页端「桌面歌词」弹窗里输入这个 6 位配对码。<br>配对成功后会自动显示全部设置。</p>
+      <div class="pairing-code" id="pairingCode">------</div>
+      <div class="pairing-actions">
+        <button id="btn-copy-pairing" class="primary" type="button">复制配对码</button>
+        <button id="btn-refresh-pairing" class="ghost" type="button">换一个</button>
+      </div>
+    </div>
+  </div>
 
   <div class="app">
     <nav class="tabs" id="tabs">
