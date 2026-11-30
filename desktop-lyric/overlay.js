@@ -35,19 +35,22 @@ const elDiscImg = $('disc-img')
 const elToastFill = $('toast-fill')
 const elToastTitle = $('toast-title')
 const elToastArtist = $('toast-artist')
+const elToastLyric = $('toast-lyric')
 const elIcoPlay = $('ico-play')
 
 const ICON_PLAY = '<path d="M9 6l9 6-9 6z"/>'
 const ICON_PAUSE = '<path d="M9 6v12"/><path d="M15 6v12"/>'
 
-/** 当前歌曲信息（封面 / 时长），B/F 布局要用 */
+/** 当前歌曲信息（封面 / 时长 / BPM），B/F 布局要用 */
 let track = null
+let trackBpm = 0
 let duration = 0
 let lastProgress = -1
 let energyBars = []
 let lastEnergyAt = 0
 let lastEnergyKey = ''
 let energyWasPlaying = null
+let toastLyricSpans = []
 
 const STALE_MS = 1500
 
@@ -600,6 +603,7 @@ function buildLine(idx) {
     ph.textContent = lines.length ? '♪' : '等待 ACMUSIC 推送…'
     elCur.appendChild(ph)
     elTr.textContent = ''
+    renderToastLyric(-1)
     if (cover) {
       renderChat(-1)
       scheduleFit()
@@ -668,6 +672,7 @@ function buildLine(idx) {
   }
 
   if (cover) renderChat(idx)
+  renderToastLyric(idx)
   scheduleFit()
 }
 
@@ -692,6 +697,8 @@ function paintWords(t) {
   for (let i = Math.max(from, 0); i <= to; i++) {
     const span = wordSpans[i]
     if (span) span.classList.toggle('on', i <= wi)
+    const toastSpan = toastLyricSpans[i]
+    if (toastSpan) toastSpan.classList.toggle('on', i <= wi)
   }
   wordIdx = wi
   if (isTypewriter()) moveCaret(wi)
@@ -857,11 +864,60 @@ function updateToastInfo() {
     }
   }
 }
+
+/** 唱片转速：manual=面板固定秒数；bpm=一圈约 4 拍（240/BPM），无 BPM 按 100，钳在 1.8–3.6s */
+function applyDiscSpin() {
+  if (!style) return
+  let sec = Number(style.discSpeed) || 4
+  if (style.discSpeedMode === 'bpm') {
+    const bpm = Number(trackBpm) || 100
+    sec = Math.min(3.6, Math.max(1.8, 240 / bpm))
+  }
+  document.documentElement.style.setProperty('--spin', String(sec) + 's')
+}
+
+/** 唱片卡片里歌手下面那行歌词：只一行、字号同歌手，逐字填充用同一套时间轴 */
+function renderToastLyric(idx) {
+  if (!elToastLyric) return
+  toastLyricSpans = []
+  elToastLyric.textContent = ''
+  elToastLyric.classList.remove('line-only')
+  const line = idx >= 0 && lines[idx] ? lines[idx] : null
+  const text = line ? lineText(line) : ''
+  if (!text) return
+  const fill = document.body.dataset.fill === '1'
+  if (fill && line.words && line.words.length) {
+    const frag = document.createDocumentFragment()
+    line.words.forEach((w) => {
+      const span = document.createElement('span')
+      span.className = 'w'
+      span.textContent = w[1]
+      toastLyricSpans.push(span)
+      frag.appendChild(span)
+    })
+    elToastLyric.appendChild(frag)
+  } else if (fill && Array.from(text).length > 1) {
+    const frag = document.createDocumentFragment()
+    Array.from(text).forEach((ch) => {
+      const span = document.createElement('span')
+      span.className = 'w'
+      span.textContent = ch
+      toastLyricSpans.push(span)
+      frag.appendChild(span)
+    })
+    elToastLyric.appendChild(frag)
+  } else {
+    elToastLyric.textContent = text
+    elToastLyric.classList.add('line-only')
+  }
+}
 /* ------------------------------------------------------------------ 输入 */
 
 function applyState(s) {
   if (!s) return
   track = s.track || null
+  trackBpm = Number(track && track.bpm) || 0
+  applyDiscSpin()
   // 有些歌推来的 duration 是 0/undefined——直接写 0 会把进度条抹掉，
   // 这时沿用上一首的时长（至少进度条还在，不会突然消失）
   const d = Number(track && track.duration) || 0
@@ -925,6 +981,8 @@ function applyStyle(st) {
   document.body.dataset.bg = st.background
   document.body.dataset.align = st.align
   document.body.dataset.bubble = st.bubbleMode === 'fixed' ? 'fixed' : 'auto'
+  document.body.dataset.discPreset = st.discPreset || 'classic'
+  root.style.setProperty('--disc-lyric-color', st.discLyricColor || '#ffffff')
   document.body.dataset.lines = String(st.lines)
   document.body.dataset.tr = st.showTranslation ? '1' : '0'
   document.body.dataset.theme = st.theme || 'classic'
@@ -943,8 +1001,8 @@ function applyStyle(st) {
   root.style.setProperty('--pad-x', String(st.padX == null ? 16 : st.padX) + 'px')
   root.style.setProperty('--pad-y', String(st.padY == null ? 4 : st.padY) + 'px')
   root.style.setProperty('--rot', String(st.rot || 0))
-  root.style.setProperty('--spin', String(st.discSpeed || 4) + 's')
   root.style.setProperty('--disc', String(st.discSize || 76) + 'px')
+  applyDiscSpin()
   root.style.setProperty('--avatar', String(st.avatarSize || 56) + 'px')
   if (st.barCount && st.barCount !== energyCount) rebuildEnergy(st.barCount)
   document.body.dataset.layout = st.layout || 'text'
@@ -1030,6 +1088,42 @@ if (window.acdl) {
     if (!Number.isFinite(t)) return
     window.acdl.command('seek', t)
   })
+
+  // 唱片卡片里的进度条：点击/拖动 seek（网页端有音频，桌面端只发命令）
+  const toastRail = document.querySelector('.toast-rail')
+  if (toastRail) {
+    let dragSeek = false
+    let lastSeekAt = 0
+    const seekFrom = (e, force) => {
+      if (!duration || duration <= 0) return
+      const r = toastRail.getBoundingClientRect()
+      if (!r.width) return
+      const p = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))
+      if (elToastFill) elToastFill.style.width = (p * 100).toFixed(2) + '%'
+      document.documentElement.style.setProperty('--disc-progress', String(p))
+      const now = Date.now()
+      if (force || now - lastSeekAt >= 60) {
+        lastSeekAt = now
+        window.acdl.command('seek', p * duration)
+      }
+    }
+    toastRail.addEventListener('pointerdown', (e) => {
+      if (!duration) return
+      e.preventDefault()
+      dragSeek = true
+      try { toastRail.setPointerCapture(e.pointerId) } catch (_) { /* ignore */ }
+      seekFrom(e, true)
+    })
+    toastRail.addEventListener('pointermove', (e) => { if (dragSeek) seekFrom(e, false) })
+    const endSeek = (e) => {
+      if (!dragSeek) return
+      dragSeek = false
+      seekFrom(e, true)
+      try { toastRail.releasePointerCapture(e.pointerId) } catch (_) { /* ignore */ }
+    }
+    toastRail.addEventListener('pointerup', endSeek)
+    toastRail.addEventListener('pointercancel', () => { dragSeek = false })
+  }
 
   $('btn-settings').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.openSettings() })
   // 唱片：点封面弹出面包片；面包片里的按钮转给网页执行

@@ -173,6 +173,7 @@ import * as tracksApi from "@/api/Tracks";
 import { isLoggedIn } from "@/utils/auth";
 import { songMvMixin } from "@/mixins/songMvMixin";
 import { collectSongs } from "@/utils/songList";
+import { getBpm } from "@/utils/songBpm";
 
 export default {
   name: "MusicPlayer",
@@ -213,6 +214,7 @@ export default {
       desktopLyricOn: false,
       desktopLyricStatus: 'idle',
       desktopLyricSupported: false,
+      dlBpm: 0,
       dlOffStatus: null,
       dlOffCommand: null,
       dlOffOffset: null,
@@ -298,7 +300,14 @@ export default {
       if (!id) return
       this.resolveSongMv(this.currentSong)
       this.fetchLikedTotal(id)
+      this.dlBpm = 0
       desktopLyric.setTrack(this._dlTrack())
+      // 唱片"按 BPM"模式用：拿到后校验 song id，防止快速切歌把旧 BPM 盖到新歌上
+      getBpm(id).then((bpm) => {
+        if (!this.currentSong || this.currentSong.id !== id) return
+        this.dlBpm = bpm
+        desktopLyric.setTrack(this._dlTrack())
+      })
     },
     timeNow(val) {
       this.needUpdate(val)
@@ -524,6 +533,7 @@ export default {
         album: this.albumName,
         cover: this.coverUrl || '',
         duration: Math.round(this.duration || 0),
+        bpm: this.dlBpm || 0,
       }
     },
 

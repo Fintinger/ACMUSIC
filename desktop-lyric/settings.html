@@ -183,12 +183,38 @@
       </section>
 
       <section class="row" data-for="disc">
-        <div class="label"><span>唱片转速</span><b id="v-discSpeed">4s / 圈</b></div>
+        <div class="label"><span>唱片样式</span></div>
+        <div class="seg" data-key="discPreset">
+          <button type="button" data-v="classic">经典</button>
+          <button type="button" data-v="glass">毛玻璃</button>
+          <button type="button" data-v="neon">霓虹</button>
+          <button type="button" data-v="vinyl">黑胶</button>
+          <button type="button" data-v="mono">黑白</button>
+        </div>
+      </section>
+
+      <section class="row" data-for="disc">
+        <div class="label"><span>转速模式</span></div>
+        <div class="seg" data-key="discSpeedMode">
+          <button type="button" data-v="manual">固定</button>
+          <button type="button" data-v="bpm">按 BPM</button>
+        </div>
+      </section>
+
+      <section class="row" id="row-discSpeed" data-for="disc">
+        <div class="label"><span>固定转速</span><b id="v-discSpeed">4s / 圈</b></div>
         <input type="range" id="discSpeed" min="2" max="12" step="1">
       </section>
 
+      <p class="sub" id="discBpmHint" data-for="disc">按 BPM 动态旋转：一圈 ≈ 4 拍；没有 BPM 数据时按 100 计算。</p>
+
+      <section class="row" data-for="disc">
+        <div class="label"><span>歌词颜色</span><b id="v-discLyricColor">#FFFFFF</b></div>
+        <input type="color" id="discLyricColor" class="color-input">
+      </section>
+
       <!-- ===== 外观（背景在「通用」；风格分布局） ===== -->
-      <section class="row" data-for="text hud disc">
+      <section class="row" data-for="text hud">
         <div class="label"><span>风格</span></div>
         <div class="seg" data-key="theme">
           <button type="button" data-v="classic">经典</button>

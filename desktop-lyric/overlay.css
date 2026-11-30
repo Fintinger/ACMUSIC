@@ -572,6 +572,97 @@ body[data-layout="text"][data-dir="rot"][data-vert="1"][data-align="left"] .line
    - 播放时唱片按 --spin 转（默认 4s/圈），暂停时 animation-play-state: paused 停在原地
 */
 
+/* 唱片预设：颜色都走变量，切换 data-disc-preset 即可换整套外观 */
+body[data-layout="disc"] {
+  --disc-accent: var(--accent);
+  --disc-pill-bg: #ffffff;
+  --disc-pill-fg: color-mix(in srgb, var(--accent) 52%, #3a3342);
+  --disc-pill-border: transparent;
+  --disc-pill-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  --disc-card-bg: rgba(24, 26, 32, 0.94);
+  --disc-card-fg: #f2f4f8;
+  --disc-card-sub: rgba(242, 244, 248, 0.55);
+  --disc-card-border: transparent;
+  --disc-card-shadow: none;
+  --disc-rail-bg: #ffffff;
+  --disc-rail-track-shadow: inset 0 0 0 1px rgba(22, 24, 29, 0.06);
+  --disc-ring-track: rgba(24, 26, 32, 0.18);
+  --disc-ring-glow: none;
+  --disc-avatar-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --disc-backdrop: none;
+  --disc-grooves: none;
+  --disc-btn: color-mix(in srgb, var(--accent) 52%, #3a3342);
+  --disc-btn-hover: color-mix(in srgb, var(--accent) 70%, #3a3342);
+}
+body[data-layout="disc"][data-disc-preset="glass"] {
+  --disc-pill-bg: rgba(255, 255, 255, 0.16);
+  --disc-pill-border: rgba(255, 255, 255, 0.3);
+  --disc-pill-shadow: 0 8px 28px rgba(0, 0, 0, 0.26);
+  --disc-card-bg: rgba(16, 18, 24, 0.42);
+  --disc-card-border: rgba(255, 255, 255, 0.16);
+  --disc-card-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+  --disc-rail-bg: rgba(255, 255, 255, 0.28);
+  --disc-rail-track-shadow: none;
+  --disc-ring-track: rgba(255, 255, 255, 0.22);
+  --disc-backdrop: blur(18px) saturate(1.25);
+  --disc-btn: var(--accent);
+  --disc-btn-hover: color-mix(in srgb, var(--accent) 82%, #ffffff);
+}
+body[data-layout="disc"][data-disc-preset="neon"] {
+  --disc-pill-bg: #0c1017;
+  --disc-pill-fg: var(--accent);
+  --disc-pill-border: color-mix(in srgb, var(--accent) 55%, transparent);
+  --disc-pill-shadow: 0 0 26px color-mix(in srgb, var(--accent) 22%, transparent);
+  --disc-card-bg: rgba(9, 12, 18, 0.82);
+  --disc-card-fg: #eaf6ff;
+  --disc-card-sub: rgba(234, 246, 255, 0.55);
+  --disc-card-border: color-mix(in srgb, var(--accent) 45%, transparent);
+  --disc-card-shadow: 0 0 28px color-mix(in srgb, var(--accent) 18%, transparent);
+  --disc-rail-bg: rgba(255, 255, 255, 0.18);
+  --disc-rail-track-shadow: none;
+  --disc-ring-track: rgba(255, 255, 255, 0.16);
+  --disc-ring-glow: 0 0 8px color-mix(in srgb, var(--accent) 65%, transparent);
+  --disc-btn: var(--accent);
+  --disc-btn-hover: color-mix(in srgb, var(--accent) 82%, #ffffff);
+}
+body[data-layout="disc"][data-disc-preset="vinyl"] {
+  --disc-accent: #f2c078;
+  --disc-pill-bg: #191410;
+  --disc-pill-fg: #e7c79a;
+  --disc-pill-border: rgba(242, 192, 120, 0.22);
+  --disc-pill-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+  --disc-card-bg: rgba(30, 23, 17, 0.94);
+  --disc-card-fg: #f4e6d2;
+  --disc-card-sub: rgba(244, 230, 210, 0.55);
+  --disc-card-border: rgba(242, 192, 120, 0.16);
+  --disc-card-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+  --disc-rail-bg: #5b4632;
+  --disc-rail-track-shadow: none;
+  --disc-ring-track: rgba(242, 192, 120, 0.2);
+  --disc-avatar-shadow: 0 0 0 1px rgba(242, 192, 120, 0.25);
+  --disc-grooves: repeating-radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.35) 0 1px, transparent 1px 5px);
+  --disc-btn: #e7c79a;
+  --disc-btn-hover: #f2c078;
+}
+body[data-layout="disc"][data-disc-preset="mono"] {
+  --disc-accent: #f2f2f2;
+  --disc-pill-bg: #111111;
+  --disc-pill-fg: #f2f2f2;
+  --disc-pill-border: #333333;
+  --disc-pill-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+  --disc-card-bg: #111111;
+  --disc-card-fg: #f2f2f2;
+  --disc-card-sub: rgba(255, 255, 255, 0.5);
+  --disc-card-border: #2c2c2c;
+  --disc-card-shadow: none;
+  --disc-rail-bg: #333333;
+  --disc-rail-track-shadow: none;
+  --disc-ring-track: rgba(255, 255, 255, 0.18);
+  --disc-avatar-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
+  --disc-btn: #f2f2f2;
+  --disc-btn-hover: #ffffff;
+}
+
 .disc-shell {
   display: none;
   position: relative;
@@ -605,11 +696,16 @@ body[data-layout="disc"] .energy { display: none; }
   position: relative;
   z-index: 1;
   width: 100%;
+  box-sizing: border-box;
   margin-bottom: -26px;
   padding: 10px 16px 32px;
   border-radius: 14px;
-  background: rgba(24, 26, 32, 0.94);
-  color: #f2f4f8;
+  background: var(--disc-card-bg, rgba(24, 26, 32, 0.94));
+  color: var(--disc-card-fg, #f2f4f8);
+  border: 1px solid var(--disc-card-border, transparent);
+  box-shadow: var(--disc-card-shadow, none);
+  backdrop-filter: var(--disc-backdrop, none);
+  -webkit-backdrop-filter: var(--disc-backdrop, none);
   /* 单列左对齐；左边让开唱片 */
   display: flex;
   flex-direction: column;
@@ -656,6 +752,7 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
   font-size: 13px;
   font-weight: 600;
   text-align: left;
+  color: var(--disc-card-fg, #f2f4f8);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -665,11 +762,32 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
   margin-top: 1px;
   font-size: 11px;
   text-align: left;
-  color: rgba(242, 244, 248, 0.55);
+  color: var(--disc-card-sub, rgba(242, 244, 248, 0.55));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* 歌手下面那行歌词：字号与歌手一致，只一行，长度不超过进度条 */
+.toast-lyric {
+  width: 100%;
+  max-width: 100%;
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: left;
+  color: var(--disc-lyric-color, #ffffff);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toast-lyric .w {
+  color: var(--disc-lyric-color, #ffffff);
+  transition: color 140ms linear;
+}
+.toast-lyric .w.on { color: var(--disc-accent, var(--accent)); }
+.toast-lyric.line-only { color: var(--disc-lyric-color, #ffffff); }
+.toast-lyric:empty { display: none; }
 
 /* 进度条：白轨道 + 粉色填充 + 末端圆点（参考实现的那颗 knob） */
 .toast-rail {
@@ -678,8 +796,19 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
   height: 3px;
   margin: 9px 0 0;
   border-radius: 2px;
-  background: #ffffff;
-  box-shadow: inset 0 0 0 1px rgba(22, 24, 29, 0.06);
+  background: var(--disc-rail-bg, #ffffff);
+  box-shadow: var(--disc-rail-track-shadow, inset 0 0 0 1px rgba(22, 24, 29, 0.06));
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+/* 进度条只有 3px，放大可点击区域但不改视觉高度 */
+.toast-rail::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -7px;
+  bottom: -7px;
 }
 .toast-fill {
   position: absolute;
@@ -688,8 +817,9 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
   bottom: 0;
   width: 0;
   border-radius: 2px;
-  background: color-mix(in srgb, var(--accent) 78%, #221d28);
+  background: var(--disc-accent, var(--accent));
   transition: width 240ms linear;
+  pointer-events: none;
 }
 .toast-fill::after {
   content: "";
@@ -700,7 +830,7 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
   height: 9px;
   margin-top: -4.5px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) 78%, #221d28);
+  background: var(--disc-accent, var(--accent));
 }
 
 /* 药丸：白底、大圆角、粉色投影，压在卡片上面 */
@@ -711,10 +841,16 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
   align-items: center;
   gap: 6px;
   width: 100%;
+  box-sizing: border-box;
   height: 64px;
   padding: 0 14px 0 calc(var(--disc, 76px) + 6px);
   border-radius: 16px;
-  background: #ffffff;
+  background: var(--disc-pill-bg, #ffffff);
+  color: var(--disc-pill-fg, #ded3e1);
+  border: 1px solid var(--disc-pill-border, transparent);
+  box-shadow: var(--disc-pill-shadow, none);
+  backdrop-filter: var(--disc-backdrop, none);
+  -webkit-backdrop-filter: var(--disc-backdrop, none);
 }
 
 /* 唱片：比药丸高，探出上边缘，永远在最上层 */
@@ -736,14 +872,26 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
   object-fit: cover;
   display: block;
   background: rgba(24, 26, 32, 0.94);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  box-shadow: var(--disc-avatar-shadow, 0 0 0 1px rgba(255, 255, 255, 0.08));
   animation: disc-spin var(--spin, 4s) linear infinite;
   animation-play-state: paused;
   will-change: transform;
 }
 body[data-playing="1"] .disc-avatar img { animation-play-state: running; }
 
-/* 整首进度环：唱片外圈，跟着主色走；唱片图片自身旋转，环保持静止 */
+/* 黑胶预设的唱片纹（别的预设置为 none） */
+.disc-avatar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 50%;
+  pointer-events: none;
+  background: var(--disc-grooves, none);
+  opacity: 0.8;
+}
+
+/* 整首进度环：唱片外圈，跟着预设强调色走；唱片图片自身旋转，环保持静止 */
 .disc-avatar .ring {
   position: absolute;
   inset: -4px;
@@ -752,9 +900,10 @@ body[data-playing="1"] .disc-avatar img { animation-play-state: running; }
   pointer-events: none;
   background: conic-gradient(
     from -90deg,
-    color-mix(in srgb, var(--accent) 78%, #221d28) calc(var(--disc-progress, 0) * 1turn),
-    rgba(24, 26, 32, 0.18) 0
+    var(--disc-accent, var(--accent)) calc(var(--disc-progress, 0) * 1turn),
+    var(--disc-ring-track, rgba(24, 26, 32, 0.18)) 0
   );
+  filter: var(--disc-ring-glow, none);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
 }
@@ -784,13 +933,13 @@ body[data-playing="1"] .disc-avatar img { animation-play-state: running; }
   height: 34px;
   border: none;
   background: transparent;
-  color: color-mix(in srgb, var(--accent) 45%, #3a3342);
+  color: var(--disc-btn, color-mix(in srgb, var(--accent) 52%, #3a3342));
   transition: transform 120ms ease, color 160ms ease;
 }
-.disc-actions .tb:hover { color: color-mix(in srgb, var(--accent) 62%, #3a3342); }
+.disc-actions .tb:hover { color: var(--disc-btn-hover, var(--disc-btn)); }
 .disc-actions .tb:active { transform: scale(0.88); }
-.disc-actions .tb.play { color: color-mix(in srgb, var(--accent) 52%, #3a3342); width: 40px; height: 40px; }
-.disc-actions .tb.play:hover { color: color-mix(in srgb, var(--accent) 70%, #3a3342); }
+.disc-actions .tb.play { color: var(--disc-btn, color-mix(in srgb, var(--accent) 52%, #3a3342)); width: 40px; height: 40px; }
+.disc-actions .tb.play:hover { color: var(--disc-btn-hover, var(--disc-btn)); }
 .measure {
   position: fixed;
   left: -9999px;

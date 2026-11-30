@@ -332,6 +332,7 @@ input[type="range"] {
   font-size: 11px;
   line-height: 1.6;
 }
+.sub.is-hidden { display: none; }
 
 /* 字体输入框 */
 .text-input {
