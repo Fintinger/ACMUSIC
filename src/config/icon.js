@@ -223,4 +223,11 @@ export default {
         stroke: 'currentColor', strokeWidth: 1.8,
         path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M5.64 5.64l12.72 12.72',
     },
+    // 桌面歌词：显示器 + 两行字。和 lyrics（纸张 + 音符）区分开——一个是「面板里的词」，
+    // 一个是「浮在桌面上的词」
+    desktopLyric: {
+        type: 'svg',
+        stroke: 'currentColor', strokeWidth: 1.8,
+        path: 'M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 14.5z M7 8.2h5 M7 11.2h9 M9 20.5h6 M12 16.2v4.3',
+    },
 }

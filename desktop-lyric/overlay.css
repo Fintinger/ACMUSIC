@@ -1,0 +1,1057 @@
+/**
+ * 桌面歌词窗
+ *
+ * 这个窗口本身是透明的（Electron transparent:true），所以这里**不能**有
+ * 任何不透明底色，否则整个窗口就是一个色块。
+ *
+ * 样式由主进程通过 CSS 变量 + body[data-*] 下发（见 overlay.js 的 applyStyle）：
+ *   --fs        字号倍数
+ *   --font      字体栈
+ *   --accent    逐字高亮色（跟主题或自定义）
+ *   --bg-alpha  背景浓度
+ *   --shadow-k  文字投影强度
+ *   --row-len   旋转模式：歌词块沿文字方向的长度（固定宽度值或 auto）
+ *   --tb-space  旋转模式：顶部给工具栏留的带子高度
+ *   data-bg / data-align / data-lines / data-tr / data-dir / data-width
+ */
+:root {
+  --fs: 1;
+  --font: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  --accent: #8685ef;
+  --bg-alpha: 0.55;
+  --shadow-k: 1;
+  --dim: rgba(255, 255, 255, 0.42);
+  --text: #ffffff;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  font-family: var(--font);
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: var(--pad-y, 4px) var(--pad-x, 16px);
+  border-radius: 20px;
+  /* 整窗可拖：无边框窗口没有标题栏，只能靠这块区域 */
+  -webkit-app-region: drag;
+  transition: background 160ms ease;
+}
+
+/* 背景：淡黑（圆角可调）/ 炫彩（固定三色，跟着主色走） */
+body[data-bg="soft"] .stage {
+  background: rgba(10, 12, 18, var(--bg-alpha));
+  border-radius: var(--radius, 18px);
+}
+
+body[data-bg="aurora"] .stage {
+  border-radius: var(--radius, 18px);
+  background:
+    radial-gradient(120% 150% at 12% 6%, color-mix(in srgb, var(--accent) 70%, transparent), transparent 62%),
+    radial-gradient(120% 150% at 88% 18%, color-mix(in srgb, #5eead4 48%, transparent), transparent 64%),
+    radial-gradient(140% 170% at 52% 116%, color-mix(in srgb, #f472b6 42%, transparent), transparent 66%),
+    rgba(12, 14, 20, calc(var(--bg-alpha) * 0.92));
+}
+
+/**
+ * 旋转：窗口贴着文字块旋转后的包围盒走（见 overlay.js 的 fitRotated）。
+ * 背景只铺在文字块 .row 上，跟着它一起转 —— 铺到 .stage 上会变成一大块空白。
+ * data-dir="v" 是旧版独立竖排，配置迁移时已经转成 rot=-90°，这里不再保留。
+ */
+body[data-dir="rot"] .stage {
+  background: none;
+  /* 顶部留一条工具栏的带子（top 8 + 按钮 26 + 和文字留 8），
+     按钮就永远贴在歌词块上方，而不是飘到窗口的角落 */
+  padding: var(--tb-space, 42px) 0 0;
+}
+
+body[data-dir="rot"] .row {
+  /* 固定宽度：宽度 = 面板里的固定值；跟随歌词：auto，由内容撑开 */
+  width: var(--row-len, auto);
+  /* 关键：不要限制 100%。先让文字块溢出当前窗口，主进程才能按真实包围盒把窗口放大 */
+  max-width: none;
+  align-self: center;
+  /* 边距由 .row 承担（.stage 的 padding 只留工具栏那一条），面板里的边距才有效 */
+  padding: var(--pad-y, 4px) var(--pad-x, 16px);
+  border-radius: var(--radius, 18px);
+}
+
+/* 固定宽度 + 旋转：超长句按固定长度裁掉（和横排固定宽度的省略号行为一致），
+   否则文字会画到背景外面，固定宽度也看不出边界 */
+body[data-dir="rot"][data-width="fixed"] .lyrics .line {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body[data-bg="soft"][data-dir="rot"] .row {
+  background: rgba(10, 12, 18, var(--bg-alpha));
+}
+
+body[data-bg="aurora"][data-dir="rot"] .row {
+  background:
+    radial-gradient(120% 150% at 12% 6%, color-mix(in srgb, var(--accent) 70%, transparent), transparent 62%),
+    radial-gradient(120% 150% at 88% 18%, color-mix(in srgb, #5eead4 48%, transparent), transparent 64%),
+    radial-gradient(140% 170% at 52% 116%, color-mix(in srgb, #f472b6 42%, transparent), transparent 66%),
+    rgba(12, 14, 20, calc(var(--bg-alpha) * 0.92));
+}
+
+.lyrics {
+  min-width: 0;
+  /* 撑满可用宽度：这样下面的能量条（width:100%）和歌词是同一个左右边界 */
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  /* 鼠标移上来时整块变淡，先让用户看清底下被挡住的按钮，再决定拖走还是锁定 */
+  transition: opacity 200ms ease;
+}
+
+body[data-hover="1"] .lyrics { opacity: 0.3; }
+
+body[data-align="left"] .lyrics {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.line {
+  margin: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform-origin: center center;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+/**
+ * ⚠️ 投影必须用**不透明**颜色。透明窗口上 rgba() 的 text-shadow 会被
+ * Chromium/DWM 合成成一圈发亮的光晕（alpha 越接近 1，白边越明显），
+ * 换成 #000 就干净了。想要"淡一点"只能调模糊半径，不能调透明度。
+ */
+.line.cur {
+  font-size: calc(34px * var(--fs));
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: 0.5px;
+  color: var(--text);
+  text-shadow: 0 1px calc(2px * var(--shadow-k)) #000, 0 2px calc(12px * var(--shadow-k)) #000;
+}
+
+/* 逐字高亮：和网页端一样，唱过的字才亮起来 */
+.line.cur .w {
+  color: var(--dim);
+  transition: color 140ms linear;
+  text-shadow: inherit;
+}
+
+.line.cur .w.on {
+  color: var(--accent);
+  text-shadow: 0 1px calc(2px * var(--shadow-k)) #000, 0 2px calc(12px * var(--shadow-k)) #000;
+}
+
+/* 整行歌词（没有逐字时间轴时）：当前行直接上主色 */
+.line.cur.line-only {
+  color: var(--accent);
+}
+
+.line.trans {
+  font-size: calc(17px * var(--fs));
+  font-weight: 500;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.72);
+  text-shadow: 0 1px calc(2px * var(--shadow-k)) #000, 0 2px calc(10px * var(--shadow-k)) #000;
+}
+
+.line.prev {
+  font-size: calc(18px * var(--fs));
+  font-weight: 500;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.26);
+  text-shadow: 0 1px calc(2px * var(--shadow-k)) #000, 0 0 calc(8px * var(--shadow-k)) #000;
+}
+
+.line.next {
+  font-size: calc(20px * var(--fs));
+  font-weight: 500;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.38);
+  text-shadow: 0 1px calc(2px * var(--shadow-k)) #000, 0 0 calc(8px * var(--shadow-k)) #000;
+}
+
+.line:empty { display: none; }
+
+/* 行数 / 翻译开关 */
+body[data-lines="1"] .line.next,
+body[data-lines="1"] .line.prev,
+body[data-lines="2"] .line.prev { display: none; }
+body[data-tr="0"] .line.trans { display: none; }
+
+.placeholder {
+  color: rgba(255, 255, 255, 0.55);
+  font-weight: 500;
+  font-size: calc(20px * var(--fs));
+  text-shadow: 0 1px 2px #000, 0 0 10px #000;
+}
+
+/* ---------------- 悬浮工具栏（未锁定时出现） ---------------- */
+.toolbar {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+  /* 必须盖在歌词上面：窗口收紧后工具栏和歌词行是重叠的，
+     不加 z-index 的话点击会落到 .stage 的拖拽区（表现为"点了没反应"） */
+  z-index: 30;
+  -webkit-app-region: no-drag;
+}
+
+/* 锁定只锁位置：所有可拖动区域改成 no-drag，按钮/进度条/歌词仍可点 */
+body[data-locked="1"] .stage,
+body[data-locked="1"] .disc-bar,
+body[data-locked="1"] .toast,
+body[data-locked="1"] .toast-wrap {
+  -webkit-app-region: no-drag;
+}
+
+/* 悬停状态由主进程轮询后下发（data-hover），不依赖 :hover——
+   锁定后窗口不再鼠标穿透，但轮询仍然更稳 */
+body[data-hover="1"] .toolbar { opacity: 1; }
+/* 兜底：主进程拿不到光标位置时靠 CSS :hover */
+.stage:hover .toolbar { opacity: 1; }
+
+/* 锁按钮两个图标：默认开锁，锁定后闭锁 */
+#btn-lock .ico-lock { display: none; }
+#btn-lock .ico-unlock { display: block; }
+body[data-locked="1"] #btn-lock .ico-lock { display: block; }
+body[data-locked="1"] #btn-lock .ico-unlock { display: none; }
+
+.tb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(18, 20, 28, 0.62);
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease;
+}
+
+.tb:hover {
+  color: #fff;
+  background: rgba(40, 44, 58, 0.85);
+}
+
+/* ---------------- 角标 ---------------- */
+.badge {
+  position: absolute;
+  right: 12px;
+  bottom: 6px;
+  font-size: 11px;
+  letter-spacing: 0.4px;
+  color: rgba(255, 255, 255, 0.34);
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+body[data-lock-hint="1"] .badge { opacity: 1; }
+/* 锁定状态不再用角标顶替工具栏：工具栏照常出现，锁按钮可点 */
+
+/* ---------------- 布局（B 封面 / D 能量条 / F 唱片） ---------------- */
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  /* 不允许被窗口压扁：竖排时行高就是整句文字的高度，窗口要跟着它长 */
+  flex: 0 0 auto;
+}
+
+/* 封面 / 唱片：默认不显示，只有对应布局才出现 */
+.art {
+  display: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--avatar, 56px);
+  height: var(--avatar, 56px);
+}
+
+.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.art .ring { display: none; }
+
+.meta {
+  display: none;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.45);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* 封面使用动态消息列表；其它布局保留原来的 .lyrics > .line 直属结构 */
+.chat { display: none; position: relative; }
+.static-lines { display: contents; }
+body[data-layout="cover"] .static-lines { display: none; }
+
+.rail {
+  display: none;
+  position: relative;
+  width: min(560px, 74%);
+  height: 3px;
+  margin-top: 10px;
+  border-radius: 2px;
+  /* 轨道用深色：浅色壁纸下白轨道看不见，会显得"进度条比能量条短" */
+  background: rgba(0, 0, 0, 0.34);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.rail-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 200ms linear;
+}
+
+.energy {
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  height: 24px;
+  margin-top: 8px;
+}
+
+.energy i {
+  width: 3px;
+  border-radius: 2px;
+  /* 未点亮的部分用深色，浅色壁纸下也能看出整排的长度 */
+  background: rgba(0, 0, 0, 0.3);
+  opacity: 1;
+  transition: height 140ms linear, background 160ms linear;
+}
+/* 暂停时完全静止：不再随机跳动，也不保留过渡 */
+.energy.is-paused i { transition: none; }
+
+/* ---------------- B：封面 · 聊天记录 ----------------
+   动态消息列表：每条 = 圆形封面 + 气泡（歌词 + 该句起始时间）。
+   最新一条（当前正在唱的）始终在最后，上面是已经播放过的历史。
+   文字纯平，不加任何投影/描边。 */
+body[data-layout="cover"] .art { display: none; }
+body[data-layout="cover"] .row {
+  justify-content: flex-start;
+  padding-left: 0;
+  width: auto;
+  max-width: none;
+  align-self: center;
+}
+body[data-layout="cover"] .lyrics {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  text-align: left;
+  padding: 0;
+  max-width: none;
+  width: auto;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+body[data-layout="cover"] .chat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--bubble-gap, 10px);
+  width: auto;
+  max-width: none;
+  position: relative;
+}
+/* 左对齐：头像一列固定在左边，只有气泡变长；居中：整条消息在最长消息宽度里居中 */
+body[data-layout="cover"][data-align="left"] .chat { align-items: flex-start; }
+body[data-layout="cover"][data-align="center"] .chat { align-items: center; }
+body[data-layout="cover"] .msg {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  max-width: 100%;
+  transition: opacity 260ms ease;
+}
+/* 封面消息可点：点歌词气泡跳到该句；只有气泡 no-drag，头像/空白处仍能拖窗 */
+body[data-layout="cover"] .msg[data-t] .msg-body {
+  -webkit-app-region: no-drag;
+  cursor: pointer;
+}
+body[data-layout="cover"] .msg-body {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  width: auto;
+  max-width: var(--maxw, 560px);
+  padding: 8px 12px 6px;
+  border-radius: 14px 14px 14px 4px;
+  background: rgba(18, 20, 28, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background 160ms ease, border-color 160ms ease;
+}
+/* 气泡固定宽度：宽度取面板值，超过整个区域宽度时由 available 截断，文字省略号 */
+body[data-layout="cover"][data-bubble="fixed"] .msg-body {
+  flex: 0 0 auto;
+  width: var(--maxw, 560px);
+}
+body[data-layout="cover"] .msg-body .line { display: block; max-width: 100%; }
+body[data-layout="cover"] .msg[data-t]:hover .msg-body {
+  background: rgba(30, 34, 46, 0.72);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+body[data-layout="cover"] .msg-avatar {
+  display: block;
+  flex: 0 0 auto;
+  width: var(--avatar, 56px);
+  height: var(--avatar, 56px);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--cover, none) center / cover no-repeat, rgba(18, 20, 28, 0.85);
+}
+body[data-layout="cover"] .msg-body .line { display: block; max-width: 100%; }
+body[data-layout="cover"] .msg-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 3px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.42);
+  font-variant-numeric: tabular-nums;
+}
+/* 历史消息：字号和当前一致、整句主色；离当前越远，歌词文字越淡（头像/气泡保持原亮度） */
+body[data-layout="cover"] .line.hist {
+  font-size: calc(34px * var(--fs));
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: 0.5px;
+  color: rgba(255, 255, 255, 0.92);
+  transition: opacity 260ms ease;
+}
+body[data-layout="cover"] .line.hist .w,
+body[data-layout="cover"] .line.hist.line-only { color: var(--accent); }
+body[data-layout="cover"] .msg-hist[data-age="1"] .line.hist { opacity: 0.5; }
+body[data-layout="cover"] .msg-hist[data-age="2"] .line.hist { opacity: 0.38; }
+body[data-layout="cover"] .msg-hist[data-age="3"] .line.hist { opacity: 0.29; }
+body[data-layout="cover"] .msg-hist[data-age="4"] .line.hist { opacity: 0.22; }
+/* 翻译只在当前气泡里，放在时间上面 */
+body[data-layout="cover"] .msg-cur .line.trans {
+  font-size: calc(17px * var(--fs));
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: 500;
+  line-height: 1.3;
+  margin-top: 2px;
+}
+/* 整体固定宽度：窗口/背景宽度由「通用」定；气泡仍按适应/固定模式，
+   但最宽只能到区域内容宽度（减去头像和间距），超出用省略号 */
+body[data-layout="cover"][data-width="fixed"] .row,
+body[data-layout="cover"][data-width="fixed"] .lyrics,
+body[data-layout="cover"][data-width="fixed"] .chat,
+body[data-layout="cover"][data-width="fixed"] .msg { width: 100%; }
+body[data-layout="cover"][data-width="fixed"] .msg-body {
+  max-width: min(var(--maxw, 560px), calc(100% - var(--avatar, 56px) - 10px));
+}
+/* 文字纯平：封面模式不要任何投影/描边（主题/逐字填充的 filter 也一起压掉） */
+body[data-layout="cover"] .line,
+body[data-layout="cover"] .line.cur,
+body[data-layout="cover"] .line.hist,
+body[data-layout="cover"] .line.trans,
+body[data-layout="cover"] .line .w,
+body[data-layout="cover"] .line .w.on,
+body[data-layout="cover"] .placeholder { text-shadow: none !important; -webkit-text-stroke: 0 !important; }
+body[data-layout="cover"] .line.cur { filter: none !important; }
+/* 逐字打字机：当前句还没唱到的字先隐藏（保留宽度，气泡不跳），光标在最后一个已唱字后面 */
+body[data-layout="cover"][data-fill="1"] .line.cur .w { visibility: hidden; }
+body[data-layout="cover"][data-fill="1"] .line.cur .w.on { visibility: visible; }
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.14em;
+  background: var(--accent);
+  animation: caret 1s steps(1) infinite;
+}
+/* 新消息出现：淡入 + 轻微缩放（当前消息在窗口底部，不做向下位移，避免被裁） */
+body[data-layout="cover"] .msg.msg-enter { animation: msg-in 360ms cubic-bezier(.22, 1, .36, 1); }
+@keyframes msg-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+body[data-layout="cover"] .rail { display: none; }
+
+/* F：唱片 + 进度环 */
+
+
+/* D：单行 + 能量条（不放进度线，能量条本身就是进度）
+   宽度 100% 且和 .lyrics 同一个父级，左右边界才对得齐 */ 
+body[data-layout="hud"] .energy { display: flex; width: 100%; justify-content: space-between; }
+body[data-layout="hud"] .line.trans { font-size: calc(12px * var(--fs)); letter-spacing: 2px; text-transform: uppercase; }
+
+/* 布局激活时，别让"居中"的旧规则把内容顶歪 */
+body[data-layout="disc"] .row { justify-content: flex-start; padding-left: 6px; }
+body[data-layout="hud"] .row { justify-content: center; }
+
+/* ---------------- 纯文字模式的排布：横排 / 旋转 ---------------- */
+
+body[data-dir="rot"] .row { transform: rotate(calc(var(--rot, 0) * 1deg)); transform-origin: center center; }
+/* 旋转时行内不裁字：窗口按文字块的包围盒放大。固定宽度模式例外（上面那条规则按长度裁） */
+body[data-dir="rot"] .line { max-width: none; overflow: visible; text-overflow: clip; }
+
+/* ---------------- 旋转 + 中文竖排 ----------------
+   汉字保持直立、自上而下成列（writing-mode: vertical-rl），列从右往左排
+   （.lyrics 用 flex row-reverse，DOM 里 prev → cur → 翻译 → next 正好从右到左），
+   整块仍然由 .row 的 rotate 跟着角度转。
+   固定宽度在这种模式下表示「每列长度」（纵向），超长句在列尾裁掉。 */
+body[data-layout="text"][data-dir="rot"][data-vert="1"] .lyrics {
+  flex-direction: row-reverse;
+  gap: 10px;
+}
+body[data-layout="text"][data-dir="rot"][data-vert="1"] .line {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  height: var(--vert-len, auto);
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 竖排的对齐轴和横排不同：横排的「左对齐」在竖排里对应「每列从顶部起排」，
+   「居中」则是整列在块高里垂直居中（固定列长时是字在列内居中）。
+   旧规则把 align-items / text-align 写死成起始边，所以通用里的文字对齐完全没反应。 */
+body[data-layout="text"][data-dir="rot"][data-vert="1"][data-align="center"] .lyrics { align-items: center; }
+body[data-layout="text"][data-dir="rot"][data-vert="1"][data-align="left"] .lyrics { align-items: flex-start; }
+body[data-layout="text"][data-dir="rot"][data-vert="1"][data-align="center"] .line { text-align: center; }
+body[data-layout="text"][data-dir="rot"][data-vert="1"][data-align="left"] .line { text-align: start; }
+
+/* ---------------- 唱片模式（参考 music-player-concise） ----------------
+   三处关键动效：
+   - 唱片是 76px 的圆（--disc），绝对定位、top 为负，从药丸上方探出来，并且始终在最上层
+   - 信息卡片在药丸**后面**（z-index 更低），靠"往上滑"露出来，.42s
+   - 播放时唱片按 --spin 转（默认 4s/圈），暂停时 animation-play-state: paused 停在原地
+*/
+
+/* 唱片预设：颜色都走变量，切换 data-disc-preset 即可换整套外观 */
+body[data-layout="disc"] {
+  --disc-accent: var(--accent);
+  --disc-pill-bg: #ffffff;
+  --disc-pill-fg: var(--accent);
+  --disc-pill-border: rgba(255, 255, 255, 0.7);
+  --disc-pill-junction-shadow: 0 -6px 12px rgba(0, 0, 0, 0.16);
+  --disc-card-bg: rgba(255, 255, 255, 0.55);
+  --disc-card-fg: #1b1b1f;
+  --disc-card-sub: rgba(27, 27, 31, 0.55);
+  --disc-card-border: rgba(255, 255, 255, 0.65);
+  --disc-card-shadow: none;
+  --disc-rail-bg: #ffffff;
+  --disc-rail-track-shadow: inset 0 0 0 1px rgba(22, 24, 29, 0.08);
+  --disc-ring-track: rgba(27, 27, 31, 0.18);
+  --disc-ring-glow: none;
+  --disc-avatar-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5);
+  --disc-backdrop: none;
+  --disc-grooves: none;
+  --disc-btn: var(--accent);
+  --disc-btn-hover: color-mix(in srgb, var(--accent) 78%, #1b1b1f);
+}
+body[data-layout="disc"][data-disc-preset="glass"] {
+  --disc-pill-bg: rgba(16, 18, 24, 0.42);
+  --disc-pill-fg: #f2f4f8;
+  --disc-pill-border: rgba(255, 255, 255, 0.16);
+  --disc-pill-junction-shadow: 0 -6px 14px rgba(0, 0, 0, 0.22);
+  --disc-card-bg: rgba(255, 255, 255, 0.16);
+  --disc-card-fg: var(--accent);
+  --disc-card-sub: rgba(242, 244, 248, 0.55);
+  --disc-card-border: rgba(255, 255, 255, 0.3);
+  --disc-card-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+  --disc-rail-bg: rgba(255, 255, 255, 0.28);
+  --disc-rail-track-shadow: none;
+  --disc-ring-track: rgba(255, 255, 255, 0.22);
+  --disc-backdrop: blur(18px) saturate(1.25);
+  --disc-btn: var(--accent);
+  --disc-btn-hover: color-mix(in srgb, var(--accent) 82%, #ffffff);
+}
+body[data-layout="disc"][data-disc-preset="vinyl"] {
+  --disc-accent: #f2c078;
+  --disc-pill-bg: #191410;
+  --disc-pill-fg: #e7c79a;
+  --disc-pill-border: rgba(242, 192, 120, 0.22);
+  --disc-pill-junction-shadow: 0 -6px 12px rgba(0, 0, 0, 0.28);
+  --disc-card-bg: rgba(30, 23, 17, 0.86);
+  --disc-card-fg: #f4e6d2;
+  --disc-card-sub: rgba(244, 230, 210, 0.55);
+  --disc-card-border: rgba(242, 192, 120, 0.16);
+  --disc-card-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+  --disc-rail-bg: #5b4632;
+  --disc-rail-track-shadow: none;
+  --disc-ring-track: rgba(242, 192, 120, 0.2);
+  --disc-avatar-shadow: 0 0 0 1px rgba(242, 192, 120, 0.25);
+  --disc-grooves: repeating-radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.35) 0 1px, transparent 1px 5px);
+  --disc-btn: #e7c79a;
+  --disc-btn-hover: #f2c078;
+}
+body[data-layout="disc"][data-disc-preset="mono"] {
+  --disc-accent: #f2f2f2;
+  --disc-pill-bg: #111111;
+  --disc-pill-fg: #f2f2f2;
+  --disc-pill-border: #333333;
+  --disc-pill-junction-shadow: 0 -5px 10px rgba(0, 0, 0, 0.3);
+  --disc-card-bg: rgba(17, 17, 17, 0.82);
+  --disc-card-fg: #f2f2f2;
+  --disc-card-sub: rgba(255, 255, 255, 0.5);
+  --disc-card-border: #2c2c2c;
+  --disc-card-shadow: none;
+  --disc-rail-bg: #333333;
+  --disc-rail-track-shadow: none;
+  --disc-ring-track: rgba(255, 255, 255, 0.18);
+  --disc-avatar-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
+  --disc-btn: #f2f2f2;
+  --disc-btn-hover: #ffffff;
+}
+
+.disc-shell {
+  display: none;
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  width: 300px;
+  -webkit-app-region: no-drag;
+  padding-top: 0;
+}
+
+/* 唱片窗的拖动交给白色药丸和信息卡片；按钮和唱片本身保持可交互 */
+body[data-layout="disc"] .disc-bar,
+body[data-layout="disc"] .toast { -webkit-app-region: drag; }
+/* 锁定后唱片药丸和卡片也不能拖窗口（需要比上面的规则更具体） */
+body[data-layout="disc"][data-locked="1"] .disc-bar,
+body[data-layout="disc"][data-locked="1"] .toast { -webkit-app-region: no-drag; }
+body[data-layout="disc"] .disc-actions .tb,
+body[data-layout="disc"] .disc-avatar { -webkit-app-region: no-drag; }
+
+body[data-layout="disc"] .disc-shell {
+  display: flex;
+  /* 整体等比缩放（唱片、药丸、卡片一起放大缩小） */
+  transform: scale(var(--scale, 1));
+  transform-origin: bottom center;
+}
+body[data-layout="disc"] .stage { justify-content: flex-end; align-items: center; }
+body[data-layout="disc"] .row,
+body[data-layout="disc"] .rail,
+body[data-layout="disc"] .energy { display: none; }
+
+/* 卡片裁切壳：固定在药丸顶边，卡片在里面滑动，毛玻璃下不会透出隐藏部分 */
+.toast-wrap {
+  order: -1;
+  flex: 0 0 auto;
+  width: 88%;
+  margin-bottom: -26px;
+  overflow: hidden;
+  clip-path: inset(0 0 26px 0);
+}
+
+/* 信息卡片：在药丸后面往上滑出来 */
+.toast {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 0;
+  padding: 6px 14px 34px;
+  border-radius: 14px;
+  background: var(--disc-card-bg, rgba(24, 26, 32, 0.94));
+  color: var(--disc-card-fg, #f2f4f8);
+  border: 1px solid var(--disc-card-border, transparent);
+  box-shadow: var(--disc-card-shadow, none);
+  backdrop-filter: var(--disc-backdrop, none);
+  -webkit-backdrop-filter: var(--disc-backdrop, none);
+  /* 单列左对齐；左边让开唱片 */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-left: calc(var(--disc, 64px) + 18px);
+  padding-right: 14px;
+  row-gap: 2px;
+  opacity: 0;
+  transform: translateY(100%);
+  max-height: 120px;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 260ms ease 240ms, transform 620ms cubic-bezier(.22, 1, .36, 1);
+}
+
+body[data-playing="1"] .toast {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+/* 卡片内容依次浮现 */
+.toast-lyric,
+.toast-progress {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 220ms ease, transform 260ms ease;
+}
+body[data-playing="1"] .toast-lyric { opacity: 1; transform: none; transition-delay: 100ms; }
+body[data-playing="1"] .toast-progress { opacity: 1; transform: none; transition-delay: 150ms; }
+
+/* 歌词 + 进度/时间：卡片里只放这两行；字号跟随「通用 › 字号」的 --fs */
+.toast-lyric {
+  width: 100%;
+  max-width: 100%;
+  margin-top: 1px;
+  font-size: calc(13px * var(--fs, 0.85));
+  line-height: 1.5;
+  text-align: left;
+  color: var(--disc-accent, var(--accent));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toast-lyric .w {
+  color: var(--disc-card-sub, rgba(242, 244, 248, 0.55));
+  transition: color 140ms linear;
+}
+.toast-lyric .w.on { color: var(--disc-accent, var(--accent)); }
+.toast-lyric.line-only { color: var(--disc-accent, var(--accent)); }
+.toast-lyric:empty { display: none; }
+
+.toast-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 5px;
+}
+.toast-time {
+  flex: 0 0 auto;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--disc-card-sub, rgba(242, 244, 248, 0.55));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 进度条：白轨道 + 粉色填充 + 末端圆点（参考实现的那颗 knob） */
+.toast-rail {
+  position: relative;
+  flex: 1 1 auto;
+  width: auto;
+  height: 3px;
+  margin: 0;
+  border-radius: 2px;
+  background: var(--disc-rail-bg, #ffffff);
+  box-shadow: var(--disc-rail-track-shadow, inset 0 0 0 1px rgba(22, 24, 29, 0.06));
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+/* 进度条只有 3px，放大可点击区域但不改视觉高度 */
+.toast-rail::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -7px;
+  bottom: -7px;
+}
+.toast-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: 2px;
+  background: var(--disc-accent, var(--accent));
+  transition: width 240ms linear;
+  pointer-events: none;
+}
+.toast-fill::after {
+  content: "";
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--disc-accent, var(--accent));
+}
+
+/* 药丸：白底、大圆角、粉色投影，压在卡片上面 */
+.disc-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
+  height: 76px;
+  padding: 0 14px 0 calc(var(--disc, 64px) + 6px);
+  border-radius: 16px;
+  background: var(--disc-pill-bg, #ffffff);
+  color: var(--disc-pill-fg, #ded3e1);
+  border: 1px solid var(--disc-pill-border, transparent);
+  box-shadow: var(--disc-pill-junction-shadow, 0 -5px 12px rgba(0, 0, 0, 0.16));
+  backdrop-filter: var(--disc-backdrop, none);
+  -webkit-backdrop-filter: var(--disc-backdrop, none);
+}
+
+/* 唱片：比药丸高，探出上边缘，永远在最上层 */
+.disc-avatar {
+  position: absolute;
+  left: 12px;
+  top: -22px;
+  z-index: 3;
+  width: var(--disc, 64px);
+  height: var(--disc, 64px);
+  transition: transform 240ms cubic-bezier(.22, 1.3, .36, 1);
+}
+.disc-avatar:hover { transform: scale(1.05); }
+
+.disc-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  background: rgba(24, 26, 32, 0.94);
+  box-shadow: var(--disc-avatar-shadow, 0 0 0 1px rgba(255, 255, 255, 0.08));
+  animation: disc-spin var(--spin, 4s) linear infinite;
+  animation-play-state: paused;
+  will-change: transform;
+}
+body[data-playing="1"] .disc-avatar img { animation-play-state: running; }
+
+/* 黑胶预设的唱片纹（别的预设置为 none） */
+.disc-avatar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 50%;
+  pointer-events: none;
+  background: var(--disc-grooves, none);
+  opacity: 0.8;
+}
+
+/* 整首进度环：唱片外圈，跟着预设强调色走；唱片图片自身旋转，环保持静止 */
+.disc-avatar .ring {
+  position: absolute;
+  inset: -4px;
+  z-index: 4;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from -90deg,
+    var(--disc-accent, var(--accent)) calc(var(--disc-progress, 0) * 1turn),
+    var(--disc-ring-track, rgba(24, 26, 32, 0.18)) 0
+  );
+  filter: var(--disc-ring-glow, none);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+}
+
+/* 唱片中心的小白点（参考实现 .cover:after） */
+.disc-avatar::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 5;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+@keyframes disc-spin {
+  from { transform: rotateZ(0); }
+  to { transform: rotateZ(360deg); }
+}
+
+.disc-actions {
+  position: absolute;
+  left: calc(18px + var(--disc, 64px) + 18px);
+  right: calc(18px + 14px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+}
+.disc-actions .tb {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--disc-accent) 14%, transparent);
+  color: var(--disc-btn, var(--accent));
+  transition: transform 120ms ease, color 160ms ease, background 160ms ease;
+}
+.disc-actions .tb:hover {
+  color: var(--disc-btn-hover, var(--disc-btn));
+  background: color-mix(in srgb, var(--disc-accent) 24%, transparent);
+}
+.disc-actions .tb:active { transform: scale(0.88); }
+.disc-actions .tb.play {
+  color: var(--disc-btn, var(--accent));
+  width: 40px;
+  height: 40px;
+  background: color-mix(in srgb, var(--disc-accent) 24%, transparent);
+}
+.disc-actions .tb.play:hover {
+  color: var(--disc-btn-hover, var(--disc-btn));
+  background: color-mix(in srgb, var(--disc-accent) 34%, transparent);
+}
+.disc-actions svg { display: block; }
+.measure {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  display: inline-block;
+  max-width: none;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ---------------- 风格预设 ---------------- */
+
+/* 描边：字是空心的，只留轮廓。浅色壁纸/照片背景上最不容易糊 */
+body[data-theme="outline"] .line.cur,
+body[data-theme="outline"] .line.cur .w {
+  color: transparent;
+  text-shadow: none;
+  -webkit-text-stroke: 1.4px var(--text);
+  transition: -webkit-text-stroke-color 140ms linear;
+}
+
+body[data-theme="outline"] .line.cur .w { -webkit-text-stroke-color: rgba(255, 255, 255, 0.55); }
+body[data-theme="outline"] .line.cur .w.on { -webkit-text-stroke-color: var(--accent); }
+body[data-theme="outline"] .line.cur.line-only {
+  -webkit-text-stroke-color: var(--accent);
+}
+
+body[data-theme="outline"] .line.trans,
+body[data-theme="outline"] .line.prev,
+body[data-theme="outline"] .line.next {
+  color: transparent;
+  text-shadow: none;
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.42);
+}
+
+body[data-theme="outline"] .line.trans { -webkit-text-stroke-color: rgba(255, 255, 255, 0.6); }
+body[data-theme="outline"] .line.prev { -webkit-text-stroke-color: rgba(255, 255, 255, 0.22); }
+
+/* 柔焦：当前行放大、其余更淡更小，读起来有层次（AMLL 那类的克制版） */
+body[data-theme="soft"] .line.cur {
+  transform: scale(1.06);
+  transition: transform 240ms ease, opacity 200ms ease;
+}
+
+body[data-theme="soft"] .line.prev {
+  opacity: 0.32;
+  transform: scale(0.88);
+}
+
+body[data-theme="soft"] .line.next {
+  opacity: 0.55;
+  transform: scale(0.93);
+}
+
+/* 逐字填充（默认开启，和风格正交）：唱到的字亮、没唱到的暗，逐字更明确；
+   封面模式改成打字机（未唱到的字隐藏 + 真实光标，见上面的 .caret 规则）。
+   描边/柔焦/极简风格可以叠在它上面。 */
+body[data-fill="1"] .line.cur .w { color: rgba(255, 255, 255, 0.34); transition: color 140ms linear; }
+body[data-fill="1"] .line.cur .w.on { color: var(--accent); }
+body[data-fill="1"] .line.cur.line-only { color: var(--accent); }
+
+@keyframes caret { 50% { opacity: 0; } }
+/* 风格叠在逐字填充之上。
+   ⚠️ 逐字模式下不能用 text-shadow：绘制顺序是「背景 → 投影 → 字形」，
+   未唱到的字形是半透明的，投影会直接盖在字上，整行看起来像一块黑字（实测踩过）。
+   所以这里用 filter: drop-shadow()——它画在元素渲染结果的下层，不会盖住字色。 */
+body[data-fill="1"][data-theme="classic"] .line.cur {
+  filter: drop-shadow(0 1px calc(2px * var(--shadow-k)) #000);
+}
+
+body[data-fill="1"][data-theme="soft"] .line.cur {
+  filter: drop-shadow(0 2px calc(7px * var(--shadow-k)) #000);
+}
+
+body[data-fill="1"][data-theme="minimal"] .line.cur {
+  text-shadow: none;
+}
+
+/* 极简：不要投影，靠亮度区分；一般配「卡片」背景用 */
+body[data-theme="minimal"] .line.cur,
+body[data-theme="minimal"] .line.cur .w,
+body[data-theme="minimal"] .line.cur .w.on,
+body[data-theme="minimal"] .line.trans,
+body[data-theme="minimal"] .line.prev,
+body[data-theme="minimal"] .line.next,
+body[data-theme="minimal"] .placeholder {
+  text-shadow: none;
+}
+
+body[data-theme="minimal"] .line.next { color: rgba(255, 255, 255, 0.45); }
+body[data-theme="minimal"] .line.prev { color: rgba(255, 255, 255, 0.32); }
+
+/* 极简在填充模式下：当前行不要任何投影和描边，邻居压得更暗 */
+body[data-fill="1"][data-theme="minimal"] .line.next { opacity: 0.38; }
+body[data-fill="1"][data-theme="minimal"] .line.prev { opacity: 0.26; }

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>D HUD 能量条</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1200px; height: 340px; overflow: hidden;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    background:
+      radial-gradient(600px 300px at 18% 20%, rgba(120, 90, 200, .55), transparent 70%),
+      radial-gradient(700px 340px at 78% 30%, rgba(40, 140, 160, .45), transparent 70%),
+      radial-gradient(500px 260px at 55% 90%, rgba(200, 90, 120, .30), transparent 70%),
+      linear-gradient(135deg, #1a1f2e, #0d1016 60%, #141a24);
+  }
+  .hud {
+    position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%);
+    width: 860px; display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  .line { font-size: 30px; font-weight: 700; color: #fff; letter-spacing: .8px;
+          text-shadow: 0 1px 3px #000, 0 0 20px rgba(0,0,0,.6); }
+  .line .on { color: #5eead4; }
+  .sub { font-size: 13px; color: rgba(255,255,255,.42); letter-spacing: 2px; text-transform: uppercase; }
+  /* 一排竖条当"能量条"：整体从暗到亮，扫过表示进度 */
+  .energy { display: flex; align-items: flex-end; gap: 3px; height: 34px; width: 100%; justify-content: center; }
+  .energy i {
+    flex: 0 0 auto; width: 4px; border-radius: 2px;
+    background: linear-gradient(180deg, #5eead4, #35b8a4);
+    box-shadow: 0 0 8px rgba(94,234,212,.35);
+  }
+  .meter { display: flex; align-items: center; gap: 14px; width: 100%; }
+  .meter .pct { font-size: 11px; color: rgba(255,255,255,.5); font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+  .meter .track { flex: 1 1 auto; height: 2px; background: rgba(255,255,255,.12); position: relative; }
+  .meter .track .done { position: absolute; left: 0; top: 0; bottom: 0; width: 52%; background: rgba(94,234,212,.85); }
+  .tag { position: absolute; left: 28px; bottom: 20px; font-size: 12px; color: rgba(255,255,255,.45); }
+</style>
+</head>
+<body>
+  <div class="hud">
+    <div class="line">夜空中最<span class="on">亮的星</span></div>
+    <div class="sub">can you hear it</div>
+    <div class="energy" id="energy"></div>
+    <div class="meter">
+      <span class="pct">52%</span>
+      <span class="track"><span class="done"></span></span>
+      <span class="pct">02:14</span>
+    </div>
+  </div>
+  <div class="tag">D · 单行 + HUD 能量条</div>
+  <script>
+    // 一条"正在跳动"的频谱：中间高两边低，随机抖动
+    const box = document.getElementById('energy')
+    const N = 56
+    for (let i = 0; i < N; i++) {
+      const bar = document.createElement('i')
+      const center = 1 - Math.abs(i - N / 2) / (N / 2)
+      bar.style.height = Math.round(6 + center * 26 * (0.55 + Math.random() * 0.45)) + 'px'
+      bar.style.opacity = String(0.35 + center * 0.6)
+      box.appendChild(bar)
+    }
+  </script>
+</body>
+</html>

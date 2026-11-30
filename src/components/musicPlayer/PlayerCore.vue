@@ -145,6 +145,9 @@
         </div>
       </div>
       <div class="barRight">
+        <div class="barItem desktopLyricWrap" title="桌面歌词" @click="$bus.$emit('desktopLyricGuide')">
+          <BaseIcon name="desktopLyric" :size="18"/>
+        </div>
         <div class="barItem volumeWrap">
           <BaseIcon ref="volumeBtn" name="volume" @click="showVolume = !showVolume"/>
           <transition name="volume-pop">
@@ -322,7 +325,7 @@ import pubsub from "pubsub-js";
 import { mapState } from "vuex"
 import { normalizeTrack } from "@/utils/normalize"
 import config from "@/config"
-import { buildBackground } from "@/utils/colorExtractor"
+import { buildBackground, extractPalette } from "@/utils/colorExtractor"
 import QualityMenu from "@/components/musicPlayer/QualityMenu"
 import ModeMenu from "@/components/musicPlayer/ModeMenu"
 import { setAudioCache, getAudioCache, getAudioUrl, removeAudioCache } from "@/utils/audioCache"
@@ -341,6 +344,10 @@ import { toHttpsUrl, imgParam } from "@/utils/filters";
 import { mvIdOf, isMvDead } from "@/utils/songMv";
 import { unblockBrief, unblockDetail, qualityTierShort } from "@/utils/audioSource";
 import { songMvMixin } from "@/mixins/songMvMixin";
+// 桌面歌词伴生窗：进度要一直往外报，跟大播放器展不展开无关（没开启时是空操作）
+import * as desktopLyric from "@/utils/desktopLyric";
+// 浏览器置顶窗（兜底）：同一个进度源，两边一起喂
+import * as pipLyric from "@/utils/pipLyric";
 
 // 打卡门槛：播满 30 秒或过半（先到者）。
 // 太短的「点一下就切」报了也不会被网易云计入，只会白打一次接口。
@@ -1013,6 +1020,9 @@ export default {
     },
     timeNow(n) {
       this.isExpand && this.$emit('tUpdate', n)
+      // 桌面歌词窗：播放器收起来时 tUpdate 不发，但桌面窗照样要跟着唱
+      desktopLyric.setPosition(Number(n), this.isPlay, (this.sel && this.sel.playbackRate) || 1)
+      pipLyric.setPosition(Number(n), this.isPlay, (this.sel && this.sel.playbackRate) || 1)
       // 副歌形态优先：到副歌终点就切歌，别等整曲自然播完
       if (this._onRangeTick(n)) return
       if (this.sel.currentTime === this.timeDuration) this._autoNext()
@@ -1074,6 +1084,11 @@ export default {
       this._syncTitle()
       this._syncMediaSession()
       this._broadcastNowPlaying()
+      // 暂停/继续时 timeNow 不再变化，桌面上会一直按上次的「播放中」往外推；
+      // 所以状态一变就补发一条，桌面窗立刻停住/续上
+      const t = this.sel && typeof this.sel.currentTime === 'number' ? this.sel.currentTime : Number(this.timeNow) || 0
+      desktopLyric.setPosition(t, this.isPlay, (this.sel && this.sel.playbackRate) || 1)
+      pipLyric.setPosition(t, this.isPlay, (this.sel && this.sel.playbackRate) || 1)
     },
     isPending() {
       // 加载态推给浮窗：那段时间光环只流动、不呼吸，避免"没声还在喘气"
@@ -1280,6 +1295,11 @@ export default {
       img.crossOrigin = 'anonymous'
       img.onload = () => {
         this.miniBgStyle = buildBackground(img)
+        // 同一张封面顺手取几个颜色给桌面歌词的「炫彩背景」
+        try {
+          const palette = extractPalette(img, 3)
+          if (palette.length) this.$bus.$emit('lyricPalette', palette)
+        } catch (e) { /* 取色失败不影响播放 */ }
       }
       img.onerror = () => {
         this.miniBgStyle = ''

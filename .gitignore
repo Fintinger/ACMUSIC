@@ -38,3 +38,14 @@ edge-profile/
 chrome-diag/
 edge-diag*/
 
+# 多分支并行时 git worktree 的落点（.agents/worktrees/…），不该进版本库
+.agents/
+
+# 桌面歌词伴生窗打出来的绿色包（258MB，随时可重新生成）
+desktop-lyric/release/
+
+# Tauri 对照实验的编译产物
+desktop-lyric-tauri/src-tauri/target/
+desktop-lyric-tauri/src-tauri/gen/
+desktop-lyric-tauri/src-tauri/Cargo.lock
+

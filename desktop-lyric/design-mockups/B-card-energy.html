@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>B 卡片 + 能量条</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1200px; height: 340px; overflow: hidden;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    background:
+      radial-gradient(600px 300px at 18% 20%, rgba(120, 90, 200, .55), transparent 70%),
+      radial-gradient(700px 340px at 78% 30%, rgba(40, 140, 160, .45), transparent 70%),
+      radial-gradient(500px 260px at 55% 90%, rgba(200, 90, 120, .30), transparent 70%),
+      linear-gradient(135deg, #1a1f2e, #0d1016 60%, #141a24);
+  }
+  .card {
+    position: absolute; left: 50%; bottom: 42px; transform: translateX(-50%);
+    width: 780px; padding: 16px 22px 12px;
+    border-radius: 18px;
+    background: rgba(10, 12, 18, .58);
+    border: 1px solid rgba(255, 255, 255, .10);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, .45);
+    display: flex; gap: 16px; align-items: center;
+  }
+  .cover {
+    width: 62px; height: 62px; border-radius: 12px; flex: 0 0 auto;
+    background: conic-gradient(from 210deg, #8a7ef2, #5eead4, #f472b6, #8a7ef2);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
+  }
+  .body { flex: 1 1 auto; min-width: 0; }
+  .cur { font-size: 25px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cur .on { color: #8a7ef2; }
+  .tr { margin-top: 3px; font-size: 12.5px; color: rgba(255,255,255,.55);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta { flex: 0 0 auto; text-align: right; }
+  .meta .time { font-size: 11px; color: rgba(255,255,255,.5); font-variant-numeric: tabular-nums; letter-spacing: .3px; }
+  .meta .song { margin-top: 6px; font-size: 11px; color: rgba(255,255,255,.32); }
+  /* 能量条：底槽 + 渐变填充 + 光标点 + 频谱小节 */
+  .bar { position: relative; height: 4px; margin-top: 14px; border-radius: 2px; background: rgba(255,255,255,.10); }
+  .bar .fill { position: absolute; inset: 0 auto 0 0; width: 52%; border-radius: 2px;
+               background: linear-gradient(90deg, #6d63e8, #8a7ef2 60%, #a99cf9); box-shadow: 0 0 12px rgba(138,126,242,.55); }
+  .bar .knob { position: absolute; left: 52%; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px;
+               border-radius: 50%; background: #fff; box-shadow: 0 0 10px rgba(138,126,242,.9); }
+  .eq { position: absolute; right: 0; top: -9px; display: flex; align-items: flex-end; gap: 2px; height: 22px; }
+  .eq i { width: 2px; background: #8a7ef2; opacity: .75; border-radius: 1px; }
+  .tag { position: absolute; left: 28px; bottom: 20px; font-size: 12px; color: rgba(255,255,255,.45); letter-spacing: .5px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="cover"></div>
+    <div class="body">
+      <div class="cur">夜空中最<span class="on">亮的星</span></div>
+      <div class="tr">the brightest star in the night sky · 逃跑计划</div>
+      <div class="bar">
+        <div class="fill"></div>
+        <div class="knob"></div>
+        <div class="eq">
+          <i style="height:6px"></i><i style="height:12px"></i><i style="height:18px"></i><i style="height:9px"></i>
+          <i style="height:15px"></i><i style="height:21px"></i><i style="height:11px"></i><i style="height:17px"></i>
+          <i style="height:8px"></i><i style="height:14px"></i>
+        </div>
+      </div>
+    </div>
+    <div class="meta">
+      <div class="time">02:14 / 04:18</div>
+      <div class="song">下一句 · 能否听清</div>
+    </div>
+  </div>
+  <div class="tag">B · 卡片 + 封面 + 进度/能量条</div>
+</body>
+</html>

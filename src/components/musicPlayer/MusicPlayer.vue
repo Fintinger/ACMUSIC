@@ -92,6 +92,18 @@
             <span :class="{ active: rightTab === 'info' }" @click="rightTab = 'info'"><BaseIcon name="disc"/> 歌曲信息</span>
             <span :class="{ active: rightTab === 'tracks' }" @click="rightTab = 'tracks'"><BaseIcon name="play"/> 相似歌曲</span>
             <span :class="{ active: rightTab === 'playlist' }" @click="rightTab = 'playlist'"><BaseIcon name="list"/> 相似歌单</span>
+            <!-- 桌面歌词：需要本机跑 desktop-lyric/ 那个伴生小窗，连不上时只提示不报错 -->
+            <button
+                type="button"
+                class="dlToggle"
+                :class="{ 'is-on': desktopLyricOn }"
+                :title="desktopLyricTitle"
+                :aria-pressed="desktopLyricOn"
+                aria-label="桌面歌词"
+                @click="toggleDesktopLyric"
+            >
+              <BaseIcon name="desktopLyric" :size="17"/>
+            </button>
           </div>
           <div class="rightContent">
             <div v-show="rightTab === 'lyric'" class="tabPanel">
@@ -152,11 +164,16 @@ import SongInfoPanel from "@/components/musicPlayer/SongInfoPanel";
 import CommentLayout from "@/components/layout/CommentLayout";
 import { buildBackground } from "@/utils/colorExtractor";
 import { parseLyricData, parseLrcText, findActiveIndex, findActiveWord } from "@/utils/lyric";
+// 桌面歌词伴生小窗（见 desktop-lyric/）。没装的时候所有调用都是空操作。
+import * as desktopLyric from "@/utils/desktopLyric";
+// 兜底：没装伴生组件时用浏览器的文档画中画，置顶但不透明/不点透
+import * as pipLyric from "@/utils/pipLyric";
 import config from "@/config";
 import * as tracksApi from "@/api/Tracks";
 import { isLoggedIn } from "@/utils/auth";
 import { songMvMixin } from "@/mixins/songMvMixin";
 import { collectSongs } from "@/utils/songList";
+import { getBpm } from "@/utils/songBpm";
 
 export default {
   name: "MusicPlayer",
@@ -193,6 +210,20 @@ export default {
       colorSongId: null,
       // 当前歌曲的全站红心总数（/song/red/count），0 表示还没取到
       likedTotal: 0,
+      // 桌面歌词：开关只决定「要不要尝试连本地 ws」，连不上不影响播放
+      desktopLyricOn: false,
+      desktopLyricStatus: 'idle',
+      desktopLyricSupported: false,
+      dlBpm: 0,
+      dlOffStatus: null,
+      dlOffCommand: null,
+      dlOffOffset: null,
+      // 桌面窗里调的歌词偏移（毫秒，正值 = 歌词延后），两边共用一套时间轴
+      dlOffsetMs: 0,
+      pipLyricOn: false,
+      pipOffChange: null,
+      pipTimer: null,
+      pipLyricRef: null,
     }
   },
   computed: {
@@ -238,6 +269,19 @@ export default {
     bufferPercent() { return this.duration ? (this.bufferedTime / this.duration) * 100 : 0 },
     // 直接订阅 Core 的响应式状态，乐观更新与失败回滚同步显示。
     isLiked() { return this.coreReady ? this.$refs.pgPanel.isLiked : false },
+    /**
+     * 桌面歌词按钮的 tooltip：把「没装组件」和「装了但连不上」分开说，
+     * 否则用户点完没反应会以为是网站坏了。
+     */
+    desktopLyricTitle() {
+      if (!this.desktopLyricSupported) return '桌面歌词（当前浏览器不支持连接本地组件）'
+      if (!this.desktopLyricOn) return '桌面歌词'
+      if (!desktopLyric.isPaired()) return '桌面歌词未配对，点击配对'
+      if (this.desktopLyricStatus === 'connected') return '桌面歌词已开启（点击关闭）'
+      if (this.desktopLyricStatus === 'connecting') return '正在连接桌面歌词组件…'
+      if (this.desktopLyricStatus === 'offline') return '未检测到桌面歌词组件，点击重试'
+      return '桌面歌词'
+    },
     /** 红心旁的数字：`227w+`（万以下直接给原数）。
      *  不用接口的 countDesc —— 它是粗分档，682 万会被描述成 "100w+"。 */
     likedTotalText() {
@@ -257,8 +301,22 @@ export default {
       if (!id) return
       this.resolveSongMv(this.currentSong)
       this.fetchLikedTotal(id)
+      this.dlBpm = 0
+      desktopLyric.setTrack(this._dlTrack())
+      // 唱片"按 BPM"模式用：拿到后校验 song id，防止快速切歌把旧 BPM 盖到新歌上
+      getBpm(id).then((bpm) => {
+        if (!this.currentSong || this.currentSong.id !== id) return
+        this.dlBpm = bpm
+        desktopLyric.setTrack(this._dlTrack())
+      })
     },
-    timeNow(val) { this.needUpdate(val) },
+    timeNow(val) {
+      this.needUpdate(val)
+      // 置顶窗（PiP）也要进度：这里再喂一次，不依赖 PlayerCore 那条路径
+      pipLyric.setPosition(val, this.isPlaying, 1)
+    },
+    // 在样式面板里调偏移时，页面上的歌词立刻跟着移，不用等下一次 timeupdate
+    dlOffsetMs() { this.needUpdate(this.timeNow) },
     rightTab() { this._rememberUi() },
     coverUrl(url) { if (url) this.$nextTick(() => this.updateBackground()) },
     '$route'() { if (this.isExpand) this.isExpand = false },
@@ -435,6 +493,9 @@ export default {
         if (seq !== this.lyricSeq) return
         this.lyric = rows
         this.lyricLoading = false
+        // 桌面歌词窗同步一份（没开启时是空操作）
+        desktopLyric.setLyrics(rows)
+        pipLyric.setLyrics(rows)
         this.lastActiveIdx = -1
         // 新歌词的第一句可能十几秒后才出现，needUpdate 那时才会滚动；
         // 不在这里归零就会停在上一首滚到的位置，看起来像歌词串了
@@ -456,6 +517,151 @@ export default {
       }).catch(() => legacy())
     },
     timeUpdate(t) { this.timeNow = t * 1 },
+
+    /* ---------------- 桌面歌词（伴生小窗，见 desktop-lyric/） ---------------- */
+
+    /**
+     * 当前歌曲 → 桌面窗要的元信息。
+     * 桌面窗不碰任何接口，歌名/歌手只用来显示，歌词由网页推过去。
+     */
+    _dlTrack() {
+      const s = this.currentSong || {}
+      if (!s.id) return null
+      return {
+        id: s.id,
+        name: this.songName,
+        artists: this.artistNames,
+        album: this.albumName,
+        cover: this.coverUrl || '',
+        duration: Math.round(this.duration || 0),
+        bpm: this.dlBpm || 0,
+      }
+    },
+
+    toggleDesktopLyric() {
+      if (!desktopLyric.isSupported()) {
+        this.$message({ message: '当前浏览器不支持连接本地桌面歌词组件', type: 'warning' })
+        return
+      }
+      // 未配对：先引导配对，不直接开连接
+      if (!desktopLyric.isPaired()) {
+        if (this.desktopLyricOn) {
+          desktopLyric.disable()
+          this.desktopLyricOn = false
+        }
+        this.$bus.$emit('desktopLyricGuide')
+        return
+      }
+      // 关：直接断开，桌面窗会停在最后一帧
+      if (this.desktopLyricOn) {
+        desktopLyric.disable()
+        this.desktopLyricOn = false
+        return
+      }
+      this.desktopLyricOn = true
+      desktopLyric.enable()
+      // 先把现状灌一遍：用户很可能是在歌已经放到一半时点的
+      desktopLyric.setTrack(this._dlTrack())
+      if (this.lyric.length) desktopLyric.setLyrics(this.lyric)
+      const p = this.$refs.pgPanel
+      desktopLyric.setPosition(
+        Number(this.timeNow) || 0,
+        this.isPlaying,
+        (p && p.sel && p.sel.playbackRate) || 1
+      )
+      // 连不上是常态（没装组件）：直接弹引导，比一句「没找到」有用
+      setTimeout(() => {
+        if (this.desktopLyricOn && this.desktopLyricStatus !== 'connected') {
+          this.$bus.$emit('desktopLyricGuide')
+        }
+      }, 2600)
+    },
+
+    /** 桌面窗上的按钮：播放器始终归网页，这里只转发动作 */    _handleDesktopLyricCommand(msg) {
+      if (!msg || !msg.action) return
+      switch (msg.action) {
+        case 'playpause': this.togglePlay(); break
+        case 'next': this.nextTrack(); break
+        case 'prev': this.prevTrack(); break
+        case 'seek': {
+          // 桌面歌词点某一句：跳到该句起始时间；暂停状态顺手播放
+          const p = this.$refs.pgPanel
+          const v = Number(msg.value)
+          if (p && p.sel && isFinite(v)) {
+            const end = Number(p.timeDuration) || 0
+            p.sel.currentTime = Math.max(0, end > 0 ? Math.min(v, end) : v)
+            if (!p.isPlay) p.playSong()
+          }
+          break
+        }
+        default: break
+      }
+    },
+
+    /* ---------------- 浏览器置顶窗（Document PiP 兜底） ---------------- */
+
+    _feedPip() {
+      pipLyric.setAccent(getComputedStyle(document.documentElement).getPropertyValue('--theme-accent-rgb').trim())
+      pipLyric.setLyrics(this.lyric)
+      const p = this.$refs.pgPanel
+      pipLyric.setPosition(
+        Number(this.timeNow) || 0,
+        this.isPlaying,
+        (p && p.sel && p.sel.playbackRate) || 1
+      )
+    },
+
+    async togglePipLyric() {
+      if (pipLyric.isEnabled()) {
+        pipLyric.disable()
+        this._stopPipTicker()
+        return
+      }
+      if (!pipLyric.isSupported()) {
+        this.$message({ message: '当前浏览器不支持置顶小窗（需要 Chrome / Edge）', type: 'warning' })
+        return
+      }
+      // Document PiP 对后台/被遮挡的文档是直接卡住不返回的，先拦一下
+      if (document.visibilityState === 'hidden') {
+        this.$message({ message: '标签页不在前台，先切回来再点（浏览器不允许后台开置顶窗）', type: 'warning' })
+        return
+      }
+      this._feedPip()
+      // requestWindow 必须在用户手势里同步调用，所以这里不能先 await 别的
+      const ok = await pipLyric.enable()
+      if (!ok) {
+        this.$message({ message: '置顶窗没开起来：浏览器需要一次真实点击，或当前版本不支持', type: 'warning' })
+        return
+      }
+      this._feedPip()
+      this._startPipTicker()
+    },
+
+    /**
+     * 置顶窗开着期间，由播放器自己每 200ms 喂一次进度。
+     * 不依赖 PlayerCore 那条推送：窗口是从这里打开的，用同一份模块状态最稳
+     * （webpack 分包时模块可能被复制成两份，跨实例喂数据会永远停在占位符）。
+     */
+    _startPipTicker() {
+      this._stopPipTicker()
+      this.pipTimer = setInterval(() => {
+        const p = this.$refs.pgPanel
+        if (!p || !p.sel) return
+        if (this.pipLyricRef !== this.lyric) {
+          this.pipLyricRef = this.lyric
+          pipLyric.setLyrics(this.lyric)
+        }
+        pipLyric.setPosition(p.sel.currentTime || 0, p.isPlay, p.sel.playbackRate || 1)
+      }, 200)
+    },
+
+    _stopPipTicker() {
+      if (this.pipTimer) {
+        clearInterval(this.pipTimer)
+        this.pipTimer = null
+      }
+    },
+
     lyricClick(t) {
       const panel = this.$refs.pgPanel
       if (!panel) return
@@ -463,8 +669,13 @@ export default {
     },
     needUpdate(val) {
       if (!this.lyric.length) return
+      /**
+       * 歌词偏移：用户在桌面窗的样式面板里调的，跟着 ws 同步过来。
+       * 只影响"哪一行算当前行"，进度条和时钟仍然是原始播放时间。
+       */
+      const t = val * 1 - (this.dlOffsetMs || 0) / 1000
       // 当前行 = 最后一个 t <= 播放进度 的行（旧实现取的是"下一行"，会导致高亮提前一行）
-      const curIdx = findActiveIndex(this.lyric, val)
+      const curIdx = findActiveIndex(this.lyric, t)
       if (curIdx !== this.lastActiveIdx) {
         this.lyric.forEach((ly, i) => {
           const on = i === curIdx
@@ -495,7 +706,7 @@ export default {
       // 逐字进度：仅对 yrc 行生效，wcur 之前的字点亮
       const line = curIdx >= 0 ? this.lyric[curIdx] : null
       if (line && line.words && line.words.length) {
-        const wi = findActiveWord(line, val)
+        const wi = findActiveWord(line, t)
         if (line.wcur !== wi) line.wcur = wi
       }
     },
@@ -662,9 +873,35 @@ export default {
     this.$refs.pgPanel.$on('getSimi', this.concurrentRequestsGetSimi)
     this.coreReady = true
     this._restoreUi()
+    // 桌面歌词：先挂状态/命令监听，再恢复上次的开关（恢复时可能立刻开始连接）
+    this.desktopLyricSupported = desktopLyric.isSupported()
+    this.dlOffStatus = desktopLyric.onStatus((s) => {
+      this.desktopLyricStatus = s
+      // 引导弹窗里配对成功会直接 enable()，这里把开关镜像回来
+      this.desktopLyricOn = desktopLyric.isEnabled()
+    })
+    this.dlOffCommand = desktopLyric.onCommand((msg) => this._handleDesktopLyricCommand(msg))
+    this.dlOffOffset = desktopLyric.onOffset((ms) => { this.dlOffsetMs = ms })
+    // PlayerCore 从封面取好的颜色 → 桌面歌词的「炫彩背景」
+    this.$bus.$on('lyricPalette', (colors) => desktopLyric.setPalette(colors))
+    this.desktopLyricOn = desktopLyric.restore()
+    this.desktopLyricStatus = desktopLyric.getStatus()
+    // 浏览器置顶窗（兜底）：状态由工具模块回调，播放器只镜像一份给 UI
+    this.pipOffChange = pipLyric.onChange((on) => {
+      this.pipLyricOn = on
+      if (!on) this._stopPipTicker()
+    })
+    this.pipLyricOn = pipLyric.isEnabled()
+    this.$bus.$on('pipLyric', this.togglePipLyric)
   },
   beforeDestroy() {
     if (this.scrollObserver) this.scrollObserver.disconnect()
+    if (this.dlOffStatus) this.dlOffStatus()
+    if (this.dlOffCommand) this.dlOffCommand()
+    if (this.dlOffOffset) this.dlOffOffset()
+    if (this.pipOffChange) this.pipOffChange()
+    this._stopPipTicker()
+    this.$bus.$off('pipLyric', this.togglePipLyric)
   }
 }
 </script>
@@ -1169,5 +1406,29 @@ export default {
     .controlsRow .playBtn { width: 56px; height: 56px; }
     .lyricsScroll { min-height: 300px; height: 65vh; }
   }
+}
+
+/**
+ * 桌面歌词开关：放在「歌词 / 歌曲信息 / 相似歌曲 / 相似歌单」这一行的末尾。
+ * 做成图标按钮而不是第五个 tab —— 它不是内容视图，点了不切面板；开启后点亮主色。
+ */
+.playerWrapper .rightTabs .dlToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  margin-left: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--player-menu-muted);
+  cursor: pointer;
+  transition: color 180ms ease, background 180ms ease;
+  &:hover { color: var(--player-menu-text); background: rgba(255, 255, 255, .07); }
+  &.is-on { color: var(--theme-accent); }
+  &:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; }
 }
 </style>

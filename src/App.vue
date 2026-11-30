@@ -70,6 +70,7 @@
                       <BaseIcon name="user"/>个人主页
                     </el-dropdown-item>
                     <el-dropdown-item :command="openAccentPicker" class="menu-item"><BaseIcon name="palette"/>主题颜色</el-dropdown-item>
+                    <el-dropdown-item :command="openDesktopLyricGuide" class="menu-item"><BaseIcon name="desktopLyric"/>桌面歌词</el-dropdown-item>
                     <el-dropdown-item :command="goBlacklist" class="menu-item"><BaseIcon name="block"/>音乐黑名单</el-dropdown-item>
                     <el-dropdown-item :command="openChangelog" class="menu-item">
                       <BaseIcon name="calendar"/>更新日志<i v-if="changelogUnread" class="menu-dot"></i>
@@ -102,6 +103,8 @@
       <AccentPicker v-if="showAccentPicker"/>
     </el-dialog>
     <ChangelogDialog :visible.sync="showChangelog"/>
+    <!-- 桌面歌词组件引导：头像菜单进来，或播放器里连不上组件时由 $bus 唤起 -->
+    <DesktopLyricGuide :visible.sync="showDesktopLyricGuide"/>
     <!-- 「添加到歌单」全局弹窗：歌曲行 / 播放列表 / 大播放器都通过 $bus 唤起，只此一份 -->
     <AddToPlaylistDialog/>
     <div v-show="showPlayer" class="player">
@@ -127,6 +130,7 @@ import AiAssistant from "@/components/AiAssistant";
 import AccentPicker from '@/components/common/AccentPicker';
 import ChangelogDialog from '@/components/common/ChangelogDialog';
 import AddToPlaylistDialog from '@/components/common/AddToPlaylistDialog';
+import DesktopLyricGuide from '@/components/common/DesktopLyricGuide';
 import { isChangelogUnread, markChangelogSeen } from '@/utils/changelog';
 import {watchAccent} from '@/utils/accent';
 import {doLogout} from "@/utils/auth";
@@ -137,7 +141,7 @@ import {getStoredTheme, setTheme, watchTheme} from '@/utils/theme'
 
 export default {
   name: 'App',
-  components: {MusicPlayer, DoSearch, PageBack, AppFooter, MobileNotice, AccentPicker, ChangelogDialog, AddToPlaylistDialog, AiAssistant},
+  components: {MusicPlayer, DoSearch, PageBack, AppFooter, MobileNotice, AccentPicker, ChangelogDialog, AddToPlaylistDialog, AiAssistant, DesktopLyricGuide},
   data() {
     return {
       song: {},
@@ -146,6 +150,8 @@ export default {
       showSearch: false,
       showAccentPicker: false,
       showChangelog: false,
+      // 桌面歌词组件引导（头像菜单 / 播放器里点不出歌词时都能唤起）
+      showDesktopLyricGuide: false,
       // AI 面板是否打开：只用来点亮搜索框里那个 ✦
       aiOpen: false,
       // 有新版本的更新日志未读时，头像与菜单项上点一个小红点
@@ -210,7 +216,7 @@ export default {
       if (this.isLogin) this.$store.dispatch('BlockAbout/init')
     },
     openAccentPicker() { this.showAccentPicker = true },
-    openChangelog() {
+    openDesktopLyricGuide() { this.showDesktopLyricGuide = true },    openChangelog() {
       this.showChangelog = true
       // 打开即视为已读：小红点只在"还没看过这一版"时出现
       markChangelogSeen()
@@ -370,6 +376,8 @@ export default {
     this.$bus.$on('mvClk', this.mvClick)
     this.$bus.$on('vClk', this.videoClick)
     this.$bus.$on('uClk', this.userClick)
+    // 播放器里点「桌面歌词」但本机没连上时，广播出来让这里的引导弹窗接住
+    this.$bus.$on('desktopLyricGuide', this.openDesktopLyricGuide)
 
     //清空播放列表
     //emit in PlayerCore.vue
@@ -401,6 +409,7 @@ export default {
     if (this._stopAccentWatch) this._stopAccentWatch()
     if (this._stopThemeWatch) this._stopThemeWatch()
     this.$bus.$off('ai-panel-state', this.onAiPanelState)
+    this.$bus.$off('desktopLyricGuide', this.openDesktopLyricGuide)
     window.removeEventListener('scroll', this._onScroll)
     window.removeEventListener('pagehide', this._onPageHide)
     if (this._scrollTimer) { clearTimeout(this._scrollTimer); this._scrollTimer = null }

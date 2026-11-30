@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>E 竖排</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1200px; height: 340px; overflow: hidden; position: relative;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    background:
+      radial-gradient(600px 300px at 18% 20%, rgba(120, 90, 200, .55), transparent 70%),
+      radial-gradient(700px 340px at 78% 30%, rgba(40, 140, 160, .45), transparent 70%),
+      radial-gradient(500px 260px at 55% 90%, rgba(200, 90, 120, .30), transparent 70%),
+      linear-gradient(135deg, #1a1f2e, #0d1016 60%, #141a24);
+  }
+  .scrim {
+    position: absolute; right: 0; top: 0; bottom: 0; width: 460px;
+    background: linear-gradient(270deg, rgba(6,8,12,.62), rgba(6,8,12,0));
+  }
+  /* 两列各自绝对定位 + writing-mode，别用 flex（竖排里 flex 主轴会变成竖直，容易量歪） */
+  .col {
+    position: absolute; top: 26px;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    white-space: nowrap;
+  }
+  .col.cur {
+    right: 56px;
+    font-size: 25px; font-weight: 700; letter-spacing: 5px; color: #fff;
+    text-shadow: 0 2px 14px rgba(0,0,0,.7);
+  }
+  .col.cur .on { color: #8a7ef2; }
+  .col.next {
+    right: 104px;
+    font-size: 17px; letter-spacing: 5px; color: rgba(255,255,255,.30);
+  }
+  .info { position: absolute; left: 40px; bottom: 30px; line-height: 1.7; }
+  .info .title { font-size: 14px; color: rgba(255,255,255,.65); }
+  .info .artist { font-size: 12px; color: rgba(255,255,255,.35); }
+  .tag { position: absolute; left: 40px; top: 26px; font-size: 12px; color: rgba(255,255,255,.45); }
+</style>
+</head>
+<body>
+  <div class="scrim"></div>
+  <div class="tag">E · 竖排（右侧两列）</div>
+  <div class="col next">能否听清</div>
+  <div class="col cur">夜空中最<span class="on">亮的星</span></div>
+  <div class="info">
+    <div class="title">夜空中最亮的星</div>
+    <div class="artist">逃跑计划 · 世界</div>
+  </div>
+</body>
+</html>
