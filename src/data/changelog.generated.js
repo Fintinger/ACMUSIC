@@ -2,6 +2,18 @@
 // 改内容请编辑仓库根目录的 CHANGELOG.md，然后跑 yarn changelog（build/serve 会自动跑）。
 export default [
     {
+        "version": "1.11.1",
+        "date": "2026-11-30",
+        "sections": [
+            {
+                "title": "新增",
+                "items": [
+                    "桌面歌词上线：歌词以透明置顶窗浮在桌面上；点底部播放条右侧的显示器图标，或头像菜单 →「桌面歌词」，按引导开启即可"
+                ]
+            }
+        ]
+    },
+    {
         "version": "1.11.0",
         "date": "2026-11-28",
         "sections": [
