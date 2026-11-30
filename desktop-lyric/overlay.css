@@ -365,6 +365,8 @@ body[data-layout="cover"] .static-lines { display: none; }
   opacity: 1;
   transition: height 140ms linear, background 160ms linear;
 }
+/* 暂停时完全静止：不再随机跳动，也不保留过渡 */
+.energy.is-paused i { transition: none; }
 
 /* ---------------- B：封面 · 聊天记录 ----------------
    动态消息列表：每条 = 圆形封面 + 气泡（歌词 + 该句起始时间）。

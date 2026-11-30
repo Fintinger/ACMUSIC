@@ -46,6 +46,8 @@ let duration = 0
 let lastProgress = -1
 let energyBars = []
 let lastEnergyAt = 0
+let lastEnergyKey = ''
+let energyWasPlaying = null
 
 const STALE_MS = 1500
 
@@ -751,7 +753,23 @@ function paintProgress(t) {
  */
 function paintEnergy(now) {
   if (document.body.dataset.layout !== 'hud' || !energyBars.length) return
+  // 暂停/网页端掉线时不再随机跳动：暂停瞬间直接冻住当前高度；
+  // 只有在暂停中拖了进度（位置真的变了）才允许重画一次。
+  const playing = !!(pos && pos.playing && Date.now() - pos.at <= STALE_MS)
+  const justPaused = energyWasPlaying === true && !playing
+  energyWasPlaying = playing
+  elEnergy.classList.toggle('is-paused', !playing)
+  if (justPaused) {
+    lastEnergyKey = curIdx + '|' + (currentTime() - offsetSec).toFixed(2)
+    return
+  }
   if (now - lastEnergyAt < 110) return
+  const t = currentTime() - offsetSec
+  if (!playing) {
+    const key = curIdx + '|' + t.toFixed(2)
+    if (key === lastEnergyKey) return
+    lastEnergyKey = key
+  }
   lastEnergyAt = now
   const n = energyBars.length
   const half = (n - 1) / 2
@@ -782,6 +800,8 @@ let energyCount = 0
 function buildEnergy(n) {
   const count = Math.max(8, Math.min(96, Number(n) || 56))
   energyCount = count
+  lastEnergyKey = ''
+  energyWasPlaying = null
   elEnergy.innerHTML = ''
   energyBars = []
   for (let i = 0; i < count; i++) {
