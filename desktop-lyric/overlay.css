@@ -578,7 +578,7 @@ body[data-layout="disc"] {
   --disc-pill-bg: #ffffff;
   --disc-pill-fg: var(--accent);
   --disc-pill-border: rgba(255, 255, 255, 0.7);
-  --disc-pill-shadow: 0 20px 20px 0 color-mix(in srgb, var(--accent) 60%, transparent);
+  --disc-pill-junction-shadow: 0 -6px 12px rgba(0, 0, 0, 0.16);
   --disc-card-bg: rgba(255, 255, 255, 0.55);
   --disc-card-fg: #1b1b1f;
   --disc-card-sub: rgba(27, 27, 31, 0.55);
@@ -597,7 +597,7 @@ body[data-layout="disc"] {
 body[data-layout="disc"][data-disc-preset="glass"] {
   --disc-pill-bg: rgba(255, 255, 255, 0.16);
   --disc-pill-border: rgba(255, 255, 255, 0.3);
-  --disc-pill-shadow: 0 8px 28px rgba(0, 0, 0, 0.26);
+  --disc-pill-junction-shadow: 0 -6px 14px rgba(0, 0, 0, 0.22);
   --disc-card-bg: rgba(16, 18, 24, 0.42);
   --disc-card-fg: #f2f4f8;
   --disc-card-sub: rgba(242, 244, 248, 0.55);
@@ -615,7 +615,7 @@ body[data-layout="disc"][data-disc-preset="vinyl"] {
   --disc-pill-bg: #191410;
   --disc-pill-fg: #e7c79a;
   --disc-pill-border: rgba(242, 192, 120, 0.22);
-  --disc-pill-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+  --disc-pill-junction-shadow: 0 -6px 12px rgba(0, 0, 0, 0.28);
   --disc-card-bg: rgba(30, 23, 17, 0.94);
   --disc-card-fg: #f4e6d2;
   --disc-card-sub: rgba(244, 230, 210, 0.55);
@@ -634,7 +634,7 @@ body[data-layout="disc"][data-disc-preset="mono"] {
   --disc-pill-bg: #111111;
   --disc-pill-fg: #f2f2f2;
   --disc-pill-border: #333333;
-  --disc-pill-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+  --disc-pill-junction-shadow: 0 -5px 10px rgba(0, 0, 0, 0.3);
   --disc-card-bg: #111111;
   --disc-card-fg: #f2f2f2;
   --disc-card-sub: rgba(255, 255, 255, 0.5);
@@ -680,7 +680,7 @@ body[data-layout="disc"] .energy { display: none; }
   order: -1;
   position: relative;
   z-index: 1;
-  width: 100%;
+  width: 88%;
   box-sizing: border-box;
   margin-bottom: -26px;
   padding: 10px 16px 32px;
@@ -699,13 +699,13 @@ body[data-layout="disc"] .energy { display: none; }
   padding-right: 14px;
   row-gap: 2px;
   opacity: 0;
-  transform: translateY(56px);
+  transform: translateY(86px);
   max-height: 120px;
   overflow: hidden;
   pointer-events: none;
   /* 卡片下沿藏在药丸后面：固定窗口内从药丸后往上滑，窗口不再随播放状态改高度 */
   clip-path: inset(0 0 26px 0);
-  transition: opacity 180ms ease, transform 420ms cubic-bezier(.22, 1.2, .36, 1);
+  transition: opacity 260ms ease 240ms, transform 620ms cubic-bezier(.22, 1, .36, 1);
 }
 
 body[data-playing="1"] .toast {
@@ -829,7 +829,7 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
   background: var(--disc-pill-bg, #ffffff);
   color: var(--disc-pill-fg, #ded3e1);
   border: 1px solid var(--disc-pill-border, transparent);
-  box-shadow: var(--disc-pill-shadow, none);
+  box-shadow: var(--disc-pill-junction-shadow, 0 -5px 12px rgba(0, 0, 0, 0.16));
   backdrop-filter: var(--disc-backdrop, none);
   -webkit-backdrop-filter: var(--disc-backdrop, none);
 }

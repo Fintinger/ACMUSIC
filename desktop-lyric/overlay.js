@@ -864,13 +864,13 @@ function updateToastInfo() {
   }
 }
 
-/** 唱片转速：manual=面板固定秒数；bpm=一圈约 2 拍（120/BPM），无 BPM 按 100，钳在 1.8–3.6s */
+/** 唱片转速：manual=面板固定秒数；bpm=一圈约 8 拍（480/BPM），无 BPM 按 100，钳在 2.4–8s */
 function applyDiscSpin() {
   if (!style) return
   let sec = Number(style.discSpeed) || 4
   if (style.discSpeedMode === 'bpm') {
     const bpm = Number(trackBpm) || 100
-    sec = Math.min(3.6, Math.max(1.8, 120 / bpm))
+    sec = Math.min(8, Math.max(2.4, 480 / bpm))
   }
   document.documentElement.style.setProperty('--spin', String(sec) + 's')
 }
