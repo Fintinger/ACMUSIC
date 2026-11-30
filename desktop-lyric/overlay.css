@@ -320,6 +320,10 @@ body[data-hover="1"][data-locked="1"] .badge { opacity: 1; }
   text-shadow: 0 1px 2px #000;
 }
 
+/* 封面消息容器：非封面布局下不生成盒子，保持原来的 .lyrics > .line 直属结构 */
+.msg, .msg-body { display: contents; }
+.msg-avatar, .msg-meta { display: none; }
+
 .rail {
   display: none;
   position: relative;
@@ -361,54 +365,148 @@ body[data-hover="1"][data-locked="1"] .badge { opacity: 1; }
   transition: height 140ms linear, background 160ms linear;
 }
 
-/* B：封面 + 进度 */
-body[data-layout="cover"] .art { display: block; }
-/* 聊天气泡：封面当头像，歌词当消息，时间在消息下面 */
-body[data-layout="cover"] .art img { border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.14); }
+/* ---------------- B：封面 · 聊天记录 ----------------
+   每条消息 = 圆形封面 + 气泡（歌词 + 该句起始时间）。
+   双行 = 上一句 + 当前句；三行再加下一句。文字纯平，不加任何投影/描边。 */
+body[data-layout="cover"] .art { display: none; }
+body[data-layout="cover"] .row {
+  justify-content: flex-start;
+  padding-left: 0;
+  width: auto;
+  max-width: none;
+  align-self: center;
+}
 body[data-layout="cover"] .lyrics {
-  align-items: flex-start;
-  text-align: left;
-  padding: 8px 12px 6px;
-  max-width: var(--maxw, 560px);
-  border-radius: 14px 14px 14px 4px;
-  background: rgba(18, 20, 28, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
-}
-body[data-layout="cover"] .meta {
   display: flex;
-  flex-direction: row;
-  align-items: center;
-  margin-top: 2px;
-  font-size: 10.5px;
-  color: rgba(255, 255, 255, 0.42);
-}
-body[data-layout="cover"] .rail { display: none; }
-
-/* 封面·双行：上一句和当前句各一个气泡，中间留间距（像聊天记录） */
-body[data-layout="cover"][data-lines="2"] .lyrics {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  padding: 0;
+  max-width: none;
+  width: auto;
   background: none;
   border: none;
   box-shadow: none;
-  padding: 0;
-  gap: 10px;
-  align-items: stretch;
 }
-body[data-layout="cover"][data-lines="2"] .line.prev,
-body[data-layout="cover"][data-lines="2"] .line.cur {
+body[data-layout="cover"] .msg {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  max-width: 100%;
+}
+body[data-layout="cover"] .msg-avatar {
   display: block;
+  flex: 0 0 auto;
+  width: var(--avatar, 56px);
+  height: var(--avatar, 56px);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--cover, none) center / cover no-repeat, rgba(18, 20, 28, 0.85);
+}
+body[data-layout="cover"] .msg-body {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: var(--maxw, 560px);
+  padding: 8px 12px 6px;
+  border-radius: 14px 14px 14px 4px;
   background: rgba(18, 20, 28, 0.55);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  padding: 6px 12px;
 }
-body[data-layout="cover"][data-lines="2"] .line.prev {
-  display: block !important;
-  font-size: calc(15px * var(--fs));
-  color: rgba(255, 255, 255, 0.5);
+body[data-layout="cover"] .msg-body .line { display: block; max-width: 100%; }
+body[data-layout="cover"] .msg-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 3px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.42);
+  font-variant-numeric: tabular-nums;
 }
-body[data-layout="cover"][data-lines="2"] .line.next { display: none; }
-body[data-layout="cover"][data-lines="2"] .meta { padding-left: 2px; }
+/* 上一句 50% 透明；当前句正常；下一句（三行时才出）更淡 */
+body[data-layout="cover"] .line.prev,
+body[data-layout="cover"] .line.next {
+  font-size: calc(34px * var(--fs));
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: 0.5px;
+  color: rgba(255, 255, 255, 0.92);
+}
+body[data-layout="cover"] .line.prev { opacity: 0.5; }
+body[data-layout="cover"] .line.next { opacity: 0.35; }
+/* 上一句已经唱完：整句用主色（和截图里已经发出的消息一致） */
+body[data-layout="cover"] .line.prev .w,
+body[data-layout="cover"] .line.prev.line-only { color: var(--accent); }
+/* 翻译挂在当前气泡下面，不带头像/气泡 */
+body[data-layout="cover"] .msg-trans {
+  display: flex;
+  width: auto;
+  margin-left: calc(var(--avatar, 56px) + 10px);
+}
+body[data-layout="cover"] .msg-trans .msg-body {
+  flex: 0 1 auto;
+  max-width: var(--maxw, 560px);
+  padding: 0 0 0 12px;
+  background: none;
+  border: none;
+}
+body[data-layout="cover"] .msg-trans .line {
+  font-size: calc(17px * var(--fs));
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: 500;
+  line-height: 1.3;
+}
+body[data-layout="cover"] .msg-trans.is-empty { display: none; }
+/* 行数：1=仅当前；2=上一句+当前；3=再加下一句；翻译关掉时整块消失 */
+body[data-layout="cover"][data-lines="1"] .msg-prev,
+body[data-layout="cover"][data-lines="1"] .msg-next,
+body[data-layout="cover"][data-lines="2"] .msg-next { display: none; }
+body[data-layout="cover"][data-tr="0"] .msg-trans { display: none; }
+/* 固定宽度：窗口宽度由面板定，气泡占满剩余宽度；跟随歌词时贴内容 */
+body[data-layout="cover"][data-width="fixed"] .row,
+body[data-layout="cover"][data-width="fixed"] .lyrics,
+body[data-layout="cover"][data-width="fixed"] .msg { width: 100%; }
+body[data-layout="cover"][data-width="fixed"] .msg-body {
+  flex: 1 1 auto;
+  max-width: min(var(--maxw, 560px), calc(100% - var(--avatar, 56px) - 10px));
+}
+body[data-layout="cover"][data-width="fixed"] .msg-trans { width: calc(100% - var(--avatar, 56px) - 10px); }
+body[data-layout="cover"][data-width="fixed"] .msg-trans .msg-body {
+  flex: 1 1 auto;
+  max-width: 100%;
+}
+/* 文字纯平：封面模式不要任何投影/描边（主题/逐字填充的 filter 也一起压掉） */
+body[data-layout="cover"] .line,
+body[data-layout="cover"] .line.cur,
+body[data-layout="cover"] .line.prev,
+body[data-layout="cover"] .line.next,
+body[data-layout="cover"] .line.trans,
+body[data-layout="cover"] .line .w,
+body[data-layout="cover"] .line .w.on,
+body[data-layout="cover"] .placeholder { text-shadow: none !important; -webkit-text-stroke: 0 !important; }
+body[data-layout="cover"] .line.cur { filter: none !important; }
+/* 逐字打字机：当前句还没唱到的字先隐藏（保留宽度，气泡不跳），光标在最后一个已唱字后面 */
+body[data-layout="cover"][data-fill="1"] .line.cur .w { visibility: hidden; }
+body[data-layout="cover"][data-fill="1"] .line.cur .w.on { visibility: visible; }
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.14em;
+  background: var(--accent);
+  animation: caret 1s steps(1) infinite;
+}
+/* 歌词推进时：上一句和当前句一起做一次轻微的上移淡入 */
+body[data-layout="cover"] .msg.chat-in { animation: chat-in 260ms ease-out; }
+@keyframes chat-in {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: none; }
+}
+body[data-layout="cover"] .rail { display: none; }
 
 /* F：唱片 + 进度环 */
 
@@ -419,7 +517,6 @@ body[data-layout="hud"] .energy { display: flex; width: 100%; justify-content: s
 body[data-layout="hud"] .line.trans { font-size: calc(12px * var(--fs)); letter-spacing: 2px; text-transform: uppercase; }
 
 /* 布局激活时，别让"居中"的旧规则把内容顶歪 */
-body[data-layout="cover"] .row,
 body[data-layout="disc"] .row { justify-content: flex-start; padding-left: 6px; }
 body[data-layout="hud"] .row { justify-content: center; }
 
@@ -713,21 +810,11 @@ body[data-theme="soft"] .line.next {
 }
 
 /* 逐字填充（默认开启，和风格正交）：唱到的字亮、没唱到的暗，逐字更明确；
-   cover 布局额外给一个闪烁光标，像打字机。描边/柔焦/极简风格可以叠在它上面。 */
+   封面模式改成打字机（未唱到的字隐藏 + 真实光标，见上面的 .caret 规则）。
+   描边/柔焦/极简风格可以叠在它上面。 */
 body[data-fill="1"] .line.cur .w { color: rgba(255, 255, 255, 0.34); transition: color 140ms linear; }
 body[data-fill="1"] .line.cur .w.on { color: var(--accent); }
 body[data-fill="1"] .line.cur.line-only { color: var(--accent); }
-
-body[data-fill="1"][data-layout="cover"] .line.cur::after {
-  content: "";
-  display: inline-block;
-  width: 2px;
-  height: 1em;
-  margin-left: 3px;
-  vertical-align: -0.14em;
-  background: var(--accent);
-  animation: caret 1s steps(1) infinite;
-}
 
 @keyframes caret { 50% { opacity: 0; } }
 /* 风格叠在逐字填充之上。

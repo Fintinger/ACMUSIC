@@ -26,6 +26,18 @@ const elRailFill = $('rail-fill')
 const elEnergy = $('energy')
 const elStage = $('stage')
 const elRow = document.querySelector('.row')
+const elMsgPrev = $('msg-prev')
+const elMsgCur = $('msg-cur')
+const elMsgTrans = $('msg-trans')
+const elMetaPrevTime = $('meta-prev-time')
+const elMetaPrevDur = $('meta-prev-dur')
+const elMetaCurTime = $('meta-cur-time')
+const elMetaCurDur = $('meta-cur-dur')
+const elMetaNextTime = $('meta-next-time')
+const elMetaNextDur = $('meta-next-dur')
+const elCaret = document.createElement('span')
+elCaret.className = 'caret'
+elCaret.setAttribute('aria-hidden', 'true')
 const elDiscImg = $('disc-img')
 const elToastFill = $('toast-fill')
 const elToastTitle = $('toast-title')
@@ -145,6 +157,32 @@ function prevLineText(idx) {
   return ''
 }
 
+/** 上一句 / 下一句（带行对象，封面聊天记录要显示该句的起始时间） */
+function prevLineData(idx) {
+  for (let i = idx - 1; i >= 0; i--) {
+    if (lineText(lines[i])) return { idx: i, line: lines[i] }
+    if (idx - i > 1) break
+  }
+  return null
+}
+
+function nextLineData(idx) {
+  for (let i = idx + 1; i < lines.length; i++) {
+    if (lineText(lines[i])) return { idx: i, line: lines[i] }
+    if (i - idx > 1) break
+  }
+  return null
+}
+
+function isCoverLayout() {
+  return document.body.dataset.layout === 'cover'
+}
+
+/** 封面 + 逐字填充 = 打字机（未唱到的字隐藏，光标跟在最后一个已唱字后面） */
+function isTypewriter() {
+  return isCoverLayout() && document.body.dataset.fill === '1'
+}
+
 /* ------------------------------------------------------------------ 尺寸自适应 */
 
 /**
@@ -206,14 +244,28 @@ function applyFit() {
     return
   }
 
+  // 封面：每行是「头像 + 气泡」，窗口直接贴合这组聊天记录。
+  // 跟随歌词时量 .row 的包围盒（宽高一起）；固定宽度由主进程定宽，这里只调高度。
+  if (layout === 'cover') {
+    if (style.widthMode === 'fixed') {
+      const h = contentHeight()
+      if (h > 0) window.acdl.fitHeight(h)
+      return
+    }
+    const rect = elRow.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    const w = Math.ceil(rect.width + style.padX * 2)
+    const h = Math.ceil(rect.height + style.padY * 2)
+    window.acdl.fitBox(w, h)
+    return
+  }
+
   computeFitWidth()
   if (!fitW) {
     window.acdl.fitWidth(0)
     return
   }
-  // 左右 padding ×2 + 一点余量；封面列 56 + 间距 14，封面右边还有一列时间（约 62）
-  const artExtra = layout === 'cover' ? 132 : 0
-  window.acdl.fitWidth(Math.ceil(fitW + artExtra + style.padX * 2 + 12))
+  window.acdl.fitWidth(Math.ceil(fitW + style.padX * 2 + 12))
 }
 
 /**
@@ -252,8 +304,9 @@ function contentHeight() {
 
 function scheduleHeightFit() {
   // 旋转模式的宽高由 fitRotated 一次算完；这里再发一次 fit-height 会把它覆盖成
-  // 另一个数（两个 debounce 互相打架），窗口尺寸就会在两套值之间跳
-  if (isRotated()) return
+  // 另一个数（两个 debounce 互相打架），窗口尺寸就会在两套值之间跳。
+  // 封面模式的宽高也由 applyFit 的 cover 分支统一处理（固定宽度时只调高）。
+  if (isRotated() || (style && style.layout === 'cover')) return
   clearTimeout(heightTimer)
   heightTimer = setTimeout(() => {
     if (!window.acdl) return
@@ -263,24 +316,99 @@ function scheduleHeightFit() {
 }
 /* ------------------------------------------------------------------ 渲染 */
 
+/** 静态行（上一句 / 下一句）：封面里上一句已经唱完，整句用主色；其它布局保持纯文本 */
+function renderStaticLine(el, line, accent) {
+  if (!el) return
+  el.classList.remove('line-only')
+  el.textContent = ''
+  if (!line) return
+  const text = lineText(line)
+  if (!text) return
+  if (accent && line.words && line.words.length) {
+    const frag = document.createDocumentFragment()
+    line.words.forEach((w) => {
+      const span = document.createElement('span')
+      span.className = 'w on'
+      span.textContent = w[1]
+      frag.appendChild(span)
+    })
+    el.appendChild(frag)
+  } else if (accent && Array.from(text).length > 1) {
+    const frag = document.createDocumentFragment()
+    Array.from(text).forEach((ch) => {
+      const span = document.createElement('span')
+      span.className = 'w on'
+      span.textContent = ch
+      frag.appendChild(span)
+    })
+    el.appendChild(frag)
+  } else {
+    el.textContent = text
+    if (accent) el.classList.add('line-only')
+  }
+}
+
+function setChatMeta(timeEl, durEl, line) {
+  if (!timeEl || !durEl) return
+  timeEl.textContent = line ? fmtTime(line.t) : '0:00'
+  durEl.textContent = '/ ' + fmtTime(duration)
+}
+
+/** 封面聊天记录里每条消息的「该句起始时间 / 总时长」 */
+function updateChatMeta(idx) {
+  const cur = idx >= 0 && lines[idx] ? lines[idx] : null
+  const prev = idx >= 0 ? prevLineData(idx) : null
+  let next = idx >= 0 ? nextLineData(idx) : null
+  // 前奏阶段下一句位置会先显示第一句（和 buildLine 的行为一致）
+  if (idx < 0 && lines.length) next = { idx: 0, line: lines[0] }
+  setChatMeta(elMetaPrevTime, elMetaPrevDur, prev && prev.line)
+  setChatMeta(elMetaCurTime, elMetaCurDur, cur)
+  setChatMeta(elMetaNextTime, elMetaNextDur, next && next.line)
+}
+
+/** 打字机光标：放在最后一个已唱 span 后面 */
+function moveCaret(wi) {
+  if (!elCaret.parentNode) return
+  const next = wordSpans[wi + 1]
+  if (next) elCur.insertBefore(elCaret, next)
+  else elCur.appendChild(elCaret)
+}
+
+/** 歌词推进时给聊天记录一个轻微的上移淡入（只在行真的变了时触发） */
+function animateChatRows() {
+  const rows = [elMsgPrev, elMsgCur, elMsgTrans]
+  rows.forEach((el) => {
+    if (!el) return
+    el.classList.remove('chat-in')
+    void el.offsetWidth
+    el.classList.add('chat-in')
+  })
+}
+
 function buildLine(idx) {
+  const changed = idx !== curIdx
   curIdx = idx
   wordIdx = -1
   hasWords = false
   charMode = false
   wordSpans = []
+  elCaret.remove()
   elCur.textContent = ''
   elCur.classList.remove('line-only')
 
+  const cover = isCoverLayout()
   if (idx < 0 || !lines[idx]) {
     const ph = document.createElement('span')
     ph.className = 'placeholder'
     ph.textContent = lines.length ? '♪' : '等待 ACMUSIC 推送…'
     elCur.appendChild(ph)
     elTr.textContent = ''
-    elPrev.textContent = ''
+    renderStaticLine(elPrev, null, false)
     // 前奏还没开始唱：下一句位置先显示第一句，别只剩一个音符让人以为坏了
-    elNext.textContent = lines.length ? lineText(lines[0]) : ''
+    renderStaticLine(elNext, lines.length ? lines[0] : null, false)
+    if (elMsgTrans) elMsgTrans.classList.add('is-empty')
+    updateChatMeta(-1)
+    if (changed && cover) animateChatRows()
     scheduleFit()
     return
   }
@@ -324,8 +452,31 @@ function buildLine(idx) {
   }
 
   elTr.textContent = line.tr || ''
-  elPrev.textContent = prevLineText(idx)
-  elNext.textContent = nextLineText(idx)
+  if (elMsgTrans) elMsgTrans.classList.toggle('is-empty', !line.tr)
+  if (cover) {
+    // 上一句已经唱完：整句用主色（50% 透明度在 CSS 里），下一句保持普通文本
+    const prev = prevLineData(idx)
+    const next = nextLineData(idx)
+    renderStaticLine(elPrev, prev && prev.line, document.body.dataset.fill === '1')
+    renderStaticLine(elNext, next && next.line, false)
+  } else {
+    elPrev.classList.remove('line-only')
+    elNext.classList.remove('line-only')
+    elPrev.textContent = prevLineText(idx)
+    elNext.textContent = nextLineText(idx)
+  }
+  updateChatMeta(idx)
+
+  if (isTypewriter() && wordSpans.length) {
+    // 还没唱到的字在 CSS 里是 visibility:hidden；光标先放在第一个字前面，
+    // paintWords 会随着逐字进度把它往后挪
+    elCur.insertBefore(elCaret, wordSpans[0] || null)
+  } else if (isTypewriter() && text) {
+    // 单字行（没有拆分 span）也给一个光标；纯占位行（♪）不加
+    elCur.appendChild(elCaret)
+  }
+
+  if (changed && cover) animateChatRows()
   scheduleFit()
 }
 
@@ -352,6 +503,7 @@ function paintWords(t) {
     if (span) span.classList.toggle('on', i <= wi)
   }
   wordIdx = wi
+  if (isTypewriter()) moveCaret(wi)
 }
 
 function frame() {
@@ -503,8 +655,11 @@ function applyState(s) {
   }
   if (track && track.cover) {
     if (elArtImg.getAttribute('src') !== track.cover) elArtImg.src = track.cover
+    // 封面聊天记录每个气泡左边都有头像：用 CSS 变量给 .msg-avatar 当背景
+    document.documentElement.style.setProperty('--cover', `url("${String(track.cover).replace(/["\\]/g, '\\$&')}")`)
   } else {
     elArtImg.removeAttribute('src')
+    document.documentElement.style.removeProperty('--cover')
   }
   lastProgress = -1
   lines = Array.isArray(s.lines) ? s.lines.filter((l) => l && typeof l.t === 'number') : []
@@ -530,12 +685,13 @@ function applyState(s) {
 /**
  * 样式（主进程推来的完整 style 对象）。
  * 字体/尺度的变化不需要重启窗口，改 CSS 变量 + data-* 立刻生效；
- * 只有行数变化要重建当前行（行变了 → 逐字 span 也要重建）。
+ * 行数 / 逐字填充 / 布局变化要重建当前行（封面聊天记录和打字机结构跟着布局走）。
  */
 function applyStyle(st) {
   if (!st) return
   const prevLines = style && style.lines
   const prevFill = style ? style.fill !== false : true
+  const prevLayout = style && style.layout
   style = st
   const root = document.documentElement
   root.style.setProperty('--fs', String(st.fontSize))
@@ -577,11 +733,10 @@ function applyStyle(st) {
   background = st.background
   fontSize = st.fontSize
 
-  // 行数/逐字填充变了要重建当前行（逐字填充会把整行拆成单字 span）
-  if (prevLines !== st.lines || prevFill !== (st.fill !== false)) {
-    const keep = curIdx
-    curIdx = -2
-    buildLine(keep)
+  // 行数/逐字填充/布局变了要重建当前行（封面聊天记录、打字机光标、逐字 span 都跟这些有关）。
+  // 不要先把 curIdx 设成 -2：buildLine 会把它当成“换行”而触发上移动画，拖样式滑块时会一直闪。
+  if (prevLines !== st.lines || prevFill !== (st.fill !== false) || prevLayout !== st.layout) {
+    buildLine(curIdx)
   }
   // 字号/字体/行数都会影响尺寸，立刻重算
   scheduleFit()
