@@ -98,7 +98,7 @@ const DEFAULT_STYLE = {
   discSpeed: 4,   // 唱片转一圈几秒（manual 模式）
   discSpeedMode: 'manual', // manual=固定秒数；bpm=按歌曲 BPM（一圈≈2拍，缺省 100）
   discPreset: 'classic',    // classic | glass | vinyl | mono
-  discSize: 76,   // 唱片直径 px（唱片大小）
+  discSize: 64,   // 唱片直径 px（唱片大小，最大 64）
   scale: 1,       // 唱片模式整体缩放
   avatarSize: 56, // 封面布局头像直径 px
   maxWidth: 560,  // 封面气泡宽度：fixed=固定宽度；auto=适应歌词时的上限
@@ -390,7 +390,7 @@ function normalizeStyle(s) {
   out.discSpeed = Math.min(12, Math.max(2, Number(out.discSpeed) || 4))
   out.discSpeedMode = out.discSpeedMode === 'bpm' ? 'bpm' : 'manual'
   out.discPreset = ['classic', 'glass', 'vinyl', 'mono'].indexOf(out.discPreset) >= 0 ? out.discPreset : 'classic'
-  out.discSize = Math.min(96, Math.max(56, Number(out.discSize) || 76))
+  out.discSize = Math.min(64, Math.max(56, Number(out.discSize) || 64))
   out.avatarSize = Math.min(72, Math.max(40, Number(out.avatarSize) || 56))
   out.barCount = Math.min(72, Math.max(32, Number(out.barCount) || 56))
   out.rot = Math.round(Math.min(180, Math.max(-180, Number(out.rot) || 0)))

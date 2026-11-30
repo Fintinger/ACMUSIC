@@ -139,8 +139,8 @@ function render() {
 
   $('discSpeed').value = style.discSpeed || 4
   $('v-discSpeed').textContent = (style.discSpeed || 4) + 's / 圈'
-  $('discSize').value = style.discSize || 76
-  $('v-discSize').textContent = (style.discSize || 76) + 'px'
+  $('discSize').value = style.discSize || 64
+  $('v-discSize').textContent = (style.discSize || 64) + 'px'
   $('row-discSpeed').classList.toggle('is-hidden', style.discSpeedMode === 'bpm')
   $('discBpmHint').classList.toggle('is-hidden', style.discSpeedMode !== 'bpm')
   $('avatarSize').value = style.avatarSize || 56

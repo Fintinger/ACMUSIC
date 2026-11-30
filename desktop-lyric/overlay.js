@@ -33,13 +33,12 @@ elCaret.className = 'caret'
 elCaret.setAttribute('aria-hidden', 'true')
 const elDiscImg = $('disc-img')
 const elToastFill = $('toast-fill')
-const elDiscTitle = $('disc-title')
-const elDiscArtist = $('disc-artist')
+const elDiscBar = $('disc-bar')
 const elToastTime = $('toast-time')
 const elToastLyric = $('toast-lyric')
 const elIcoPlay = $('ico-play')
 
-const ICON_PLAY = '<path d="M8.5 5.2v13.6L19 12z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>'
+const ICON_PLAY = '<path d="M8.5 5.2v13.6L19 12z" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>'
 const ICON_PAUSE = '<rect x="7.6" y="5" width="3.6" height="14" rx="1.5"/><rect x="12.8" y="5" width="3.6" height="14" rx="1.5"/>'
 
 /** 当前歌曲信息（封面 / 时长 / BPM），B/F 布局要用 */
@@ -855,8 +854,11 @@ function timeFraction(row, t) {
 /* ---------------- 唱片模式：卡片信息 ---------------- */
 
 function updateToastInfo() {
-  if (elDiscTitle) elDiscTitle.textContent = (track && track.name) || ''
-  if (elDiscArtist) elDiscArtist.textContent = (track && track.artists) || ''
+  if (elDiscBar) {
+    const name = (track && track.name) || ''
+    const artists = (track && track.artists) || ''
+    elDiscBar.title = name ? (artists ? name + ' — ' + artists : name) : ''
+  }
   if (elDiscImg) {
     if (track && track.cover) {
       if (elDiscImg.getAttribute('src') !== track.cover) elDiscImg.src = track.cover
@@ -1001,7 +1003,7 @@ function applyStyle(st) {
   root.style.setProperty('--pad-x', String(st.padX == null ? 16 : st.padX) + 'px')
   root.style.setProperty('--pad-y', String(st.padY == null ? 4 : st.padY) + 'px')
   root.style.setProperty('--rot', String(st.rot || 0))
-  root.style.setProperty('--disc', String(st.discSize || 76) + 'px')
+  root.style.setProperty('--disc', String(st.discSize || 64) + 'px')
   applyDiscSpin()
   root.style.setProperty('--avatar', String(st.avatarSize || 56) + 'px')
   if (st.barCount && st.barCount !== energyCount) rebuildEnergy(st.barCount)
