@@ -655,7 +655,7 @@ body[data-layout="disc"][data-disc-preset="mono"] {
   align-items: center;
   width: 300px;
   -webkit-app-region: no-drag;
-  padding-top: 22px; /* 给探出来的唱片留位置 */
+  padding-top: 0;
 }
 
 /* 唱片窗的拖动交给白色药丸和信息卡片；按钮和唱片本身保持可交互 */
@@ -910,12 +910,13 @@ body[data-playing="1"] .disc-avatar img { animation-play-state: running; }
 .disc-actions {
   position: absolute;
   left: calc(18px + var(--disc, 64px) + 18px);
+  right: calc(18px + 14px);
   top: 50%;
   transform: translateY(-50%);
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-left: 0;
+  justify-content: space-between;
+  gap: 0;
 }
 .disc-actions .tb {
   width: 34px;

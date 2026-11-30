@@ -216,9 +216,9 @@ function applyFit() {
     const shell = document.getElementById('disc-shell')
     if (!shell) return
     const rect = shell.getBoundingClientRect()
-    const w = style.widthMode === 'fixed'
-      ? Math.ceil(style.fixedWidth || 560)
-      : Math.ceil(rect.width + style.padX * 2 + 8)
+    // 唱片窗始终贴合唱片的真实包围盒；「整体宽度固定」只服务于文字/封面，
+    // 否则固定 600/900 时左右会留一大块透明边。
+    const w = Math.ceil(rect.width + style.padX * 2 + 8)
     const h = Math.ceil(rect.height + style.padY * 2 + 2)
     window.acdl.fitBox(w, h, 'bottom')
     return
