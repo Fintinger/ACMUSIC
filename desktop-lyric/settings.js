@@ -132,6 +132,10 @@ function render() {
   // 中文竖排是「旋转」的子选项：横排时这一行不出现
   $('vertCJK').checked = style.cjkVertical === true
   $('row-vertCJK').classList.toggle('is-hidden', (style.textDir || 'h') !== 'rot')
+  // 竖排的「左对齐」实际是列从顶部起排；选项名跟着改，免得用户以为没生效
+  const verticalActive = (style.textDir || 'h') === 'rot' && style.cjkVertical === true
+  const alignLeftBtn = document.querySelector('.seg[data-key="align"] button[data-v="left"]')
+  if (alignLeftBtn) alignLeftBtn.textContent = verticalActive ? '顶部对齐' : '左对齐'
 
   $('discSpeed').value = style.discSpeed || 4
   $('v-discSpeed').textContent = (style.discSpeed || 4) + 's / 圈'

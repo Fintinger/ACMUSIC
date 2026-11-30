@@ -436,7 +436,6 @@ body[data-dir="rot"] .line { max-width: none; overflow: visible; text-overflow: 
    固定宽度在这种模式下表示「每列长度」（纵向），超长句在列尾裁掉。 */
 body[data-layout="text"][data-dir="rot"][data-vert="1"] .lyrics {
   flex-direction: row-reverse;
-  align-items: flex-start;
   gap: 10px;
 }
 body[data-layout="text"][data-dir="rot"][data-vert="1"] .line {
@@ -447,9 +446,14 @@ body[data-layout="text"][data-dir="rot"][data-vert="1"] .line {
   max-height: none;
   overflow: hidden;
   text-overflow: ellipsis;
-  /* 竖排的 inline 轴是纵向：短句从顶部开始，长句在列尾裁（不要居中后两头都裁） */
-  text-align: start;
 }
+/* 竖排的对齐轴和横排不同：横排的「左对齐」在竖排里对应「每列从顶部起排」，
+   「居中」则是整列在块高里垂直居中（固定列长时是字在列内居中）。
+   旧规则把 align-items / text-align 写死成起始边，所以通用里的文字对齐完全没反应。 */
+body[data-layout="text"][data-dir="rot"][data-vert="1"][data-align="center"] .lyrics { align-items: center; }
+body[data-layout="text"][data-dir="rot"][data-vert="1"][data-align="left"] .lyrics { align-items: flex-start; }
+body[data-layout="text"][data-dir="rot"][data-vert="1"][data-align="center"] .line { text-align: center; }
+body[data-layout="text"][data-dir="rot"][data-vert="1"][data-align="left"] .line { text-align: start; }
 
 /* ---------------- 唱片模式（参考 music-player-concise） ----------------
    三处关键动效：
