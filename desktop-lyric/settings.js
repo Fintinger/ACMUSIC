@@ -405,18 +405,23 @@ $('vertCJK').addEventListener('change', (e) => push({ cjkVertical: e.target.chec
       syncPair()
     })
   }
-  const copyPairing = $('btn-copy-pairing')
-  if (copyPairing) {
-    copyPairing.addEventListener('click', () => {
+  const pairingCode = $('pairingCode')
+  const pairingTip = $('pairingCopyTip')
+  let pairingTipTimer = null
+  if (pairingCode) {
+    pairingCode.addEventListener('click', () => {
       window.acdl.copyPairCode()
-      const old = copyPairing.textContent
-      copyPairing.textContent = '已复制'
-      setTimeout(() => { copyPairing.textContent = old }, 1200)
+      if (pairingTip) {
+        pairingTip.classList.add('is-show')
+        clearTimeout(pairingTipTimer)
+        pairingTipTimer = setTimeout(() => pairingTip.classList.remove('is-show'), 1500)
+      }
     })
   }
   const refreshPairing = $('btn-refresh-pairing')
   if (refreshPairing) {
-    refreshPairing.addEventListener('click', async () => {
+    refreshPairing.addEventListener('click', async (e) => {
+      e.stopPropagation()
       pairCode = await window.acdl.refreshPairCode()
       syncPair()
     })

@@ -1129,9 +1129,9 @@ function openSettingsWindow() {
     return
   }
   const { workArea } = screen.getPrimaryDisplay()
-  const width = 660
-  // 默认给到能完整放下左侧导航 + 当前页内容的高度；屏幕不够时再按工作区收
-  const height = Math.min(860, Math.max(600, Math.round(workArea.height - 40)))
+  const width = 560
+  // 第一次打开就用最小尺寸（= minWidth/minHeight），用户可手动放大
+  const height = 600
   settingsWin = new BrowserWindow({
     width,
     height,

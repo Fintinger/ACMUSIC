@@ -19,12 +19,19 @@
   <!-- 未连接：只显示配对码，配对成功后自动切到完整设置 -->
   <div id="pairing-view" class="pairing-view">
     <div class="pairing-inner">
-      <div class="pairing-title">等待网页配对</div>
-      <p class="pairing-sub">在网页端「桌面歌词」弹窗里输入这个 6 位配对码。<br>配对成功后会自动显示全部设置。</p>
-      <div class="pairing-code" id="pairingCode">------</div>
-      <div class="pairing-actions">
-        <button id="btn-copy-pairing" class="primary" type="button">复制配对码</button>
-        <button id="btn-refresh-pairing" class="ghost" type="button">换一个</button>
+      <div class="pairing-hints">
+        <div class="pairing-title">等待网页配对</div>
+        <p class="pairing-sub">在网页端「桌面歌词」弹窗里输入这个 6 位配对码。<br>配对成功后会自动显示全部设置。</p>
+      </div>
+      <div class="pairing-code-row">
+        <button type="button" id="pairingCode" class="pairing-code" title="点击复制配对码">------</button>
+        <button type="button" id="btn-refresh-pairing" class="pairing-refresh" title="换一个配对码" aria-label="换一个配对码">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 11a8 8 0 1 0-2.3 5.7"/>
+            <path d="M20 4v7h-7"/>
+          </svg>
+        </button>
+        <span id="pairingCopyTip" class="pairing-copy-tip">已复制</span>
       </div>
     </div>
   </div>

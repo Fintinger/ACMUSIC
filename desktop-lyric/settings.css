@@ -185,16 +185,23 @@ body {
   display: none;
   flex: 1 1 auto;
   min-height: 0;
-  align-items: center;
-  justify-content: center;
   padding: 24px;
 }
 body.is-pairing .app { display: none; }
 body.is-pairing .pairing-view { display: flex; }
 
 .pairing-inner {
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
   width: 100%;
-  max-width: 340px;
+  height: 100%;
+  min-height: 0;
+}
+
+/* 三行提示贴近配对码上方，配对码本身保持在窗口正中 */
+.pairing-hints {
+  align-self: end;
+  margin-bottom: 12px;
   text-align: center;
 }
 
@@ -206,28 +213,75 @@ body.is-pairing .pairing-view { display: flex; }
 }
 
 .pairing-sub {
-  margin: 8px 0 20px;
+  margin: 6px 0 0;
   font-size: 12px;
   line-height: 1.7;
   color: rgba(232, 234, 242, 0.48);
 }
 
+.pairing-code-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+}
+
 .pairing-code {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
   font-size: 44px;
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 12px;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
   text-indent: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+.pairing-code:hover { color: var(--accent); }
+.pairing-code:active { opacity: 0.7; }
+
+.pairing-refresh {
+  position: absolute;
+  left: calc(50% + 122px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: rgba(232, 234, 242, 0.45);
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease;
+}
+.pairing-refresh:hover {
+  color: var(--text);
+  background: var(--panel);
 }
 
-.pairing-actions {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 22px;
+.pairing-copy-tip {
+  position: absolute;
+  left: calc(50% + 158px);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: #34c759;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 160ms ease;
+  pointer-events: none;
 }
+.pairing-copy-tip.is-show { opacity: 1; }
 
 /* ---------------- 内容 ---------------- */
 .body {
