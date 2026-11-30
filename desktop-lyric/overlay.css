@@ -567,9 +567,9 @@ body[data-layout="text"][data-dir="rot"][data-vert="1"][data-align="left"] .line
 
 /* ---------------- 唱片模式（参考 music-player-concise） ----------------
    三处关键动效：
-   - 唱片是 100px 的圆，绝对定位、top 为负，从药丸上方探出来，并且始终在最上层
-   - 信息卡片在药丸**后面**（z-index 更低），靠"往上滑"露出来，.6s
-   - 播放时唱片转（4s 线性），暂停时 animation-play-state: paused 停在原地
+   - 唱片是 76px 的圆（--disc），绝对定位、top 为负，从药丸上方探出来，并且始终在最上层
+   - 信息卡片在药丸**后面**（z-index 更低），靠"往上滑"露出来，.42s
+   - 播放时唱片按 --spin 转（默认 4s/圈），暂停时 animation-play-state: paused 停在原地
 */
 
 .disc-shell {
@@ -582,13 +582,19 @@ body[data-layout="text"][data-dir="rot"][data-vert="1"][data-align="left"] .line
   padding-top: 22px; /* 给探出来的唱片留位置 */
 }
 
+/* 唱片窗的拖动交给白色药丸和信息卡片；按钮和唱片本身保持可交互 */
+body[data-layout="disc"] .disc-bar,
+body[data-layout="disc"] .toast { -webkit-app-region: drag; }
+body[data-layout="disc"] .disc-actions .tb,
+body[data-layout="disc"] .disc-avatar { -webkit-app-region: no-drag; }
+
 body[data-layout="disc"] .disc-shell {
   display: flex;
   /* 整体等比缩放（唱片、药丸、卡片一起放大缩小） */
   transform: scale(var(--scale, 1));
   transform-origin: bottom center;
 }
-body[data-layout="disc"] .stage { justify-content: flex-end; }
+body[data-layout="disc"] .stage { justify-content: flex-end; align-items: center; }
 body[data-layout="disc"] .row,
 body[data-layout="disc"] .rail,
 body[data-layout="disc"] .energy { display: none; }
@@ -619,7 +625,7 @@ body[data-layout="disc"] .energy { display: none; }
   margin-bottom: 0;
   overflow: hidden;
   pointer-events: none;
-  /* 只动 opacity/transform：高度和窗口尺寸同步切换，避免"卡片在长、窗口在跳"的闪烁 */
+  /* 只动 opacity/transform；展开/收起后的高度由渲染层重新量包围盒再 fit */
   transition: opacity 180ms ease, transform 420ms cubic-bezier(.22, 1.3, .36, 1);
 }
 
@@ -682,7 +688,7 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
   bottom: 0;
   width: 0;
   border-radius: 2px;
-  background: #fe8daa;
+  background: color-mix(in srgb, var(--accent) 78%, #221d28);
   transition: width 240ms linear;
 }
 .toast-fill::after {
@@ -694,7 +700,7 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
   height: 9px;
   margin-top: -4.5px;
   border-radius: 50%;
-  background: #fe8daa;
+  background: color-mix(in srgb, var(--accent) 78%, #221d28);
 }
 
 /* 药丸：白底、大圆角、粉色投影，压在卡片上面 */
@@ -737,12 +743,29 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
 }
 body[data-playing="1"] .disc-avatar img { animation-play-state: running; }
 
+/* 整首进度环：唱片外圈，跟着主色走；唱片图片自身旋转，环保持静止 */
+.disc-avatar .ring {
+  position: absolute;
+  inset: -4px;
+  z-index: 4;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from -90deg,
+    color-mix(in srgb, var(--accent) 78%, #221d28) calc(var(--disc-progress, 0) * 1turn),
+    rgba(24, 26, 32, 0.18) 0
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+}
+
 /* 唱片中心的小白点（参考实现 .cover:after） */
 .disc-avatar::after {
   content: "";
   position: absolute;
   left: 50%;
   top: 50%;
+  z-index: 5;
   width: 8px;
   height: 8px;
   margin: -4px 0 0 -4px;
@@ -761,13 +784,13 @@ body[data-playing="1"] .disc-avatar img { animation-play-state: running; }
   height: 34px;
   border: none;
   background: transparent;
-  color: #ded3e1;
+  color: color-mix(in srgb, var(--accent) 45%, #3a3342);
   transition: transform 120ms ease, color 160ms ease;
 }
-.disc-actions .tb:hover { color: #c3aecb; }
+.disc-actions .tb:hover { color: color-mix(in srgb, var(--accent) 62%, #3a3342); }
 .disc-actions .tb:active { transform: scale(0.88); }
-.disc-actions .tb.play { color: #cdc2d0; width: 40px; height: 40px; }
-.disc-actions .tb.play:hover { color: #b9a2c2; }
+.disc-actions .tb.play { color: color-mix(in srgb, var(--accent) 52%, #3a3342); width: 40px; height: 40px; }
+.disc-actions .tb.play:hover { color: color-mix(in srgb, var(--accent) 70%, #3a3342); }
 .measure {
   position: fixed;
   left: -9999px;

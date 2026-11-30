@@ -206,11 +206,18 @@ function applyFit() {
   if (!window.acdl || !style) return
   const layout = style.layout || 'text'
 
-  // 唱片：没有歌词行，宽度看药丸/卡片本身，别用歌词的测量值（会剩一大块空白）
+  // 唱片：量的是缩放后的真实包围盒（getBoundingClientRect 已含 scale），
+  // 宽高一起交给 fitBox，避免 scale>1 时窗口高度没跟着长而把唱片顶部裁掉、
+  // scale<1 时窗口又留一大截空白。整体宽度固定时按「通用」里的整体宽度。
   if (layout === 'disc') {
     const shell = document.getElementById('disc-shell')
-    const base = shell ? Math.max(268, Math.round(shell.getBoundingClientRect().width)) : 268
-    window.acdl.fitWidth(Math.ceil(base + style.padX * 2 + 8))
+    if (!shell) return
+    const rect = shell.getBoundingClientRect()
+    const w = style.widthMode === 'fixed'
+      ? Math.ceil(style.fixedWidth || 560)
+      : Math.ceil(rect.width + style.padX * 2 + 8)
+    const h = Math.ceil(rect.height + style.padY * 2 + 2)
+    window.acdl.fitBox(w, h, 'bottom')
     return
   }
 
@@ -283,10 +290,9 @@ function contentHeight() {
 }
 
 function scheduleHeightFit() {
-  // 旋转模式的宽高由 fitRotated 一次算完；这里再发一次 fit-height 会把它覆盖成
-  // 另一个数（两个 debounce 互相打架），窗口尺寸就会在两套值之间跳。
-  // 封面模式的宽高也由 applyFit 的 cover 分支统一处理（固定宽度时只调高）。
-  if (isRotated() || (style && style.layout === 'cover')) return
+  // 旋转模式的宽高由 fitRotated 一次算完；封面/唱片的宽高也由 applyFit 的
+  // 对应分支统一处理（唱片量缩放后的包围盒），这里再发一次 fit-height 会互相覆盖。
+  if (isRotated() || (style && (style.layout === 'cover' || style.layout === 'disc'))) return
   clearTimeout(heightTimer)
   heightTimer = setTimeout(() => {
     if (!window.acdl) return
@@ -727,13 +733,20 @@ function fmtTime(sec) {
 
 /** 进度条 / 进度环 / 时间：B、D、F 三套布局共用 */
 function paintProgress(t) {
-  if (playing !== lastPlaying) {
-    lastPlaying = playing
-    document.body.dataset.playing = playing ? '1' : '0'
-    if (elIcoPlay) elIcoPlay.innerHTML = playing ? ICON_PAUSE : ICON_PLAY
-    // 唱片模式的卡片是"播放才展开"，展开/收起会改内容高度
-    scheduleHeightFit()
-    setTimeout(scheduleHeightFit, 280)
+  // 网页端停止推送超过 1.5s 也按暂停处理：唱片停止旋转、卡片收起、窗口收回
+  const effectivePlaying = !!(pos && pos.playing && Date.now() - pos.at <= STALE_MS)
+  if (effectivePlaying !== lastPlaying) {
+    lastPlaying = effectivePlaying
+    document.body.dataset.playing = effectivePlaying ? '1' : '0'
+    if (elIcoPlay) elIcoPlay.innerHTML = effectivePlaying ? ICON_PAUSE : ICON_PLAY
+    // 唱片模式的卡片是"播放才展开"，展开/收起会改内容高度；唱片用 fitBox 重算整体
+    if (style && style.layout === 'disc') {
+      scheduleFit()
+      setTimeout(scheduleFit, 280)
+    } else {
+      scheduleHeightFit()
+      setTimeout(scheduleHeightFit, 280)
+    }
   }
   if (!duration || duration <= 0) return
   const p = Math.min(1, Math.max(0, t / duration))
@@ -741,6 +754,7 @@ function paintProgress(t) {
   lastProgress = p
   elRailFill.style.width = (p * 100).toFixed(2) + '%'
   if (elToastFill) elToastFill.style.width = (p * 100).toFixed(2) + '%'
+  document.documentElement.style.setProperty('--disc-progress', String(p))
   elMetaTime.textContent = fmtTime(t)
   elMetaDur.textContent = '/ ' + fmtTime(duration)
 }
