@@ -347,7 +347,7 @@ git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
 | 不占任务栏 / Alt+Tab | `skipTaskbar: true` 只删任务栏图标；再叠一个 `type: 'toolbar'`，Windows 上会带 `WS_EX_TOOLWINDOW`（实测 exstyle `0x88`），Alt+Tab 里也看不见了 |
 | 锁定 | `win.setIgnoreMouseEvents(false)` + `setMovable(false)`；`body[data-locked]` 下 stage/disc-bar/toast 全部 `no-drag`；按钮/进度条/歌词仍可点 |
 | 锁定开关 | 托盘菜单 / `Ctrl+Alt+L` / 悬浮工具栏的锁按钮 |
-| 样式面板 | 独立窗口（380×680，`alwaysOnTop`），托盘 / `Ctrl+Alt+S` / 悬浮齿轮打开 |
+| 设置窗 | 独立窗口（默认 660×工作区高度，可自由拖拽调整，最小 560×600；切换 tab 不改窗口尺寸） |
 | 悬停 | 主进程 150ms 轮询光标，进入时歌词淡出 30% + 工具栏浮出（锁定状态下工具栏也照常出，锁按钮可点） |
 | 位置记忆 | `userData/settings.json`，按「窗口中心落在哪块屏」夹回工作区，换显示器后自动挪回 |
 | 不抢焦点 | `showInactive()`，唤起歌词窗不会把你正在打字的窗口切走 |

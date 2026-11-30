@@ -104,32 +104,13 @@ function applyTab(tab) {
   const layout = (style && style.layout) || 'text'
   document.querySelectorAll('#tabs button').forEach((btn) => {
     const t = btn.dataset.tab
-    // is-on：当前页（有选中底色）；is-layout：当前布局（绿点常驻，切到通用也不消失）
+    // is-on：当前页（有选中底色）；is-layout：当前布局（绿点常驻，切到其它页也不消失）
     btn.classList.toggle('is-on', t === tab)
     btn.classList.toggle('is-layout', t === layout)
   })
   document.querySelectorAll('[data-for]').forEach((el) => {
     const list = String(el.dataset.for).split(/\s+/)
     el.style.display = (list.indexOf('all') >= 0 || list.indexOf(tab) >= 0) ? '' : 'none'
-  })
-  reportHeight()
-}
-
-/** 内容多高，窗口就多高：每个 tab 行数差别很大，固定高度会留一大块空白 */
-function reportHeight() {
-  requestAnimationFrame(() => {
-    if (!window.acdl || !window.acdl.panelHeight) return
-    const body = document.querySelector('.body')
-    const titlebar = document.querySelector('.titlebar')
-    if (!body) return
-    // 只量当前页可见的行；.body 的 scrollHeight 会被 flex 高度撑满，短页面会留一大块空白
-    const rows = [...body.children].filter((el) => el.dataset && el.dataset.for && getComputedStyle(el).display !== 'none')
-    const content = rows.reduce((sum, el) => {
-      const cs = getComputedStyle(el)
-      return sum + el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0)
-    }, 0)
-    const h = Math.ceil((titlebar ? titlebar.offsetHeight : 40) + content + 26)
-    window.acdl.panelHeight(h)
   })
 }
 
