@@ -717,7 +717,7 @@ body[data-layout="disc"] .energy { display: none; }
   padding-right: 14px;
   row-gap: 2px;
   opacity: 0;
-  transform: translateY(72px);
+  transform: translateY(100%);
   max-height: 120px;
   overflow: hidden;
   pointer-events: none;
@@ -740,12 +740,12 @@ body[data-playing="1"] .toast {
 body[data-playing="1"] .toast-lyric { opacity: 1; transform: none; transition-delay: 100ms; }
 body[data-playing="1"] .toast-progress { opacity: 1; transform: none; transition-delay: 150ms; }
 
-/* 歌词 + 进度/时间：卡片里只放这两行 */
+/* 歌词 + 进度/时间：卡片里只放这两行；字号跟随「通用 › 字号」的 --fs */
 .toast-lyric {
   width: 100%;
   max-width: 100%;
   margin-top: 1px;
-  font-size: 11px;
+  font-size: calc(13px * var(--fs, 0.85));
   line-height: 1.5;
   text-align: left;
   color: var(--disc-accent, var(--accent));
@@ -770,7 +770,7 @@ body[data-playing="1"] .toast-progress { opacity: 1; transform: none; transition
 }
 .toast-time {
   flex: 0 0 auto;
-  font-size: 9px;
+  font-size: calc(10.6px * var(--fs, 0.85));
   line-height: 1;
   color: var(--disc-card-sub, rgba(242, 244, 248, 0.55));
   font-variant-numeric: tabular-nums;
