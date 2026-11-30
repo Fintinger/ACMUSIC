@@ -34,6 +34,8 @@
 
     <main class="body">
       <!-- ===== 全局外观（各布局共用） ===== -->
+      <h2 class="page-title" data-for="appearance">全局外观</h2>
+      <div class="group-title" data-for="appearance">字体与排版</div>
       <section class="row" data-for="appearance">
         <div class="label"><span>字号</span><b id="v-fontSize">1.00×</b></div>
         <input type="range" id="fontSize" min="0.4" max="1.6" step="0.05">
@@ -66,6 +68,7 @@
         </div>
       </section>
 
+      <div class="group-title" data-for="appearance">窗口与背景</div>
       <section class="row" data-for="appearance">
         <div class="label"><span>整体宽度（含背景）</span></div>
         <div class="seg" data-key="widthMode">
@@ -112,6 +115,8 @@
       </section>
 
       <!-- ===== 纯文字 ===== -->
+      <h2 class="page-title" data-for="text">纯文字</h2>
+      <div class="group-title" data-for="text">内容</div>
       <section class="row" data-for="text">
         <div class="label"><span>显示行数</span></div>
         <div class="seg" data-key="lines">
@@ -142,6 +147,8 @@
       </section>
 
       <!-- ===== 聊天气泡 ===== -->
+      <h2 class="page-title" data-for="cover">聊天气泡</h2>
+      <div class="group-title" data-for="cover">消息</div>
       <section class="row" data-for="cover">
         <div class="label"><span>显示条数（最新一句 + 已播放历史）</span></div>
         <div class="seg" data-key="coverLines">
@@ -177,6 +184,8 @@
       </section>
 
       <!-- ===== 能量条 ===== -->
+      <h2 class="page-title" data-for="hud">能量条</h2>
+      <div class="group-title" data-for="hud">内容</div>
       <section class="row" data-for="hud">
         <div class="label"><span>显示行数</span></div>
         <div class="seg" data-key="lines">
@@ -192,6 +201,8 @@
       </section>
 
       <!-- ===== 播放器 ===== -->
+      <h2 class="page-title" data-for="disc">播放器</h2>
+      <div class="group-title" data-for="disc">尺寸</div>
       <section class="row" data-for="disc">
         <div class="label"><span>整体大小</span><b id="v-scale">100%</b></div>
         <input type="range" id="scale" min="0.6" max="1.6" step="0.05">
@@ -202,6 +213,7 @@
         <input type="range" id="discSize" min="56" max="64" step="2">
       </section>
 
+      <div class="group-title" data-for="disc">外观与旋转</div>
       <section class="row" data-for="disc">
         <div class="label"><span>播放器样式</span></div>
         <div class="seg" data-key="discPreset">
@@ -228,6 +240,8 @@
       <p class="sub" id="discBpmHint" data-for="disc">按 BPM 动态旋转：一圈 ≈ 8 拍（2.4–8s）；没有 BPM 数据时按 100 计算。</p>
 
       <!-- ===== 布局风格（跟随所在布局） ===== -->
+      <div class="group-title" data-for="text cover hud">样式</div>
+      <div class="group-title" data-for="disc">文字</div>
       <section class="row" data-for="text hud">
         <div class="label"><span>风格</span></div>
         <div class="seg" data-key="theme">
@@ -246,6 +260,8 @@
       </section>
 
       <!-- ===== 行为 ===== -->
+      <h2 class="page-title" data-for="behavior">行为</h2>
+      <div class="group-title" data-for="behavior">窗口</div>
       <section class="row" data-for="behavior">
         <div class="label"><span>窗口置顶</span></div>
         <div class="seg" id="seg-zorder">
@@ -255,6 +271,7 @@
         </div>
       </section>
 
+      <div class="group-title" data-for="behavior">启动与同步</div>
       <section class="row check-row" data-for="behavior">
         <label class="check">
           <input type="checkbox" id="autoStart">
@@ -276,6 +293,7 @@
         <input type="range" id="lyricOffset" min="-1000" max="1000" step="50">
       </section>
 
+      <div class="group-title" data-for="behavior">快捷操作</div>
       <p class="sub" id="behavior-shortcuts" data-for="behavior"></p>
 
       <section class="row actions" data-for="behavior">
@@ -284,6 +302,8 @@
       </section>
 
       <!-- ===== 连接 ===== -->
+      <h2 class="page-title" data-for="conn">连接</h2>
+      <div class="group-title" data-for="conn">网页连接</div>
       <section class="row" data-for="conn">
         <div class="label"><span>网页连接</span><b id="v-conn">检查中…</b></div>
       </section>
@@ -295,12 +315,14 @@
         <button id="btn-copy-port" class="mini" type="button">复制</button>
       </section>
 
+      <div class="group-title" data-for="conn">诊断</div>
       <section class="row" data-for="conn">
         <div class="label"><span>运行日志</span></div>
         <button id="btn-open-log" class="ghost" type="button">打开 app.log</button>
       </section>
 
       <!-- ===== 关于 ===== -->
+      <h2 class="page-title" data-for="about">关于</h2>
       <section class="about" data-for="about">
         <div class="about-title">ACMUSIC 桌面歌词</div>
         <div class="about-version">v<span id="v-version">0.0.0</span></div>

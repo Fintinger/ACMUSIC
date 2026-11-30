@@ -150,7 +150,7 @@ body {
 .row.actions {
   display: flex;
   gap: 10px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .row.actions button {
   flex: 1 1 auto;
@@ -185,14 +185,33 @@ body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 10px 18px 12px;
+  padding: 18px 20px 22px;
 }
+
+/* 页面层级：页面标题 / 分组标题 */
+.page-title {
+  margin: 0 0 16px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.2px;
+  color: var(--text);
+}
+.group-title {
+  margin: 20px 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.8px;
+  color: rgba(232, 234, 242, 0.42);
+}
+.page-title + .group-title { margin-top: 0; }
 
 .body::-webkit-scrollbar { width: 8px; }
 .body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 4px; }
 
 .row {
-  padding: 2px 0;
+  padding: 6px 0;
 }
 
 /* 两个开关并排，省一行高度 */
@@ -206,14 +225,19 @@ body {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 4px;
-  color: var(--muted);
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-bottom: 6px;
+  color: rgba(232, 234, 242, 0.58);
   font-size: 12px;
+  line-height: 1.5;
 }
 
 .label b {
   color: var(--text);
   font-weight: 600;
+  font-size: 12px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
@@ -312,7 +336,7 @@ input[type="range"] {
   align-items: center;
   gap: 8px;
   color: var(--text);
-  font-size: 13px;
+  font-size: 12.5px;
   cursor: pointer;
 }
 
@@ -327,8 +351,8 @@ input[type="range"] {
 
 /* 滑杆下面的一行小字说明 */
 .sub {
-  margin: 7px 0 0;
-  color: var(--muted);
+  margin: 6px 0 0;
+  color: rgba(232, 234, 242, 0.4);
   font-size: 11px;
   line-height: 1.6;
 }
@@ -485,13 +509,15 @@ input[type="range"] {
   padding: 18px 4px;
 }
 .about-title {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.2px;
+  color: var(--text);
 }
 .about-version {
   margin-top: 4px;
-  color: var(--muted);
+  color: rgba(232, 234, 242, 0.4);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
