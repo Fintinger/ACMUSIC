@@ -144,8 +144,21 @@
       </section>
 
       <section class="row" data-for="cover">
-        <div class="label"><span>气泡最大宽度</span><b id="v-maxWidth">560px</b></div>
+        <div class="label"><span>气泡宽度</span></div>
+        <div class="seg" data-key="bubbleMode">
+          <button type="button" data-v="auto">适应歌词</button>
+          <button type="button" data-v="fixed">固定宽度</button>
+        </div>
+      </section>
+
+      <section class="row" data-for="cover">
+        <div class="label"><span id="lbl-bubbleWidth">气泡宽度上限</span><b id="v-maxWidth">560px</b></div>
         <input type="range" id="maxWidth" min="240" max="1200" step="20">
+      </section>
+
+      <section class="row" data-for="cover">
+        <div class="label"><span>气泡间距</span><b id="v-bubbleGap">10px</b></div>
+        <input type="range" id="bubbleGap" min="0" max="32" step="1">
       </section>
 
       <!-- ===== 能量条 ===== -->
@@ -174,26 +187,7 @@
         <input type="range" id="discSpeed" min="2" max="12" step="1">
       </section>
 
-      <!-- ===== 外观（分布局各存一份；封面不显示背景/风格） ===== -->
-      <section class="row" data-for="text cover hud disc">
-        <div class="label"><span>背景</span></div>
-        <div class="seg" data-key="background">
-          <button type="button" data-v="none">无</button>
-          <button type="button" data-v="soft">淡黑</button>
-          <button type="button" data-v="aurora">炫彩</button>
-        </div>
-      </section>
-
-      <section class="row" id="row-bgOpacity" data-for="text cover hud disc">
-        <div class="label"><span>背景浓度</span><b id="v-bgOpacity">55%</b></div>
-        <input type="range" id="bgOpacity" min="0.15" max="0.95" step="0.05">
-      </section>
-
-      <section class="row" id="row-radius" data-for="text cover hud disc">
-        <div class="label"><span>背景圆角</span><b id="v-radius">18px</b></div>
-        <input type="range" id="radius" min="0" max="32" step="1">
-      </section>
-
+      <!-- ===== 外观（背景在「通用」；风格分布局） ===== -->
       <section class="row" data-for="text hud disc">
         <div class="label"><span>风格</span></div>
         <div class="seg" data-key="theme">
@@ -212,7 +206,7 @@
       </section>
 
       <section class="row" data-for="common">
-        <div class="label"><span>宽度</span></div>
+        <div class="label"><span>整体宽度（含背景）</span></div>
         <div class="seg" data-key="widthMode">
           <button type="button" data-v="auto">跟随歌词</button>
           <button type="button" data-v="fixed">固定宽度</button>
@@ -220,8 +214,28 @@
       </section>
 
       <section class="row" id="row-fixedWidth" data-for="common">
-        <div class="label"><span>固定尺寸（横排=窗口宽 · 旋转=文字方向长度）</span><b id="v-fixedWidth">560px</b></div>
+        <div class="label"><span>固定整体宽度（横排=窗口宽 · 旋转=文字方向长度）</span><b id="v-fixedWidth">560px</b></div>
         <input type="range" id="fixedWidth" min="200" max="1600" step="20">
+      </section>
+
+      <!-- 背景是所有布局共用的，和整体宽度放在一起；封面气泡宽度在「封面」tab 单独设 -->
+      <section class="row" data-for="common">
+        <div class="label"><span>背景</span></div>
+        <div class="seg" data-key="background">
+          <button type="button" data-v="none">无</button>
+          <button type="button" data-v="soft">淡黑</button>
+          <button type="button" data-v="aurora">炫彩</button>
+        </div>
+      </section>
+
+      <section class="row" id="row-bgOpacity" data-for="common">
+        <div class="label"><span>背景浓度</span><b id="v-bgOpacity">55%</b></div>
+        <input type="range" id="bgOpacity" min="0.15" max="0.95" step="0.05">
+      </section>
+
+      <section class="row" id="row-radius" data-for="common">
+        <div class="label"><span>背景圆角</span><b id="v-radius">18px</b></div>
+        <input type="range" id="radius" min="0" max="32" step="1">
       </section>
 
       <section class="row" data-for="common">

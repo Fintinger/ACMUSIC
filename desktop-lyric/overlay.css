@@ -395,7 +395,7 @@ body[data-layout="cover"] .chat {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
+  gap: var(--bubble-gap, 10px);
   width: auto;
   max-width: none;
   position: relative;
@@ -420,6 +420,7 @@ body[data-layout="cover"] .msg-body {
   display: block;
   flex: 0 1 auto;
   min-width: 0;
+  width: auto;
   max-width: var(--maxw, 560px);
   padding: 8px 12px 6px;
   border-radius: 14px 14px 14px 4px;
@@ -427,6 +428,12 @@ body[data-layout="cover"] .msg-body {
   border: 1px solid rgba(255, 255, 255, 0.08);
   transition: background 160ms ease, border-color 160ms ease;
 }
+/* 气泡固定宽度：宽度取面板值，超过整个区域宽度时由 available 截断，文字省略号 */
+body[data-layout="cover"][data-bubble="fixed"] .msg-body {
+  flex: 0 0 auto;
+  width: var(--maxw, 560px);
+}
+body[data-layout="cover"] .msg-body .line { display: block; max-width: 100%; }
 body[data-layout="cover"] .msg[data-t]:hover .msg-body {
   background: rgba(30, 34, 46, 0.72);
   border-color: rgba(255, 255, 255, 0.18);
@@ -439,16 +446,6 @@ body[data-layout="cover"] .msg-avatar {
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: var(--cover, none) center / cover no-repeat, rgba(18, 20, 28, 0.85);
-}
-body[data-layout="cover"] .msg-body {
-  display: block;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: var(--maxw, 560px);
-  padding: 8px 12px 6px;
-  border-radius: 14px 14px 14px 4px;
-  background: rgba(18, 20, 28, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 body[data-layout="cover"] .msg-body .line { display: block; max-width: 100%; }
 body[data-layout="cover"] .msg-meta {
@@ -484,13 +481,13 @@ body[data-layout="cover"] .msg-cur .line.trans {
   line-height: 1.3;
   margin-top: 2px;
 }
-/* 固定宽度：窗口宽度由面板定，气泡占满剩余宽度；跟随歌词时贴内容 */
+/* 整体固定宽度：窗口/背景宽度由「通用」定；气泡仍按适应/固定模式，
+   但最宽只能到区域内容宽度（减去头像和间距），超出用省略号 */
 body[data-layout="cover"][data-width="fixed"] .row,
 body[data-layout="cover"][data-width="fixed"] .lyrics,
 body[data-layout="cover"][data-width="fixed"] .chat,
 body[data-layout="cover"][data-width="fixed"] .msg { width: 100%; }
 body[data-layout="cover"][data-width="fixed"] .msg-body {
-  flex: 1 1 auto;
   max-width: min(var(--maxw, 560px), calc(100% - var(--avatar, 56px) - 10px));
 }
 /* 文字纯平：封面模式不要任何投影/描边（主题/逐字填充的 filter 也一起压掉） */

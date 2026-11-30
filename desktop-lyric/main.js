@@ -98,7 +98,11 @@ const DEFAULT_STYLE = {
   discSpeed: 4,   // 唱片转一圈几秒
   scale: 1,       // 唱片模式整体缩放
   avatarSize: 56, // 封面布局头像直径 px
-  maxWidth: 560,  // 封面气泡最大宽度 px
+  maxWidth: 560,  // 封面气泡宽度：fixed=固定宽度；auto=适应歌词时的上限
+  // 封面气泡宽度模式：auto 随歌词长度伸缩（不超过 maxWidth 和整个区域宽度）；
+  // fixed 固定 maxWidth（超过区域宽度时由区域宽度截断，文字省略号）
+  bubbleMode: 'auto',
+  bubbleGap: 10,  // 封面气泡行间距 px
   barCount: 56,   // 能量条根数
   rot: 0,
   // 宽度：auto 跟着歌词变 / fixed 用下面的固定值。
@@ -352,6 +356,8 @@ function normalizeStyle(s) {
   out.background = ['soft', 'aurora'].indexOf(out.background) >= 0 ? out.background : 'none'
   if (out.background === 'pill') out.background = 'soft'
   out.maxWidth = Math.round(clamp(out.maxWidth, 240, 1200, 560))
+  out.bubbleMode = out.bubbleMode === 'fixed' ? 'fixed' : 'auto'
+  out.bubbleGap = Math.round(clamp(out.bubbleGap, 0, 32, 10))
   out.scale = Math.round(clamp(out.scale, 0.6, 1.6, 1) * 100) / 100
   // 深拷贝：DEFAULT_STYLE.byLayout 是共享对象，switchLayout 会往里写快照；
   // 不拷贝的话「恢复默认」拿到的是被污染过的那份，切布局的配置会串
@@ -1065,8 +1071,8 @@ ipcMain.on('update-offset', (_e, ms) => {
 
 /** 切布局时要"各存一份"的字段；其余（字号/字体/边距…）是全局公用 */
 const PER_LAYOUT_KEYS = [
-  'lines', 'coverLines', 'fill', 'background', 'bgOpacity', 'radius', 'theme', 'align',
-  'textDir', 'rot', 'cjkVertical', 'discSpeed', 'scale', 'avatarSize', 'barCount', 'maxWidth',
+  'lines', 'coverLines', 'fill', 'theme', 'align', 'bubbleMode', 'bubbleGap', 'maxWidth',
+  'textDir', 'rot', 'cjkVertical', 'discSpeed', 'scale', 'avatarSize', 'barCount',
 ]
 
 /** 切换布局：把当前布局的配置存进 byLayout，再把目标布局的配置取出来 */

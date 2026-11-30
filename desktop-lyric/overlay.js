@@ -885,10 +885,12 @@ function applyStyle(st) {
   root.style.setProperty('--radius', String(st.radius == null ? 18 : st.radius) + 'px')
   root.style.setProperty('--scale', String(st.scale || 1))
   root.style.setProperty('--maxw', String(st.maxWidth || 560) + 'px')
+  root.style.setProperty('--bubble-gap', String(st.bubbleGap == null ? 10 : st.bubbleGap) + 'px')
   // 正文色固定白（自定义文字颜色实测对整行主色无效，已从面板去掉）
   root.style.setProperty('--text', '#ffffff')
   document.body.dataset.bg = st.background
   document.body.dataset.align = st.align
+  document.body.dataset.bubble = st.bubbleMode === 'fixed' ? 'fixed' : 'auto'
   document.body.dataset.lines = String(st.lines)
   document.body.dataset.tr = st.showTranslation ? '1' : '0'
   document.body.dataset.theme = st.theme || 'classic'

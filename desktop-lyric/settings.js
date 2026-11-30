@@ -167,6 +167,9 @@ function render() {
   $('v-scale').textContent = Math.round((style.scale || 1) * 100) + '%'
   $('maxWidth').value = style.maxWidth || 560
   $('v-maxWidth').textContent = (style.maxWidth || 560) + 'px'
+  $('lbl-bubbleWidth').textContent = style.bubbleMode === 'fixed' ? '固定气泡宽度' : '气泡宽度上限'
+  $('bubbleGap').value = style.bubbleGap == null ? 10 : style.bubbleGap
+  $('v-bubbleGap').textContent = (style.bubbleGap == null ? 10 : style.bubbleGap) + 'px'
   $('fixedWidth').value = style.fixedWidth || 560
   $('v-fixedWidth').textContent = (style.fixedWidth || 560) + 'px'
   $('row-fixedWidth').classList.toggle('is-hidden', style.widthMode !== 'fixed')
@@ -266,6 +269,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('radius').addEventListener('input', (e) => push({ radius: Number(e.target.value) }))
 $('scale').addEventListener('input', (e) => push({ scale: Number(e.target.value) }))
 $('maxWidth').addEventListener('input', (e) => push({ maxWidth: Number(e.target.value) }))
+$('bubbleGap').addEventListener('input', (e) => push({ bubbleGap: Number(e.target.value) }))
 $('fixedWidth').addEventListener('input', (e) => push({ fixedWidth: Number(e.target.value) }))
   $('showTranslation').addEventListener('change', (e) => push({ showTranslation: e.target.checked }))
 $('fill').addEventListener('change', (e) => push({ fill: e.target.checked }))
