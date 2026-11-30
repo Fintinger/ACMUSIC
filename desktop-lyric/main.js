@@ -87,8 +87,11 @@ const DEFAULT_STYLE = {
   // 内边距（px）：上下 / 左右分开调，0 就是贴着窗口边
   padX: 16,
   padY: 4,
-  // 纯文字模式的排布：h 横排 / v 竖排 / rot 任意角度（配合 rot）
+  // 纯文字模式的排布：h 横排 / rot 任意角度（配合 rot）
   textDir: 'h',
+  // 旋转模式下是否用中文竖排（writing-mode: vertical-rl）：汉字直立、自上而下成列，
+  // 整块仍然跟着 rot 转。固定宽度在这种模式下表示「每列长度」。
+  cjkVertical: false,
   // 布局各自的参数
   discSpeed: 4,   // 唱片转一圈几秒
   scale: 1,       // 唱片模式整体缩放
@@ -372,6 +375,7 @@ function normalizeStyle(s) {
   out.avatarSize = Math.min(72, Math.max(40, Number(out.avatarSize) || 56))
   out.barCount = Math.min(72, Math.max(32, Number(out.barCount) || 56))
   out.rot = Math.round(Math.min(180, Math.max(-180, Number(out.rot) || 0)))
+  out.cjkVertical = out.cjkVertical === true
   out.showTranslation = out.showTranslation !== false
   return out
 }
@@ -1051,7 +1055,7 @@ ipcMain.on('update-offset', (_e, ms) => {
 /** 切布局时要"各存一份"的字段；其余（字号/字体/对齐/边距…）是全局公用 */
 const PER_LAYOUT_KEYS = [
   'lines', 'fill', 'background', 'bgOpacity', 'radius', 'theme',
-  'textDir', 'rot', 'discSpeed', 'scale', 'avatarSize', 'barCount', 'maxWidth',
+  'textDir', 'rot', 'cjkVertical', 'discSpeed', 'scale', 'avatarSize', 'barCount', 'maxWidth',
 ]
 
 /** 切换布局：把当前布局的配置存进 byLayout，再把目标布局的配置取出来 */

@@ -129,6 +129,9 @@ function render() {
   $('rot').value = style.rot || 0
   $('v-rot').textContent = (style.rot || 0) + '°'
   $('row-rot').classList.toggle('is-hidden', (style.textDir || 'h') !== 'rot')
+  // 中文竖排是「旋转」的子选项：横排时这一行不出现
+  $('vertCJK').checked = style.cjkVertical === true
+  $('row-vertCJK').classList.toggle('is-hidden', (style.textDir || 'h') !== 'rot')
 
   $('discSpeed').value = style.discSpeed || 4
   $('v-discSpeed').textContent = (style.discSpeed || 4) + 's / 圈'
@@ -268,6 +271,7 @@ $('avatarSize').addEventListener('input', (e) => push({ avatarSize: Number(e.tar
 $('barCount').addEventListener('input', (e) => push({ barCount: Number(e.target.value) }))
 $('padY').addEventListener('input', (e) => push({ padY: Number(e.target.value) }))
 $('rot').addEventListener('input', (e) => push({ rot: Number(e.target.value) }))
+$('vertCJK').addEventListener('change', (e) => push({ cjkVertical: e.target.checked }))
   $('lyricOffset').addEventListener('input', (e) => {
     offset = Number(e.target.value) || 0
     renderOffset()

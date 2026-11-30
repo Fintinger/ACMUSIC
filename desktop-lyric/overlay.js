@@ -556,8 +556,13 @@ function applyStyle(st) {
   // 排布只对「纯文字」有意义；其余布局始终横排，避免残留的 textDir 把它们的行转歪
   document.body.dataset.dir = (st.layout || 'text') === 'text' ? (st.textDir || 'h') : 'h'
   document.body.dataset.width = st.widthMode || 'auto'
-  // 旋转模式：歌词块沿文字方向的长度。固定宽度 = 面板里的值，跟随后面 = 由内容撑开
-  root.style.setProperty('--row-len', st.widthMode === 'fixed' ? String(st.fixedWidth || 560) + 'px' : 'auto')
+  // 中文竖排是旋转模式下的子选项：汉字用 writing-mode 直立排，整块再按 rot 转
+  const cjkVertical = (st.layout || 'text') === 'text' && st.textDir === 'rot' && st.cjkVertical === true
+  document.body.dataset.vert = cjkVertical ? '1' : '0'
+  // 旋转模式：歌词块沿文字方向的长度。固定宽度 = 面板里的值，跟随后面 = 由内容撑开。
+  // 竖排时文字方向是纵向，固定值落在 --vert-len（每列长度）上，横排的 --row-len 让给内容。
+  root.style.setProperty('--row-len', st.widthMode === 'fixed' && !cjkVertical ? String(st.fixedWidth || 560) + 'px' : 'auto')
+  root.style.setProperty('--vert-len', st.widthMode === 'fixed' && cjkVertical ? String(st.fixedWidth || 560) + 'px' : 'auto')
   root.style.setProperty('--tb-space', ROT_TOOLBAR_BAND + 'px')
   root.style.setProperty('--pad-x', String(st.padX == null ? 16 : st.padX) + 'px')
   root.style.setProperty('--pad-y', String(st.padY == null ? 4 : st.padY) + 'px')
