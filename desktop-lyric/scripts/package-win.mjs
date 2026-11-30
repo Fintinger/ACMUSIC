@@ -144,14 +144,79 @@ fs.renameSync(exeFrom, exeTo)
 
 /* ------------------------------------------------------------------ 5. zip */
 
+// 以前用 tar -a 生成 zip：CI 的 windows-latest 上会「成功退出但产出 0 字节 zip」，
+// 而且失败只 warn 不 fail，空文件一路漏到 gh-release 才被拒收。
+// 现在：Windows 用系统自带压缩（Compress-Archive 底层 .NET，稳定），其他平台用
+// zip CLI / tar -a 兜底；无论哪条路，都校验「文件存在、非 0 字节、PK 头正确」，
+// 不合格直接 exit 1，绝不再放空 zip 过去。
+function validZip(p) {
+  if (!fs.existsSync(p)) return '文件不存在'
+  const size = fs.statSync(p).size
+  if (size === 0) return '0 字节'
+  const fd = fs.openSync(p, 'r')
+  const head = Buffer.alloc(4)
+  fs.readSync(fd, head, 0, 4, 0)
+  fs.closeSync(fd)
+  // zip 本地文件头 PK\x03\x04；空目录归档以 PK\x05\x06 结尾但不会只有它
+  if (head[0] !== 0x50 || head[1] !== 0x4b) return `不是 zip（头 ${head.toString('hex')}）`
+  return null
+}
+
+function psQuote(s) {
+  return "'" + s.replace(/'/g, "''") + "'"
+}
+
+function makeZipWithCompressArchive() {
+  const ps = [
+    'Add-Type -AssemblyName System.IO.Compression.FileSystem;',
+    `[System.IO.Compression.ZipFile]::CreateFromDirectory(${psQuote(outDir)}, ${psQuote(zipPath)}, [System.IO.Compression.CompressionLevel]::Optimal, $false)`,
+  ].join(' ')
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+    stdio: 'inherit',
+  })
+  if (r.status !== 0) throw new Error(`powershell 退出码 ${r.status}`)
+}
+
+function makeZipWithTar() {
+  const r = spawnSync('tar', ['-a', '-c', '-f', zipPath, '-C', releaseRoot, 'ACMUSIC-DesktopLyric'], {
+    stdio: 'inherit',
+  })
+  if (r.status !== 0) throw new Error(`tar 退出码 ${r.status}`)
+}
+
+function makeZipWithZipCli() {
+  const r = spawnSync('zip', ['-r', '-q', zipPath, 'ACMUSIC-DesktopLyric'], {
+    cwd: releaseRoot,
+    stdio: 'inherit',
+  })
+  if (r.status !== 0) throw new Error(`zip 退出码 ${r.status}`)
+}
+
+const zipCandidates =
+  process.platform === 'win32'
+    ? [makeZipWithCompressArchive, makeZipWithTar]
+    : [makeZipWithZipCli, makeZipWithTar]
+
 let zipped = false
-const zip = spawnSync('tar', ['-a', '-c', '-f', zipPath, '-C', releaseRoot, 'ACMUSIC-DesktopLyric'], {
-  stdio: 'ignore',
-})
-if (zip.status === 0 && fs.existsSync(zipPath)) {
-  zipped = true
-} else {
-  console.warn('[package] 没能生成 zip（tar 不可用？），文件夹本身就是完整产物')
+for (const makeZip of zipCandidates) {
+  try {
+    fs.rmSync(zipPath, { force: true })
+    makeZip()
+  } catch (e) {
+    console.warn(`[package] ${makeZip.name} 失败：${e.message}`)
+    continue
+  }
+  const bad = validZip(zipPath)
+  if (!bad) {
+    zipped = true
+    break
+  }
+  console.warn(`[package] ${makeZip.name} 产物校验失败：${bad}`)
+  fs.rmSync(zipPath, { force: true })
+}
+
+if (!zipped) {
+  fail('zip 生成失败（Compress-Archive / tar 都不可用，或产物为空）——Release 需要真实 zip，不能带空文件发布')
 }
 
 /* ------------------------------------------------------------------ 6. 汇报 */
