@@ -770,7 +770,7 @@ body[data-playing="1"] .toast-progress { opacity: 1; transform: none; transition
 }
 .toast-time {
   flex: 0 0 auto;
-  font-size: calc(10.6px * var(--fs, 0.85));
+  font-size: 9px;
   line-height: 1;
   color: var(--disc-card-sub, rgba(242, 244, 248, 0.55));
   font-variant-numeric: tabular-nums;
