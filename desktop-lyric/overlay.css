@@ -600,13 +600,14 @@ body[data-layout="disc"] {
   --disc-btn-hover: color-mix(in srgb, var(--accent) 78%, #1b1b1f);
 }
 body[data-layout="disc"][data-disc-preset="glass"] {
-  --disc-pill-bg: rgba(255, 255, 255, 0.16);
-  --disc-pill-border: rgba(255, 255, 255, 0.3);
+  --disc-pill-bg: rgba(16, 18, 24, 0.42);
+  --disc-pill-fg: #f2f4f8;
+  --disc-pill-border: rgba(255, 255, 255, 0.16);
   --disc-pill-junction-shadow: 0 -6px 14px rgba(0, 0, 0, 0.22);
-  --disc-card-bg: rgba(16, 18, 24, 0.42);
-  --disc-card-fg: #f2f4f8;
+  --disc-card-bg: rgba(255, 255, 255, 0.16);
+  --disc-card-fg: var(--accent);
   --disc-card-sub: rgba(242, 244, 248, 0.55);
-  --disc-card-border: rgba(255, 255, 255, 0.16);
+  --disc-card-border: rgba(255, 255, 255, 0.3);
   --disc-card-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
   --disc-rail-bg: rgba(255, 255, 255, 0.28);
   --disc-rail-track-shadow: none;
