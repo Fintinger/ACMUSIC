@@ -517,6 +517,15 @@ function renderChat(idx) {
     if (el) elChat.appendChild(el)
   })
 
+  // 每条消息带上该句起始时间：点一下就让网页播放器 seek 到这一段
+  visible.forEach((key) => {
+    const el = chatMsgs.get(key)
+    if (!el) return
+    const line = key >= 0 ? lines[key] : null
+    if (line && Number.isFinite(Number(line.t))) el.dataset.t = String(line.t)
+    else el.removeAttribute('data-t')
+  })
+
   // 6) 历史消息按离当前的距离分级透明度（CSS 里 1=50% … 4=22%）
   hist.forEach((key, i) => {
     const el = chatMsgs.get(key)
@@ -975,6 +984,15 @@ if (window.acdl) {
   // 悬停由主进程轮询（锁定状态下 :hover 不可靠），见 main.js 的 hoverTimer
   window.acdl.onHover(({ inside }) => {
     document.body.dataset.hover = inside ? '1' : '0'
+  })
+
+  // 点封面里的当前句/历史句：跳到该句起始时间（网页端负责 seek + 播放）
+  elChat.addEventListener('click', (e) => {
+    const msg = e.target && e.target.closest ? e.target.closest('.msg[data-t]') : null
+    if (!msg) return
+    const t = Number(msg.dataset.t)
+    if (!Number.isFinite(t)) return
+    window.acdl.command('seek', t)
   })
 
   $('btn-settings').addEventListener('click', (e) => { e.stopPropagation(); window.acdl.openSettings() })

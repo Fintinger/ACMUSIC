@@ -411,6 +411,26 @@ body[data-layout="cover"] .msg {
   max-width: 100%;
   transition: opacity 260ms ease;
 }
+/* 封面消息可点：点歌词气泡跳到该句；只有气泡 no-drag，头像/空白处仍能拖窗 */
+body[data-layout="cover"] .msg[data-t] .msg-body {
+  -webkit-app-region: no-drag;
+  cursor: pointer;
+}
+body[data-layout="cover"] .msg-body {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: var(--maxw, 560px);
+  padding: 8px 12px 6px;
+  border-radius: 14px 14px 14px 4px;
+  background: rgba(18, 20, 28, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background 160ms ease, border-color 160ms ease;
+}
+body[data-layout="cover"] .msg[data-t]:hover .msg-body {
+  background: rgba(30, 34, 46, 0.72);
+  border-color: rgba(255, 255, 255, 0.18);
+}
 body[data-layout="cover"] .msg-avatar {
   display: block;
   flex: 0 0 auto;

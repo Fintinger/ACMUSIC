@@ -564,9 +564,14 @@ export default {
         case 'next': this.nextTrack(); break
         case 'prev': this.prevTrack(); break
         case 'seek': {
+          // 桌面歌词点某一句：跳到该句起始时间；暂停状态顺手播放
           const p = this.$refs.pgPanel
           const v = Number(msg.value)
-          if (p && p.sel && isFinite(v)) p.sel.currentTime = Math.max(0, v)
+          if (p && p.sel && isFinite(v)) {
+            const end = Number(p.timeDuration) || 0
+            p.sel.currentTime = Math.max(0, end > 0 ? Math.min(v, end) : v)
+            if (!p.isPlay) p.playSong()
+          }
           break
         }
         default: break
