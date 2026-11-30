@@ -38,7 +38,7 @@
       <div class="group-title" data-for="appearance">字体与排版</div>
       <section class="row" data-for="appearance">
         <div class="label"><span>字号</span><b id="v-fontSize">1.00×</b></div>
-        <input type="range" id="fontSize" min="0.4" max="1.6" step="0.05">
+        <input type="number" class="num" id="fontSize" min="0.4" max="1.6" step="0.05" inputmode="decimal">
       </section>
 
       <section class="row" data-for="appearance">
@@ -53,52 +53,50 @@
       <section class="row pad-row" data-for="appearance">
         <div class="label"><span>边距</span></div>
         <div class="pad-group">
-          <label>上下<b id="v-padY">4</b></label>
-          <input type="range" id="padY" min="0" max="40" step="1">
-          <label>左右<b id="v-padX">16</b></label>
-          <input type="range" id="padX" min="0" max="48" step="1">
+          <label>上下<b id="v-padY">4</b><input type="number" class="num" id="padY" min="0" max="40" step="1" inputmode="numeric"></label>
+          <label>左右<b id="v-padX">16</b><input type="number" class="num" id="padX" min="0" max="48" step="1" inputmode="numeric"></label>
         </div>
       </section>
 
       <section class="row" data-for="appearance">
         <div class="label"><span>文字对齐</span></div>
-        <div class="seg" data-key="align">
-          <button type="button" data-v="center">居中</button>
-          <button type="button" data-v="left">左对齐</button>
-        </div>
+        <select class="select" data-key="align">
+          <option value="center">居中</option>
+          <option value="left">左对齐</option>
+        </select>
       </section>
 
       <div class="group-title" data-for="appearance">窗口与背景</div>
       <section class="row" data-for="appearance">
         <div class="label"><span>整体宽度（含背景）</span></div>
-        <div class="seg" data-key="widthMode">
-          <button type="button" data-v="auto">跟随歌词</button>
-          <button type="button" data-v="fixed">固定宽度</button>
-        </div>
+        <select class="select" data-key="widthMode">
+          <option value="auto">跟随歌词</option>
+          <option value="fixed">固定宽度</option>
+        </select>
       </section>
 
       <section class="row" id="row-fixedWidth" data-for="appearance">
         <div class="label"><span>固定整体宽度（横排=窗口宽 · 旋转=文字方向长度）</span><b id="v-fixedWidth">560px</b></div>
-        <input type="range" id="fixedWidth" min="200" max="1600" step="20">
+        <input type="number" class="num" id="fixedWidth" min="200" max="1600" step="20" inputmode="numeric">
       </section>
 
       <section class="row" data-for="appearance">
         <div class="label"><span>背景</span></div>
-        <div class="seg" data-key="background">
-          <button type="button" data-v="none">无</button>
-          <button type="button" data-v="soft">淡黑</button>
-          <button type="button" data-v="aurora">炫彩</button>
-        </div>
+        <select class="select" data-key="background">
+          <option value="none">无</option>
+          <option value="soft">淡黑</option>
+          <option value="aurora">炫彩</option>
+        </select>
       </section>
 
       <section class="row" id="row-bgOpacity" data-for="appearance">
         <div class="label"><span>背景浓度</span><b id="v-bgOpacity">55%</b></div>
-        <input type="range" id="bgOpacity" min="0.15" max="0.95" step="0.05">
+        <input type="number" class="num" id="bgOpacity" min="15" max="95" step="5" inputmode="numeric">
       </section>
 
       <section class="row" id="row-radius" data-for="appearance">
         <div class="label"><span>背景圆角</span><b id="v-radius">18px</b></div>
-        <input type="range" id="radius" min="0" max="32" step="1">
+        <input type="number" class="num" id="radius" min="0" max="32" step="1" inputmode="numeric">
       </section>
 
       <section class="row" data-for="appearance">
@@ -118,25 +116,21 @@
       <h2 class="page-title" data-for="text">纯文字</h2>
       <div class="group-title" data-for="text">内容</div>
       <section class="row" data-for="text">
-        <div class="label"><span>显示行数</span></div>
-        <div class="seg" data-key="lines">
-          <button type="button" data-v="1">单行</button>
-          <button type="button" data-v="2">双行</button>
-          <button type="button" data-v="3">三行</button>
-        </div>
+        <div class="label"><span>显示行数</span><b id="v-textLines">2</b></div>
+        <input type="number" class="num" data-key="lines" min="1" max="3" step="1" inputmode="numeric">
       </section>
 
       <section class="row" data-for="text">
         <div class="label"><span>文字排布</span></div>
-        <div class="seg" data-key="textDir">
-          <button type="button" data-v="h">横排</button>
-          <button type="button" data-v="rot">旋转</button>
-        </div>
+        <select class="select" data-key="textDir">
+          <option value="h">横排</option>
+          <option value="rot">旋转</option>
+        </select>
       </section>
 
       <section class="row" id="row-rot" data-for="text">
         <div class="label"><span>旋转角度</span><b id="v-rot">0°</b></div>
-        <input type="range" id="rot" min="-180" max="180" step="5">
+        <input type="number" class="num" id="rot" min="-180" max="180" step="5" inputmode="numeric">
       </section>
 
       <section class="row" id="row-vertCJK" data-for="text">
@@ -150,54 +144,44 @@
       <h2 class="page-title" data-for="cover">聊天气泡</h2>
       <div class="group-title" data-for="cover">消息</div>
       <section class="row" data-for="cover">
-        <div class="label"><span>显示条数（最新一句 + 已播放历史）</span></div>
-        <div class="seg" data-key="coverLines">
-          <button type="button" data-v="1">1 条</button>
-          <button type="button" data-v="2">2 条</button>
-          <button type="button" data-v="3">3 条</button>
-          <button type="button" data-v="4">4 条</button>
-          <button type="button" data-v="5">5 条</button>
-        </div>
+        <div class="label"><span>显示条数（最新一句 + 已播放历史）</span><b id="v-coverLines">3</b></div>
+        <input type="number" class="num" data-key="coverLines" min="1" max="5" step="1" inputmode="numeric">
       </section>
 
       <section class="row" data-for="cover">
         <div class="label"><span>头像大小</span><b id="v-avatarSize">56px</b></div>
-        <input type="range" id="avatarSize" min="40" max="72" step="2">
+        <input type="number" class="num" id="avatarSize" min="40" max="72" step="2" inputmode="numeric">
       </section>
 
       <section class="row" data-for="cover">
         <div class="label"><span>气泡宽度</span></div>
-        <div class="seg" data-key="bubbleMode">
-          <button type="button" data-v="auto">适应歌词</button>
-          <button type="button" data-v="fixed">固定宽度</button>
-        </div>
+        <select class="select" data-key="bubbleMode">
+          <option value="auto">适应歌词</option>
+          <option value="fixed">固定宽度</option>
+        </select>
       </section>
 
       <section class="row" data-for="cover">
         <div class="label"><span id="lbl-bubbleWidth">气泡宽度上限</span><b id="v-maxWidth">560px</b></div>
-        <input type="range" id="maxWidth" min="240" max="1200" step="20">
+        <input type="number" class="num" id="maxWidth" min="240" max="1200" step="20" inputmode="numeric">
       </section>
 
       <section class="row" data-for="cover">
         <div class="label"><span>气泡间距</span><b id="v-bubbleGap">10px</b></div>
-        <input type="range" id="bubbleGap" min="0" max="32" step="1">
+        <input type="number" class="num" id="bubbleGap" min="0" max="32" step="1" inputmode="numeric">
       </section>
 
       <!-- ===== 能量条 ===== -->
       <h2 class="page-title" data-for="hud">能量条</h2>
       <div class="group-title" data-for="hud">内容</div>
       <section class="row" data-for="hud">
-        <div class="label"><span>显示行数</span></div>
-        <div class="seg" data-key="lines">
-          <button type="button" data-v="1">单行</button>
-          <button type="button" data-v="2">双行</button>
-          <button type="button" data-v="3">三行</button>
-        </div>
+        <div class="label"><span>显示行数</span><b id="v-hudLines">2</b></div>
+        <input type="number" class="num" data-key="lines" min="1" max="3" step="1" inputmode="numeric">
       </section>
 
       <section class="row" data-for="hud">
         <div class="label"><span>能量条数量</span><b id="v-barCount">56</b></div>
-        <input type="range" id="barCount" min="32" max="72" step="4">
+        <input type="number" class="num" id="barCount" min="32" max="72" step="4" inputmode="numeric">
       </section>
 
       <!-- ===== 播放器 ===== -->
@@ -205,36 +189,36 @@
       <div class="group-title" data-for="disc">尺寸</div>
       <section class="row" data-for="disc">
         <div class="label"><span>整体大小</span><b id="v-scale">100%</b></div>
-        <input type="range" id="scale" min="0.6" max="1.6" step="0.05">
+        <input type="number" class="num" id="scale" min="60" max="160" step="5" inputmode="numeric">
       </section>
 
       <section class="row" data-for="disc">
         <div class="label"><span>播放器大小</span><b id="v-discSize">64px</b></div>
-        <input type="range" id="discSize" min="56" max="64" step="2">
+        <input type="number" class="num" id="discSize" min="56" max="64" step="2" inputmode="numeric">
       </section>
 
       <div class="group-title" data-for="disc">外观与旋转</div>
       <section class="row" data-for="disc">
         <div class="label"><span>播放器样式</span></div>
-        <div class="seg" data-key="discPreset">
-          <button type="button" data-v="classic">经典</button>
-          <button type="button" data-v="glass">毛玻璃</button>
-          <button type="button" data-v="vinyl">黑胶</button>
-          <button type="button" data-v="mono">黑白</button>
-        </div>
+        <select class="select" data-key="discPreset">
+          <option value="classic">经典</option>
+          <option value="glass">毛玻璃</option>
+          <option value="vinyl">黑胶</option>
+          <option value="mono">黑白</option>
+        </select>
       </section>
 
       <section class="row" data-for="disc">
         <div class="label"><span>转速模式</span></div>
-        <div class="seg" data-key="discSpeedMode">
-          <button type="button" data-v="manual">固定</button>
-          <button type="button" data-v="bpm">按 BPM</button>
-        </div>
+        <select class="select" data-key="discSpeedMode">
+          <option value="manual">固定</option>
+          <option value="bpm">按 BPM</option>
+        </select>
       </section>
 
       <section class="row" id="row-discSpeed" data-for="disc">
         <div class="label"><span>固定转速</span><b id="v-discSpeed">4s / 圈</b></div>
-        <input type="range" id="discSpeed" min="2" max="12" step="1">
+        <input type="number" class="num" id="discSpeed" min="2" max="12" step="1" inputmode="numeric">
       </section>
 
       <p class="sub" id="discBpmHint" data-for="disc">按 BPM 动态旋转：一圈 ≈ 8 拍（2.4–8s）；没有 BPM 数据时按 100 计算。</p>
@@ -244,12 +228,12 @@
       <div class="group-title" data-for="disc">文字</div>
       <section class="row" data-for="text hud">
         <div class="label"><span>风格</span></div>
-        <div class="seg" data-key="theme">
-          <button type="button" data-v="classic">经典</button>
-          <button type="button" data-v="outline">描边</button>
-          <button type="button" data-v="soft">柔焦</button>
-          <button type="button" data-v="minimal">极简</button>
-        </div>
+        <select class="select" data-key="theme">
+          <option value="classic">经典</option>
+          <option value="outline">描边</option>
+          <option value="soft">柔焦</option>
+          <option value="minimal">极简</option>
+        </select>
       </section>
 
       <section class="row" data-for="text cover hud disc">
@@ -264,11 +248,11 @@
       <div class="group-title" data-for="behavior">窗口</div>
       <section class="row" data-for="behavior">
         <div class="label"><span>窗口置顶</span></div>
-        <div class="seg" id="seg-zorder">
-          <button type="button" data-v="off">普通</button>
-          <button type="button" data-v="top">置顶</button>
-          <button type="button" data-v="taskbar">盖住任务栏</button>
-        </div>
+        <select class="select" id="zorder">
+          <option value="off">普通</option>
+          <option value="top">置顶</option>
+          <option value="taskbar">盖住任务栏</option>
+        </select>
       </section>
 
       <div class="group-title" data-for="behavior">启动与同步</div>
@@ -290,7 +274,7 @@
           <span>歌词偏移</span>
           <b id="v-offset">0 ms</b>
         </div>
-        <input type="range" id="lyricOffset" min="-1000" max="1000" step="50">
+        <input type="number" class="num" id="lyricOffset" min="-1000" max="1000" step="50" inputmode="numeric">
       </section>
 
       <div class="group-title" data-for="behavior">快捷操作</div>

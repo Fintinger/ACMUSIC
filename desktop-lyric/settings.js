@@ -61,11 +61,8 @@ function escapeHtml(s) {
 }
 
 function syncZOrder() {
-  const seg = $('seg-zorder')
-  if (!seg) return
-  seg.querySelectorAll('button[data-v]').forEach((btn) => {
-    btn.classList.toggle('is-on', btn.dataset.v === zOrder)
-  })
+  const sel = $('zorder')
+  if (sel) sel.value = zOrder
 }
 
 function renderOffset() {
@@ -75,16 +72,23 @@ function renderOffset() {
   if (label) label.textContent = (offset > 0 ? '+' : '') + offset + ' ms'
 }
 
-function syncSegs() {
-  document.querySelectorAll('.seg').forEach((seg) => {
-    // 只有绑了 data-key 的才是 style 字段；#seg-zorder 是窗口层级，单独同步
-    const key = seg.dataset.key
-    if (!key) return
-    const cur = String(style[key])
-    seg.querySelectorAll('button').forEach((btn) => {
-      btn.classList.toggle('is-on', btn.dataset.v === cur)
-    })
+function syncSelects() {
+  document.querySelectorAll('select[data-key]').forEach((el) => {
+    const key = el.dataset.key
+    if (style[key] == null) return
+    el.value = String(style[key])
   })
+}
+
+function syncNumberFields() {
+  document.querySelectorAll('input[data-key]').forEach((el) => {
+    const key = el.dataset.key
+    if (style[key] == null) return
+    el.value = String(style[key])
+  })
+  if ($('v-textLines')) $('v-textLines').textContent = String(style.lines == null ? 2 : style.lines)
+  if ($('v-hudLines')) $('v-hudLines').textContent = String(style.lines == null ? 2 : style.lines)
+  if ($('v-coverLines')) $('v-coverLines').textContent = String(style.coverLines == null ? 3 : style.coverLines)
 }
 
 function syncSwatches() {
@@ -146,8 +150,8 @@ function render() {
   $('row-vertCJK').classList.toggle('is-hidden', (style.textDir || 'h') !== 'rot')
   // 竖排的「左对齐」实际是列从顶部起排；选项名跟着改，免得用户以为没生效
   const verticalActive = (style.textDir || 'h') === 'rot' && style.cjkVertical === true
-  const alignLeftBtn = document.querySelector('.seg[data-key="align"] button[data-v="left"]')
-  if (alignLeftBtn) alignLeftBtn.textContent = verticalActive ? '顶部对齐' : '左对齐'
+  const alignLeftOption = document.querySelector('select[data-key="align"] option[value="left"]')
+  if (alignLeftOption) alignLeftOption.textContent = verticalActive ? '顶部对齐' : '左对齐'
 
   $('discSpeed').value = style.discSpeed || 4
   $('v-discSpeed').textContent = (style.discSpeed || 4) + 's / 圈'
@@ -173,13 +177,13 @@ function render() {
   $('accentCustom').value = style.accentColor || '#8a7ef2'
   $('accentCustom').classList.toggle('is-on', style.accentMode === 'custom')
 
-  $('bgOpacity').value = style.bgOpacity
+  $('bgOpacity').value = Math.round(style.bgOpacity * 100)
   $('v-bgOpacity').textContent = pct(style.bgOpacity, 1)
   $('row-bgOpacity').classList.toggle('is-disabled', style.background === 'none')
 
   $('radius').value = style.radius == null ? 18 : style.radius
   $('v-radius').textContent = (style.radius == null ? 18 : style.radius) + 'px'
-  $('scale').value = style.scale || 1
+  $('scale').value = Math.round((style.scale || 1) * 100)
   $('v-scale').textContent = Math.round((style.scale || 1) * 100) + '%'
   $('maxWidth').value = style.maxWidth || 560
   $('v-maxWidth').textContent = (style.maxWidth || 560) + 'px'
@@ -193,7 +197,8 @@ function render() {
   $('showTranslation').checked = style.showTranslation !== false
   $('fill').checked = style.fill !== false
 
-  syncSegs()
+  syncSelects()
+  syncNumberFields()
   syncSwatches()
 }
 
@@ -282,10 +287,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   // 取色器拖的时候高频触发，直接用 input 事件（主进程只做落盘节流，不影响显示）
   $('accentCustom').addEventListener('input', (e) => push({ accentMode: 'custom', accentColor: e.target.value }))
 
-  $('seg-zorder').addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-v]')
-    if (!btn) return
-    zOrder = btn.dataset.v
+  $('zorder').addEventListener('change', (e) => {
+    zOrder = e.target.value
     syncZOrder()
     window.acdl.updateZOrder(zOrder)
   })
@@ -293,9 +296,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('autoStart').addEventListener('change', (e) => window.acdl.setAutoStart(e.target.checked))
 
   $('fontSize').addEventListener('input', (e) => push({ fontSize: Number(e.target.value) }))
-  $('bgOpacity').addEventListener('input', (e) => push({ bgOpacity: Number(e.target.value) }))
+  $('bgOpacity').addEventListener('input', (e) => push({ bgOpacity: Number(e.target.value) / 100 }))
   $('radius').addEventListener('input', (e) => push({ radius: Number(e.target.value) }))
-$('scale').addEventListener('input', (e) => push({ scale: Number(e.target.value) }))
+$('scale').addEventListener('input', (e) => push({ scale: Number(e.target.value) / 100 }))
 $('maxWidth').addEventListener('input', (e) => push({ maxWidth: Number(e.target.value) }))
 $('bubbleGap').addEventListener('input', (e) => push({ bubbleGap: Number(e.target.value) }))
 $('fixedWidth').addEventListener('input', (e) => push({ fixedWidth: Number(e.target.value) }))
@@ -315,15 +318,21 @@ $('vertCJK').addEventListener('change', (e) => push({ cjkVertical: e.target.chec
     window.acdl.updateOffset(offset)
   })
 
-  document.querySelectorAll('.seg').forEach((seg) => {
-    const key = seg.dataset.key
-    if (!key) return
-    seg.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-v]')
-      if (!btn) return
-      const raw = btn.dataset.v
+  document.querySelectorAll('select[data-key]').forEach((sel) => {
+    const key = sel.dataset.key
+    sel.addEventListener('change', () => {
+      const raw = sel.value
       const numeric = key === 'lines' || key === 'coverLines'
       push({ [key]: numeric ? Number(raw) : raw })
+    })
+  })
+
+  document.querySelectorAll('input[data-key]').forEach((input) => {
+    const key = input.dataset.key
+    input.addEventListener('input', () => {
+      const v = Number(input.value)
+      if (!Number.isFinite(v)) return
+      push({ [key]: v })
     })
   })
 
