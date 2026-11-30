@@ -17,14 +17,18 @@
  */
 
 const STORAGE_KEY = 'acmusic_desktop_lyric'
+const TOKEN_KEY = 'acmusic_desktop_lyric_token'
 const PORT = 3721
 const RETRY_MIN = 1200
 const RETRY_MAX = 8000
 
 let socket = null
 let enabled = false
+let token = ''
+try { token = window.localStorage.getItem(TOKEN_KEY) || '' } catch (e) { token = '' }
 /**
  * idle        未开启
+ * unpaired    未配对（没有 token）
  * connecting  正在连
  * connected   已连上
  * offline     曾开启，但连不上（组件没跑）
@@ -100,6 +104,11 @@ function plainText(s) {
 
 function connect() {
   if (!enabled || !isSupported() || socket) return
+  if (!token) {
+    status = 'unpaired'
+    emitStatus()
+    return
+  }
   status = 'connecting'
   emitStatus()
 
@@ -118,7 +127,7 @@ function connect() {
     retryDelay = RETRY_MIN
     status = 'connected'
     emitStatus()
-    send({ type: 'hello', client: 'web', version: 1 })
+    send({ type: 'hello', client: 'web', version: 1, token })
     flush()
   }
 
@@ -126,6 +135,19 @@ function connect() {
     let msg = null
     try { msg = JSON.parse(String(ev.data)) } catch (e) { return }
     if (!msg || typeof msg.type !== 'string') return
+    if (msg.type === 'pair-required') {
+      // 组件换了码或解除了配对：清 token，回到未配对
+      token = ''
+      try { window.localStorage.removeItem(TOKEN_KEY) } catch (e) { /* ignore */ }
+      status = 'unpaired'
+      emitStatus()
+      if (socket) {
+        const ws = socket
+        socket = null
+        try { ws.close() } catch (e) { /* ignore */ }
+      }
+      return
+    }
     if (msg.type === 'command') {
       commandListeners.forEach((fn) => {
         try { fn(msg) } catch (e) { /* ignore */ }
@@ -143,9 +165,9 @@ function connect() {
   ws.onclose = () => {
     socket = null
     lastPosition = null
-    status = enabled ? 'offline' : 'idle'
+    status = !enabled ? 'idle' : (token ? 'offline' : 'unpaired')
     emitStatus()
-    if (enabled) scheduleRetry()
+    if (enabled && token) scheduleRetry()
   }
 
   // onerror 之后一定跟一次 close，这里不重复处理
@@ -155,7 +177,7 @@ function connect() {
 function scheduleRetry() {
   clearTimeout(retryTimer)
   retryTimer = setTimeout(() => {
-    if (enabled) connect()
+    if (enabled && token) connect()
   }, retryDelay)
   retryDelay = Math.min(Math.round(retryDelay * 1.6), RETRY_MAX)
 }
@@ -176,6 +198,72 @@ export function isEnabled() {
 
 export function getStatus() {
   return status
+}
+
+export function isPaired() {
+  return !!token
+}
+
+/** 组件是否在跑（无鉴权健康检查，不触发配对） */
+export async function health() {
+  const res = await fetch('http://127.0.0.1:' + PORT + '/health', {
+    method: 'GET',
+    cache: 'no-store',
+    credentials: 'omit',
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const err = new Error(data.error || ('health-' + res.status))
+    err.code = data.error || 'health-failed'
+    throw err
+  }
+  return data
+}
+
+/**
+ * 用 6 位配对码换 token。成功后 token 存 localStorage，后续 hello 带着它。
+ * 失败时抛出的 error.code 是组件返回的 pair-failed / too-many-attempts / origin-not-allowed。
+ */
+export async function pair(code) {
+  const res = await fetch('http://127.0.0.1:' + PORT + '/pair', {
+    method: 'POST',
+    cache: 'no-store',
+    credentials: 'omit',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: String(code || '').replace(/\s+/g, '') }),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || !data.token) {
+    const err = new Error(data.error || ('pair-' + res.status))
+    err.code = data.error || 'pair-failed'
+    throw err
+  }
+  token = data.token
+  try { window.localStorage.setItem(TOKEN_KEY, token) } catch (e) { /* 隐私模式 */ }
+  status = 'idle'
+  emitStatus()
+  return token
+}
+
+/** 解除当前网页的配对：撤销 token、断开连接 */
+export async function unpair() {
+  const old = token
+  if (old) {
+    try {
+      await fetch('http://127.0.0.1:' + PORT + '/unpair', {
+        method: 'POST',
+        cache: 'no-store',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: old }),
+      })
+    } catch (e) { /* 组件没跑也允许本地解除 */ }
+  }
+  token = ''
+  try { window.localStorage.removeItem(TOKEN_KEY) } catch (e) { /* ignore */ }
+  disable()
+  status = 'unpaired'
+  emitStatus()
 }
 
 export function onStatus(fn) {
@@ -220,6 +308,11 @@ export function enable() {
     emitStatus()
     return
   }
+  if (!token) {
+    status = 'unpaired'
+    emitStatus()
+    return
+  }
   enabled = true
   persist(true)
   retryDelay = RETRY_MIN
@@ -231,7 +324,7 @@ export function disable() {
   persist(false)
   clearTimeout(retryTimer)
   retryTimer = null
-  status = 'idle'
+  status = token ? 'idle' : 'unpaired'
   if (socket) {
     const ws = socket
     socket = null
@@ -244,7 +337,11 @@ export function disable() {
 export function restore() {
   let on = false
   try { on = window.localStorage.getItem(STORAGE_KEY) === '1' } catch (e) { on = false }
-  if (on) enable()
+  if (on && token) enable()
+  else if (on) {
+    status = 'unpaired'
+    emitStatus()
+  }
   return on
 }
 

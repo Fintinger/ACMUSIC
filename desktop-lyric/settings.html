@@ -299,6 +299,21 @@
         <button id="btn-copy-port" class="mini" type="button">复制</button>
       </section>
 
+      <section class="row" data-for="conn">
+        <div class="label"><span>配对码</span><b id="v-pairCode">------</b></div>
+        <div class="row-inline">
+          <button id="btn-copy-pair" class="mini" type="button">复制</button>
+          <button id="btn-refresh-pair" class="mini" type="button">换一个</button>
+        </div>
+      </section>
+
+      <p class="sub" data-for="conn">网页端第一次连接时输入这个 6 位码；每次启动会换新码，已配对的网页不用重配。</p>
+
+      <section class="row" data-for="conn">
+        <div class="label"><span>已配对网页</span><b id="v-pairedCount">0</b></div>
+        <button id="btn-clear-pairings" class="mini" type="button">全部解除</button>
+      </section>
+
       <div class="group-title" data-for="conn">诊断</div>
       <section class="row" data-for="conn">
         <div class="label"><span>运行日志</span></div>

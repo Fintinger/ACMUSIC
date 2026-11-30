@@ -13,10 +13,11 @@
  * 协议见 README.md。这里是「最小可用」版本，窗口能力参考了
  * lyswhut/lx-music-desktop 的 src/main/modules/winLyric/main.ts。
  */
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, globalShortcut, dialog, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, globalShortcut, dialog, shell, clipboard } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const http = require('http')
+const crypto = require('crypto')
 const { WebSocketServer } = require('ws')
 
 const PORT = Number(process.env.ACDL_PORT || 3721)
@@ -138,6 +139,55 @@ const DEFAULTS = {
   zOrder: 'taskbar',
   // 开机自启（只在打包后生效，开发模式写启动项会把 electron 本身塞进去）
   autoStart: false,
+  // 网页配对：6 位配对码 + 已下发 token；每次启动换码，token 持久
+  pairCode: '',
+  pairedTokens: [],
+}
+
+/**
+ * 允许连接本地桥的网页来源。生产站点 + 本地开发；其它页面一律拒绝。
+ * 配对码/token 是第二层，Origin 是第三层。
+ */
+const ALLOWED_ORIGINS = [
+  'https://music.archai.space',
+  'http://localhost:8080',
+  'http://127.0.0.1:8080',
+]
+
+function newPairCode() {
+  return String(crypto.randomInt(100000, 1000000))
+}
+
+function originAllowed(origin) {
+  return typeof origin === 'string' && ALLOWED_ORIGINS.indexOf(origin) >= 0
+}
+
+function setCors(req, res) {
+  const origin = req.headers.origin
+  if (originAllowed(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Vary', 'Origin')
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+    // Chrome 142+ 的 Local Network Access 预检
+    res.setHeader('Access-Control-Allow-Private-Network', 'true')
+  }
+}
+
+function readJsonBody(req, limit = 8 * 1024) {
+  return new Promise((resolve) => {
+    let size = 0
+    const chunks = []
+    req.on('data', (c) => {
+      size += c.length
+      if (size > limit) { resolve(null); req.destroy(); return }
+      chunks.push(c)
+    })
+    req.on('end', () => {
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')) } catch (e) { resolve(null) }
+    })
+    req.on('error', () => resolve(null))
+  })
 }
 
 let win = null
@@ -469,7 +519,13 @@ function loadSettings() {
     lyricOffset: Math.round(clamp(saved.lyricOffset, -1000, 1000, 0) / 50) * 50,
     zOrder: ['off', 'top', 'taskbar'].indexOf(saved.zOrder) >= 0 ? saved.zOrder : 'taskbar',
     autoStart: !!saved.autoStart,
+    // 每次启动换码；已配对 token 持久，重启后网页不用重新配对
+    pairCode: newPairCode(),
+    pairedTokens: Array.isArray(saved.pairedTokens)
+      ? saved.pairedTokens.filter((t) => typeof t === 'string' && t.length > 20)
+      : [],
   }
+  flog('pair code ' + settings.pairCode)
 }
 
 let saveTimer = null
@@ -781,6 +837,9 @@ function pushStatus() {
     locked: !!settings.locked,
     lockKey: prettyShortcut(activeShortcuts.lock),
     settingsKey: prettyShortcut(activeShortcuts.settings),
+    pairCode: settings.pairCode,
+    pairedCount: settings.pairedTokens.length,
+    pairRequired: true,
   }
   sendToOverlay('status', payload)
   // 样式面板底部也有锁定按钮：从托盘/快捷键/悬浮工具栏锁定时，面板要跟着变
@@ -791,14 +850,107 @@ function pushStatus() {
 /* ------------------------------------------------------------------ WS 桥 */
 
 function startBridge() {
-  httpServer = http.createServer((req, res) => {
+  let pairFails = 0
+  let pairResetAt = 0
+
+  httpServer = http.createServer(async (req, res) => {
+    setCors(req, res)
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204)
+      res.end()
+      return
+    }
+    const origin = req.headers.origin
+    let pathname = '/'
+    try { pathname = new URL(req.url, 'http://127.0.0.1').pathname } catch (e) { /* ignore */ }
+
+    // 无鉴权健康检查：网页弹窗用它判断「组件在跑」，不触发配对
+    if (pathname === '/health' && req.method === 'GET') {
+      if (!originAllowed(origin)) {
+        res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' })
+        res.end(JSON.stringify({ ok: false, error: 'origin-not-allowed' }))
+        return
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
+      res.end(JSON.stringify({
+        ok: true,
+        app: 'acmusic-desktop-lyric',
+        version: app.getVersion(),
+        pairRequired: true,
+        paired: settings.pairedTokens.length,
+      }))
+      return
+    }
+
+    // 配对：网页提交 6 位码，换一个长期 token
+    if (pathname === '/pair' && req.method === 'POST') {
+      if (!originAllowed(origin)) {
+        res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' })
+        res.end(JSON.stringify({ ok: false, error: 'origin-not-allowed' }))
+        return
+      }
+      if (Date.now() > pairResetAt) {
+        pairFails = 0
+        pairResetAt = Date.now() + 60000
+      }
+      if (pairFails >= 5) {
+        res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' })
+        res.end(JSON.stringify({ ok: false, error: 'too-many-attempts' }))
+        return
+      }
+      const body = await readJsonBody(req)
+      const code = body && String(body.code || '').replace(/\s+/g, '')
+      if (code !== settings.pairCode) {
+        pairFails += 1
+        res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' })
+        res.end(JSON.stringify({ ok: false, error: 'pair-failed' }))
+        return
+      }
+      const token = crypto.randomBytes(24).toString('hex')
+      settings.pairedTokens.push(token)
+      saveSettings()
+      updateTrayMenu()
+      pushStatus()
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
+      res.end(JSON.stringify({ ok: true, token }))
+      return
+    }
+
+    // 解除配对（网页带着自己的 token 来撤销）
+    if (pathname === '/unpair' && req.method === 'POST') {
+      if (!originAllowed(origin)) {
+        res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' })
+        res.end(JSON.stringify({ ok: false, error: 'origin-not-allowed' }))
+        return
+      }
+      const body = await readJsonBody(req)
+      const token = body && String(body.token || '')
+      const i = settings.pairedTokens.indexOf(token)
+      if (i >= 0) {
+        settings.pairedTokens.splice(i, 1)
+        saveSettings()
+        updateTrayMenu()
+        pushStatus()
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
+      res.end(JSON.stringify({ ok: true }))
+      return
+    }
+
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' })
-    res.end('ACMUSIC desktop-lyric bridge is running. Connect with WebSocket.\n')
+    res.end('ACMUSIC desktop-lyric bridge is running. Pair first, then connect with WebSocket.\n')
   })
 
   wss = new WebSocketServer({ server: httpServer, maxPayload: 4 * 1024 * 1024 })
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
+    const origin = req.headers.origin
+    if (!originAllowed(origin)) {
+      try { ws.close(1008, 'origin-not-allowed') } catch (e) { /* ignore */ }
+      return
+    }
+    ws.origin = origin
+    ws.paired = false
     ws.isAlive = true
     ws.on('pong', () => { ws.isAlive = true })
     flog('ws connected (total ' + (++bridgeStats.conns) + ')')
@@ -808,19 +960,29 @@ function startBridge() {
       try { msg = JSON.parse(String(raw)) } catch (e) { return }
       if (!msg || typeof msg.type !== 'string') return
       noteMsg(msg.type)
+      if (msg.type === 'hello') {
+        if (!msg.token || settings.pairedTokens.indexOf(String(msg.token)) < 0) {
+          try {
+            ws.send(JSON.stringify({ type: 'pair-required' }))
+            ws.close(1008, 'pair-required')
+          } catch (e) { /* ignore */ }
+          return
+        }
+        ws.paired = true
+        publisher = ws
+        ws.send(JSON.stringify({ type: 'ready', overlay: !!win, locked: !!settings.locked, port: PORT }))
+        pushStatus()
+        // 网页刚连上：把断线前最后一次状态塞回去，避免歌词要等下一次切歌才出现
+        if (state.track) ws.send(JSON.stringify({ type: 'track', track: state.track, accent: state.accent }))
+        if (state.palette) ws.send(JSON.stringify({ type: 'palette', colors: state.palette }))
+        if (state.lines.length) ws.send(JSON.stringify({ type: 'lyric', lines: state.lines }))
+        if (state.position) ws.send(JSON.stringify({ type: 'position', ...state.position }))
+        // 偏移是"两边都要对齐"的参数：网页端的面板歌词也跟着一起移
+        ws.send(JSON.stringify({ type: 'offset', ms: settings.lyricOffset }))
+        return
+      }
+      if (!ws.paired) return
       switch (msg.type) {
-        case 'hello':
-          publisher = ws
-          ws.send(JSON.stringify({ type: 'ready', overlay: !!win, locked: !!settings.locked, port: PORT }))
-          pushStatus()
-          // 网页刚连上：把断线前最后一次状态塞回去，避免歌词要等下一次切歌才出现
-          if (state.track) ws.send(JSON.stringify({ type: 'track', track: state.track, accent: state.accent }))
-          if (state.palette) ws.send(JSON.stringify({ type: 'palette', colors: state.palette }))
-          if (state.lines.length) ws.send(JSON.stringify({ type: 'lyric', lines: state.lines }))
-          if (state.position) ws.send(JSON.stringify({ type: 'position', ...state.position }))
-          // 偏移是"两边都要对齐"的参数：网页端的面板歌词也跟着一起移
-          ws.send(JSON.stringify({ type: 'offset', ms: settings.lyricOffset }))
-          break
         case 'track':
           state.track = msg.track || null
           if (typeof msg.accent === 'string' && msg.accent) state.accent = msg.accent
@@ -902,6 +1064,11 @@ function updateTrayMenu() {
     {
       label: connected ? `网页已连接 · 端口 ${PORT}` : `等待网页连接 · 端口 ${PORT}`,
       enabled: false,
+    },
+    { label: `配对码 ${settings.pairCode}`, enabled: false },
+    {
+      label: '复制配对码',
+      click: () => clipboard.writeText(settings.pairCode),
     },
     { type: 'separator' },
     {
@@ -1050,7 +1217,35 @@ ipcMain.handle('get-settings', () => ({
   connected: !!publisher,
   port: PORT,
   version: app.getVersion(),
+  pairCode: settings.pairCode,
+  pairedCount: settings.pairedTokens.length,
+  pairRequired: true,
 }))
+
+ipcMain.handle('refresh-pair-code', () => {
+  settings.pairCode = newPairCode()
+  saveSettings()
+  updateTrayMenu()
+  pushStatus()
+  return settings.pairCode
+})
+
+ipcMain.handle('clear-pairings', () => {
+  settings.pairedTokens = []
+  saveSettings()
+  if (publisher) {
+    const ws = publisher
+    publisher = null
+    try { ws.close(1008, 'unpaired') } catch (e) { /* ignore */ }
+  }
+  updateTrayMenu()
+  pushStatus()
+  return true
+})
+
+ipcMain.on('copy-pair-code', () => {
+  clipboard.writeText(settings.pairCode)
+})
 
 ipcMain.handle('list-fonts', () => listSystemFonts())
 

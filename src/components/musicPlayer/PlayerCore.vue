@@ -145,6 +145,9 @@
         </div>
       </div>
       <div class="barRight">
+        <div class="barItem desktopLyricWrap" title="桌面歌词" @click="$bus.$emit('desktopLyricGuide')">
+          <BaseIcon name="desktopLyric" :size="18"/>
+        </div>
         <div class="barItem volumeWrap">
           <BaseIcon ref="volumeBtn" name="volume" @click="showVolume = !showVolume"/>
           <transition name="volume-pop">

@@ -276,6 +276,7 @@ export default {
     desktopLyricTitle() {
       if (!this.desktopLyricSupported) return '桌面歌词（当前浏览器不支持连接本地组件）'
       if (!this.desktopLyricOn) return '桌面歌词'
+      if (!desktopLyric.isPaired()) return '桌面歌词未配对，点击配对'
       if (this.desktopLyricStatus === 'connected') return '桌面歌词已开启（点击关闭）'
       if (this.desktopLyricStatus === 'connecting') return '正在连接桌面歌词组件…'
       if (this.desktopLyricStatus === 'offline') return '未检测到桌面歌词组件，点击重试'
@@ -540,6 +541,15 @@ export default {
     toggleDesktopLyric() {
       if (!desktopLyric.isSupported()) {
         this.$message({ message: '当前浏览器不支持连接本地桌面歌词组件', type: 'warning' })
+        return
+      }
+      // 未配对：先引导配对，不直接开连接
+      if (!desktopLyric.isPaired()) {
+        if (this.desktopLyricOn) {
+          desktopLyric.disable()
+          this.desktopLyricOn = false
+        }
+        this.$bus.$emit('desktopLyricGuide')
         return
       }
       // 关：直接断开，桌面窗会停在最后一帧
@@ -865,7 +875,11 @@ export default {
     this._restoreUi()
     // 桌面歌词：先挂状态/命令监听，再恢复上次的开关（恢复时可能立刻开始连接）
     this.desktopLyricSupported = desktopLyric.isSupported()
-    this.dlOffStatus = desktopLyric.onStatus((s) => { this.desktopLyricStatus = s })
+    this.dlOffStatus = desktopLyric.onStatus((s) => {
+      this.desktopLyricStatus = s
+      // 引导弹窗里配对成功会直接 enable()，这里把开关镜像回来
+      this.desktopLyricOn = desktopLyric.isEnabled()
+    })
     this.dlOffCommand = desktopLyric.onCommand((msg) => this._handleDesktopLyricCommand(msg))
     this.dlOffOffset = desktopLyric.onOffset((ms) => { this.dlOffsetMs = ms })
     // PlayerCore 从封面取好的颜色 → 桌面歌词的「炫彩背景」

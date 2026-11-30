@@ -22,6 +22,8 @@ let settingsKey = ''
 let connected = false
 let port = 3721
 let appVersion = ''
+let pairCode = ''
+let pairedCount = 0
 
 const LAYOUT_TABS = ['text', 'cover', 'hud', 'disc']
 
@@ -50,6 +52,11 @@ function syncConn() {
     : '网页端打开 ACMUSIC 后会自动连到桌面歌词。'
   const p = $('v-port')
   if (p) p.textContent = String(port)
+}
+
+function syncPair() {
+  if ($('v-pairCode')) $('v-pairCode').textContent = pairCode || '------'
+  if ($('v-pairedCount')) $('v-pairedCount').textContent = String(pairedCount)
 }
 
 function pct(v, base) {
@@ -224,6 +231,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   connected = !!saved.connected
   port = Number(saved.port) || 3721
   appVersion = saved.version || ''
+  pairCode = saved.pairCode || ''
+  pairedCount = Number(saved.pairedCount) || 0
   $('autoStart').checked = !!saved.autoStart
   if (saved.packaged) {
     $('autostart-hint').textContent = ''
@@ -237,6 +246,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   syncLockBtn()
   syncShortcuts()
   syncConn()
+  syncPair()
   const versionEl = $('v-version')
   if (versionEl) versionEl.textContent = appVersion || 'dev'
   bindTabs()
@@ -273,9 +283,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (typeof s.lockKey === 'string') lockKey = s.lockKey
     if (typeof s.settingsKey === 'string') settingsKey = s.settingsKey
     if (typeof s.connected === 'boolean') connected = s.connected
+    if (typeof s.pairCode === 'string') pairCode = s.pairCode
+    if (typeof s.pairedCount === 'number') pairedCount = s.pairedCount
     syncLockBtn()
     syncShortcuts()
     syncConn()
+    syncPair()
   })
 
   $('fontFamily').addEventListener('change', (e) => push({ fontFamily: e.target.value.trim() }))
@@ -362,6 +375,30 @@ $('vertCJK').addEventListener('change', (e) => push({ cjkVertical: e.target.chec
   }
   if ($('btn-open-log')) $('btn-open-log').addEventListener('click', () => window.acdl.openLog())
   if ($('btn-open-readme')) $('btn-open-readme').addEventListener('click', () => window.acdl.openReadme())
+  const copyPair = $('btn-copy-pair')
+  if (copyPair) {
+    copyPair.addEventListener('click', () => {
+      window.acdl.copyPairCode()
+      const old = copyPair.textContent
+      copyPair.textContent = '已复制'
+      setTimeout(() => { copyPair.textContent = old }, 1200)
+    })
+  }
+  const refreshPair = $('btn-refresh-pair')
+  if (refreshPair) {
+    refreshPair.addEventListener('click', async () => {
+      pairCode = await window.acdl.refreshPairCode()
+      syncPair()
+    })
+  }
+  const clearPairings = $('btn-clear-pairings')
+  if (clearPairings) {
+    clearPairings.addEventListener('click', async () => {
+      await window.acdl.clearPairings()
+      pairedCount = 0
+      syncPair()
+    })
+  }
   $('btn-close').addEventListener('click', () => window.acdl.closeSettings())
 
   document.addEventListener('keydown', (e) => {

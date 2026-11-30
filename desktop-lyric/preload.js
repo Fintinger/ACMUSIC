@@ -43,4 +43,7 @@ contextBridge.exposeInMainWorld('acdl', {
   closeSettings: () => ipcRenderer.send('close-settings'),
   openLog: () => ipcRenderer.send('open-log'),
   openReadme: () => ipcRenderer.send('open-readme'),
+  refreshPairCode: () => ipcRenderer.invoke('refresh-pair-code'),
+  clearPairings: () => ipcRenderer.invoke('clear-pairings'),
+  copyPairCode: () => ipcRenderer.send('copy-pair-code'),
 })
