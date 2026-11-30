@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark">
-<title>桌面歌词样式</title>
+<title>桌面歌词设置</title>
 <link rel="stylesheet" href="settings.css">
 </head>
-<body data-tab="common">
+<body data-tab="appearance">
   <header class="titlebar">
-    <span class="title">桌面歌词样式</span>
-    <button id="btn-close" class="close" type="button" title="关闭">
+    <span class="title">桌面歌词设置</span>
+    <button id="btn-close" class="close" type="button" title="隐藏到托盘">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
         <path d="M6 6l12 12M18 6L6 18"/>
       </svg>
@@ -18,23 +18,28 @@
 
   <div class="app">
     <nav class="tabs" id="tabs">
-      <div class="group-label"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 100 18h1.6a1.9 1.9 0 001.4-3.2 1.9 1.9 0 011.4-3.2H19a2 2 0 002-2A9 9 0 0012 3z"/><circle cx="8.4" cy="10.2" r="1"/><circle cx="12" cy="7.6" r="1"/><circle cx="15.6" cy="10.2" r="1"/></svg>样式</div>
-      <button type="button" data-tab="text"><i class="dot"></i>纯文字</button>
-      <button type="button" data-tab="cover"><i class="dot"></i>封面</button>
-      <button type="button" data-tab="hud"><i class="dot"></i>能量条</button>
-      <button type="button" data-tab="disc"><i class="dot"></i>唱片</button>
+      <div class="group-label">外观</div>
+      <button type="button" data-tab="appearance">全局外观</button>
       <div class="tabs-sep"></div>
-      <button type="button" data-tab="common" class="top"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>通用</button>
+      <div class="group-label">布局</div>
+      <button type="button" data-tab="text"><i class="dot"></i>纯文字</button>
+      <button type="button" data-tab="cover"><i class="dot"></i>聊天气泡</button>
+      <button type="button" data-tab="hud"><i class="dot"></i>能量条</button>
+      <button type="button" data-tab="disc"><i class="dot"></i>播放器</button>
+      <div class="tabs-sep"></div>
+      <button type="button" data-tab="behavior" class="top">行为</button>
+      <button type="button" data-tab="conn" class="top">连接</button>
+      <button type="button" data-tab="about" class="top">关于</button>
     </nav>
 
     <main class="body">
-      <!-- ===== 通用（系统级，各布局共用一份） ===== -->
-      <section class="row" data-for="common">
+      <!-- ===== 全局外观（各布局共用） ===== -->
+      <section class="row" data-for="appearance">
         <div class="label"><span>字号</span><b id="v-fontSize">1.00×</b></div>
         <input type="range" id="fontSize" min="0.4" max="1.6" step="0.05">
       </section>
 
-      <section class="row" data-for="common">
+      <section class="row" data-for="appearance">
         <div class="label">
           <span>字体</span>
           <button id="btn-font-default" class="mini" type="button">用默认</button>
@@ -43,7 +48,7 @@
         <datalist id="font-list"></datalist>
       </section>
 
-      <section class="row pad-row" data-for="common">
+      <section class="row pad-row" data-for="appearance">
         <div class="label"><span>边距</span></div>
         <div class="pad-group">
           <label>上下<b id="v-padY">4</b></label>
@@ -53,7 +58,7 @@
         </div>
       </section>
 
-      <section class="row" data-for="common">
+      <section class="row" data-for="appearance">
         <div class="label"><span>文字对齐</span></div>
         <div class="seg" data-key="align">
           <button type="button" data-v="center">居中</button>
@@ -61,38 +66,49 @@
         </div>
       </section>
 
-      <section class="row" data-for="common">
-        <div class="label"><span>窗口置顶</span></div>
-        <div class="seg" id="seg-zorder">
-          <button type="button" data-v="off">普通</button>
-          <button type="button" data-v="top">置顶</button>
-          <button type="button" data-v="taskbar">盖住任务栏</button>
+      <section class="row" data-for="appearance">
+        <div class="label"><span>整体宽度（含背景）</span></div>
+        <div class="seg" data-key="widthMode">
+          <button type="button" data-v="auto">跟随歌词</button>
+          <button type="button" data-v="fixed">固定宽度</button>
         </div>
       </section>
 
-      <section class="row check-row" data-for="common">
-
-        <label class="check">
-          <input type="checkbox" id="autoStart">
-          <span>开机自启</span>
-        </label>
-        <label class="check">
-          <input type="checkbox" id="showTranslation">
-          <span>显示翻译</span>
-        </label>
+      <section class="row" id="row-fixedWidth" data-for="appearance">
+        <div class="label"><span>固定整体宽度（横排=窗口宽 · 旋转=文字方向长度）</span><b id="v-fixedWidth">560px</b></div>
+        <input type="range" id="fixedWidth" min="200" max="1600" step="20">
       </section>
 
-      <p class="sub" id="autostart-hint" data-for="common"></p>
-
-      <section class="row" data-for="common">
-        <div class="label">
-          <span>歌词偏移</span>
-          <b id="v-offset">0 ms</b>
+      <section class="row" data-for="appearance">
+        <div class="label"><span>背景</span></div>
+        <div class="seg" data-key="background">
+          <button type="button" data-v="none">无</button>
+          <button type="button" data-v="soft">淡黑</button>
+          <button type="button" data-v="aurora">炫彩</button>
         </div>
-        <input type="range" id="lyricOffset" min="-1000" max="1000" step="50">
-      </section>      <section class="row actions" data-for="common">
-        <button id="btn-reset" class="ghost" type="button">恢复默认</button>
-        <button id="btn-lock" class="primary" type="button">锁定歌词</button>
+      </section>
+
+      <section class="row" id="row-bgOpacity" data-for="appearance">
+        <div class="label"><span>背景浓度</span><b id="v-bgOpacity">55%</b></div>
+        <input type="range" id="bgOpacity" min="0.15" max="0.95" step="0.05">
+      </section>
+
+      <section class="row" id="row-radius" data-for="appearance">
+        <div class="label"><span>背景圆角</span><b id="v-radius">18px</b></div>
+        <input type="range" id="radius" min="0" max="32" step="1">
+      </section>
+
+      <section class="row" data-for="appearance">
+        <div class="label"><span>主色</span></div>
+        <div class="swatches" id="swatches">
+          <button type="button" class="sw theme" data-accent="theme" title="跟随网页主题色">主题</button>
+          <button type="button" class="sw" data-accent="#8a7ef2" style="--c:#8a7ef2"></button>
+          <button type="button" class="sw" data-accent="#5eead4" style="--c:#5eead4"></button>
+          <button type="button" class="sw" data-accent="#f472b6" style="--c:#f472b6"></button>
+          <button type="button" class="sw" data-accent="#fbbf24" style="--c:#fbbf24"></button>
+          <button type="button" class="sw" data-accent="#ffffff" style="--c:#ffffff"></button>
+          <input type="color" id="accentCustom" class="color-input" title="自定义主色">
+        </div>
       </section>
 
       <!-- ===== 纯文字 ===== -->
@@ -109,7 +125,6 @@
         <div class="label"><span>文字排布</span></div>
         <div class="seg" data-key="textDir">
           <button type="button" data-v="h">横排</button>
-          
           <button type="button" data-v="rot">旋转</button>
         </div>
       </section>
@@ -126,7 +141,7 @@
         </label>
       </section>
 
-      <!-- ===== 封面 ===== -->
+      <!-- ===== 聊天气泡 ===== -->
       <section class="row" data-for="cover">
         <div class="label"><span>显示条数（最新一句 + 已播放历史）</span></div>
         <div class="seg" data-key="coverLines">
@@ -176,19 +191,19 @@
         <input type="range" id="barCount" min="32" max="72" step="4">
       </section>
 
-      <!-- ===== 唱片 ===== -->
+      <!-- ===== 播放器 ===== -->
       <section class="row" data-for="disc">
         <div class="label"><span>整体大小</span><b id="v-scale">100%</b></div>
         <input type="range" id="scale" min="0.6" max="1.6" step="0.05">
       </section>
 
       <section class="row" data-for="disc">
-        <div class="label"><span>唱片大小</span><b id="v-discSize">64px</b></div>
+        <div class="label"><span>播放器大小</span><b id="v-discSize">64px</b></div>
         <input type="range" id="discSize" min="56" max="64" step="2">
       </section>
 
       <section class="row" data-for="disc">
-        <div class="label"><span>唱片样式</span></div>
+        <div class="label"><span>播放器样式</span></div>
         <div class="seg" data-key="discPreset">
           <button type="button" data-v="classic">经典</button>
           <button type="button" data-v="glass">毛玻璃</button>
@@ -212,7 +227,7 @@
 
       <p class="sub" id="discBpmHint" data-for="disc">按 BPM 动态旋转：一圈 ≈ 8 拍（2.4–8s）；没有 BPM 数据时按 100 计算。</p>
 
-      <!-- ===== 外观（背景在「通用」；风格分布局） ===== -->
+      <!-- ===== 布局风格（跟随所在布局） ===== -->
       <section class="row" data-for="text hud">
         <div class="label"><span>风格</span></div>
         <div class="seg" data-key="theme">
@@ -230,54 +245,70 @@
         </label>
       </section>
 
-      <section class="row" data-for="common">
-        <div class="label"><span>整体宽度（含背景）</span></div>
-        <div class="seg" data-key="widthMode">
-          <button type="button" data-v="auto">跟随歌词</button>
-          <button type="button" data-v="fixed">固定宽度</button>
+      <!-- ===== 行为 ===== -->
+      <section class="row" data-for="behavior">
+        <div class="label"><span>窗口置顶</span></div>
+        <div class="seg" id="seg-zorder">
+          <button type="button" data-v="off">普通</button>
+          <button type="button" data-v="top">置顶</button>
+          <button type="button" data-v="taskbar">盖住任务栏</button>
         </div>
       </section>
 
-      <section class="row" id="row-fixedWidth" data-for="common">
-        <div class="label"><span>固定整体宽度（横排=窗口宽 · 旋转=文字方向长度）</span><b id="v-fixedWidth">560px</b></div>
-        <input type="range" id="fixedWidth" min="200" max="1600" step="20">
+      <section class="row check-row" data-for="behavior">
+        <label class="check">
+          <input type="checkbox" id="autoStart">
+          <span>开机自启</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="showTranslation">
+          <span>显示翻译</span>
+        </label>
       </section>
 
-      <!-- 背景是所有布局共用的，和整体宽度放在一起；封面气泡宽度在「封面」tab 单独设 -->
-      <section class="row" data-for="common">
-        <div class="label"><span>背景</span></div>
-        <div class="seg" data-key="background">
-          <button type="button" data-v="none">无</button>
-          <button type="button" data-v="soft">淡黑</button>
-          <button type="button" data-v="aurora">炫彩</button>
+      <p class="sub" id="autostart-hint" data-for="behavior"></p>
+
+      <section class="row" data-for="behavior">
+        <div class="label">
+          <span>歌词偏移</span>
+          <b id="v-offset">0 ms</b>
         </div>
+        <input type="range" id="lyricOffset" min="-1000" max="1000" step="50">
       </section>
 
-      <section class="row" id="row-bgOpacity" data-for="common">
-        <div class="label"><span>背景浓度</span><b id="v-bgOpacity">55%</b></div>
-        <input type="range" id="bgOpacity" min="0.15" max="0.95" step="0.05">
+      <p class="sub" id="behavior-shortcuts" data-for="behavior"></p>
+
+      <section class="row actions" data-for="behavior">
+        <button id="btn-reset" class="ghost" type="button">恢复默认样式</button>
+        <button id="btn-lock" class="primary" type="button">锁定歌词</button>
       </section>
 
-      <section class="row" id="row-radius" data-for="common">
-        <div class="label"><span>背景圆角</span><b id="v-radius">18px</b></div>
-        <input type="range" id="radius" min="0" max="32" step="1">
+      <!-- ===== 连接 ===== -->
+      <section class="row" data-for="conn">
+        <div class="label"><span>网页连接</span><b id="v-conn">检查中…</b></div>
       </section>
 
-      <section class="row" data-for="common">
-        <div class="label"><span>主色</span></div>
-        <div class="swatches" id="swatches">
-          <button type="button" class="sw theme" data-accent="theme" title="跟随网页主题色">主题</button>
-          <button type="button" class="sw" data-accent="#8a7ef2" style="--c:#8a7ef2"></button>
-          <button type="button" class="sw" data-accent="#5eead4" style="--c:#5eead4"></button>
-          <button type="button" class="sw" data-accent="#f472b6" style="--c:#f472b6"></button>
-          <button type="button" class="sw" data-accent="#fbbf24" style="--c:#fbbf24"></button>
-          <button type="button" class="sw" data-accent="#ffffff" style="--c:#ffffff"></button>
-          <input type="color" id="accentCustom" class="color-input" title="自定义主色">
-        </div>
+      <p class="sub" id="conn-hint" data-for="conn">网页端打开 ACMUSIC 后会自动连到桌面歌词。</p>
+
+      <section class="row" data-for="conn">
+        <div class="label"><span>本机端口</span><b id="v-port">3721</b></div>
+        <button id="btn-copy-port" class="mini" type="button">复制</button>
+      </section>
+
+      <section class="row" data-for="conn">
+        <div class="label"><span>运行日志</span></div>
+        <button id="btn-open-log" class="ghost" type="button">打开 app.log</button>
+      </section>
+
+      <!-- ===== 关于 ===== -->
+      <section class="about" data-for="about">
+        <div class="about-title">ACMUSIC 桌面歌词</div>
+        <div class="about-version">v<span id="v-version">0.0.0</span></div>
+        <p class="sub">网易云音乐第三方客户端的桌面歌词组件。</p>
+        <button id="btn-open-readme" class="ghost" type="button">打开项目说明</button>
       </section>
     </main>
   </div>
-
 
   <script src="settings.js"></script>
 </body>

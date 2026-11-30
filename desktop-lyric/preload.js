@@ -43,4 +43,6 @@ contextBridge.exposeInMainWorld('acdl', {
   // 样式面板
   openSettings: () => ipcRenderer.send('open-settings'),
   closeSettings: () => ipcRenderer.send('close-settings'),
+  openLog: () => ipcRenderer.send('open-log'),
+  openReadme: () => ipcRenderer.send('open-readme'),
 })

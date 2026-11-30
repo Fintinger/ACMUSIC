@@ -18,6 +18,12 @@ let renderedLayout = null
 /** 锁定状态（面板底部按钮是唯一能点回来的解锁入口） */
 let locked = false
 let lockKey = ''
+let settingsKey = ''
+let connected = false
+let port = 3721
+let appVersion = ''
+
+const LAYOUT_TABS = ['text', 'cover', 'hud', 'disc']
 
 function syncLockBtn() {
   const btn = $('btn-lock')
@@ -25,6 +31,25 @@ function syncLockBtn() {
   btn.textContent = locked ? '解锁歌词' : '锁定歌词'
   btn.title = `${locked ? '解锁' : '锁定'}${lockKey ? '（' + lockKey + '）' : ''}`
   btn.classList.toggle('is-locked', locked)
+}
+
+function syncShortcuts() {
+  const el = $('behavior-shortcuts')
+  if (!el) return
+  const lock = lockKey || '未注册'
+  const settings = settingsKey || '未注册'
+  el.textContent = `快捷键：锁定 ${lock} · 设置 ${settings}`
+}
+
+function syncConn() {
+  const state = $('v-conn')
+  if (state) state.textContent = connected ? '已连接' : '等待网页连接'
+  const hint = $('conn-hint')
+  if (hint) hint.textContent = connected
+    ? '网页端已连上，歌词和播放状态会实时同步。'
+    : '网页端打开 ACMUSIC 后会自动连到桌面歌词。'
+  const p = $('v-port')
+  if (p) p.textContent = String(port)
 }
 
 function pct(v, base) {
@@ -97,7 +122,13 @@ function reportHeight() {
     const body = document.querySelector('.body')
     const titlebar = document.querySelector('.titlebar')
     if (!body) return
-    const h = Math.ceil((titlebar ? titlebar.offsetHeight : 40) + body.scrollHeight + 14)
+    // 只量当前页可见的行；.body 的 scrollHeight 会被 flex 高度撑满，短页面会留一大块空白
+    const rows = [...body.children].filter((el) => el.dataset && el.dataset.for && getComputedStyle(el).display !== 'none')
+    const content = rows.reduce((sum, el) => {
+      const cs = getComputedStyle(el)
+      return sum + el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0)
+    }, 0)
+    const h = Math.ceil((titlebar ? titlebar.offsetHeight : 40) + content + 26)
     window.acdl.panelHeight(h)
   })
 }
@@ -110,8 +141,8 @@ function bindTabs() {
     if (!btn) return
     const tab = btn.dataset.tab
     applyTab(tab)
-    // 「通用」不是布局，不切；其余四个 tab 就是布局，点一下直接切过去
-    if (tab !== 'common') push({ layout: tab })
+    // 只有四个布局 tab 会真的切布局；外观/行为/连接/关于只是页面
+    if (LAYOUT_TABS.indexOf(tab) >= 0) push({ layout: tab })
   })
 }
 
@@ -203,6 +234,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   zOrder = saved.zOrder || 'taskbar'
   locked = !!saved.locked
   lockKey = saved.lockKey || ''
+  settingsKey = saved.settingsKey || ''
+  connected = !!saved.connected
+  port = Number(saved.port) || 3721
+  appVersion = saved.version || ''
   $('autoStart').checked = !!saved.autoStart
   if (saved.packaged) {
     $('autostart-hint').textContent = ''
@@ -214,6 +249,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderOffset()
   syncZOrder()
   syncLockBtn()
+  syncShortcuts()
+  syncConn()
+  const versionEl = $('v-version')
+  if (versionEl) versionEl.textContent = appVersion || 'dev'
   bindTabs()
 
   // 系统字体：主进程枚举一次并缓存，这里只负责填 datalist（可搜索 + 可手打）
@@ -246,7 +285,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!s) return
     locked = !!s.locked
     if (typeof s.lockKey === 'string') lockKey = s.lockKey
+    if (typeof s.settingsKey === 'string') settingsKey = s.settingsKey
+    if (typeof s.connected === 'boolean') connected = s.connected
     syncLockBtn()
+    syncShortcuts()
+    syncConn()
   })
 
   $('fontFamily').addEventListener('change', (e) => push({ fontFamily: e.target.value.trim() }))
@@ -316,6 +359,19 @@ $('vertCJK').addEventListener('change', (e) => push({ cjkVertical: e.target.chec
   window.acdl.setLock(locked)
   syncLockBtn()
 })
+  const copyBtn = $('btn-copy-port')
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(String(port))
+        const old = copyBtn.textContent
+        copyBtn.textContent = '已复制'
+        setTimeout(() => { copyBtn.textContent = old }, 1200)
+      } catch (e) { /* 没有剪贴板权限就保持原样 */ }
+    })
+  }
+  if ($('btn-open-log')) $('btn-open-log').addEventListener('click', () => window.acdl.openLog())
+  if ($('btn-open-readme')) $('btn-open-readme').addEventListener('click', () => window.acdl.openReadme())
   $('btn-close').addEventListener('click', () => window.acdl.closeSettings())
 
   document.addEventListener('keydown', (e) => {

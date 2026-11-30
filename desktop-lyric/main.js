@@ -13,7 +13,7 @@
  * 协议见 README.md。这里是「最小可用」版本，窗口能力参考了
  * lyswhut/lx-music-desktop 的 src/main/modules/winLyric/main.ts。
  */
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, globalShortcut, dialog } = require('electron')
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, globalShortcut, dialog, shell } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const http = require('http')
@@ -896,36 +896,39 @@ function trayIconPath() {
 function updateTrayMenu() {
   if (!tray) return
   const visible = win && !win.isDestroyed() && win.isVisible()
-  tray.setContextMenu(Menu.buildFromTemplate([
+  const connected = !!publisher
+  const template = [
+    { label: 'ACMUSIC 桌面歌词', enabled: false },
     {
-      label: visible ? '隐藏歌词窗' : '显示歌词窗',
-      click: () => {
-        if (!win || win.isDestroyed()) return
-        visible ? win.hide() : win.showInactive()
-        updateTrayMenu()
-      },
+      label: connected ? `网页已连接 · 端口 ${PORT}` : `等待网页连接 · 端口 ${PORT}`,
+      enabled: false,
     },
     { type: 'separator' },
     {
-      label: '锁定（鼠标穿透）',
+      label: '显示歌词窗',
+      type: 'checkbox',
+      checked: visible,
+      click: (item) => {
+        if (!win || win.isDestroyed()) return
+        if (item.checked) win.showInactive()
+        else win.hide()
+        updateTrayMenu()
+      },
+    },
+    {
+      label: '锁定位置',
       type: 'checkbox',
       checked: !!settings.locked,
+      accelerator: activeShortcuts.lock || undefined,
       click: (item) => applyLock(item.checked),
     },
+  ]
+  if (!activeShortcuts.lock) {
+    template.push({ label: '  锁定快捷键被占用，只能从这里解锁', enabled: false })
+  }
+  template.push(
     {
-      // 快捷键被别的软件占了就直说，别让用户以为是自己按错了
-      label: activeShortcuts.lock
-        ? `  快捷键 ${prettyShortcut(activeShortcuts.lock)}`
-        : '  快捷键被占用，只能从这里解锁',
-      enabled: false,
-    },
-    {
-      label: '样式设置…',
-      accelerator: activeShortcuts.settings || undefined,
-      click: () => openSettingsWindow(),
-    },
-    {
-      label: '把歌词窗挪回默认位置',
+      label: '重置窗口位置',
       click: () => {
         if (!win || win.isDestroyed()) return
         settings.bounds = null
@@ -934,12 +937,16 @@ function updateTrayMenu() {
       },
     },
     { type: 'separator' },
-    { label: publisher ? '网页已连接' : '等待网页连接…', enabled: false },
-    { label: `端口 ${PORT}`, enabled: false },
+    {
+      label: '设置…',
+      accelerator: activeShortcuts.settings || undefined,
+      click: () => openSettingsWindow(),
+    },
     { type: 'separator' },
     { label: '退出', click: () => { quitting = true; app.quit() } },
-  ]))
-  tray.setToolTip(publisher ? 'ACMUSIC 桌面歌词（已连接）' : 'ACMUSIC 桌面歌词（等待网页连接）')
+  )
+  tray.setContextMenu(Menu.buildFromTemplate(template))
+  tray.setToolTip(connected ? 'ACMUSIC 桌面歌词（已连接）' : 'ACMUSIC 桌面歌词（等待网页连接）')
 }
 
 /* ------------------------------------------------------------------ 样式面板 */
@@ -973,7 +980,7 @@ function openSettingsWindow() {
     alwaysOnTop: true,
     backgroundColor: '#15171f',
     show: false,
-    title: '桌面歌词样式',
+    title: '桌面歌词设置',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -986,7 +993,18 @@ function openSettingsWindow() {
     applyZOrder()
     pushOffset()
   })
+  // 关闭设置窗 = 隐藏到托盘；只有托盘「退出」才真正退出
+  settingsWin.on('close', (e) => {
+    if (!quitting) {
+      e.preventDefault()
+      hideSettingsWindow()
+    }
+  })
   settingsWin.on('closed', () => { settingsWin = null })
+}
+
+function hideSettingsWindow() {
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.hide()
 }
 
 function createTray() {
@@ -1022,10 +1040,14 @@ ipcMain.handle('get-settings', () => ({
   style: settings.style,
   locked: !!settings.locked,
   lockKey: prettyShortcut(activeShortcuts.lock),
+  settingsKey: prettyShortcut(activeShortcuts.settings),
   lyricOffset: settings.lyricOffset,
   zOrder: settings.zOrder,
   autoStart: !!settings.autoStart,
   packaged: !!app.isPackaged,
+  connected: !!publisher,
+  port: PORT,
+  version: app.getVersion(),
 }))
 
 ipcMain.handle('list-fonts', () => listSystemFonts())
@@ -1139,8 +1161,22 @@ ipcMain.on('reset-style', () => {
 })
 
 ipcMain.on('open-settings', () => openSettingsWindow())
+ipcMain.on('open-log', () => {
+  shell.openPath(LOG_FILE)
+})
+
+ipcMain.on('open-readme', () => {
+  try {
+    // README 可能打在 asar 里，先复制到 userData 再交给系统默认程序
+    const src = path.join(app.getAppPath(), 'README.md')
+    const dst = path.join(app.getPath('userData'), 'README.md')
+    fs.copyFileSync(src, dst)
+    shell.openPath(dst)
+  } catch (e) { /* 缺 README 就静默 */ }
+})
+
 ipcMain.on('close-settings', () => {
-  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.close()
+  hideSettingsWindow()
 })
 
 const gotLock = app.requestSingleInstanceLock()
