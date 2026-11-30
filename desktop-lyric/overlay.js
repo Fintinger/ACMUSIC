@@ -232,8 +232,9 @@ function applyFit() {
     if (!rect.width || !rect.height) return
     const w = Math.ceil(rect.width + style.padX * 2)
     const h = Math.ceil(rect.height + style.padY * 2)
-    // 底边不动：新消息在下面出现，聊天记录整体往上长
-    window.acdl.fitBox(w, h, 'bottom')
+    // 底边不动：新消息在下面出现，聊天记录整体往上长。
+    // 左对齐时左边也不动：封面头像固定在左边，只有消息和窗口向右变长。
+    window.acdl.fitBox(w, h, style.align === 'left' ? 'bottom-left' : 'bottom')
     return
   }
 

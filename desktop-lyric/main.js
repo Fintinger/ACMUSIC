@@ -64,7 +64,7 @@ function noteMsg(type) {
  */
 const DEFAULT_STYLE = {
   // 排版
-  fontSize: 1,            // 0.7 – 1.6 倍
+  fontSize: 1,            // 0.4 – 1.6 倍
   // 字体：存的是字体族名（"微软雅黑" / "思源黑体"…），空串表示用内置默认栈。
   // 老版本存的是 system/hei/kai/song/mono 这套 key，loadSettings 里做迁移。
   fontFamily: '',
@@ -303,11 +303,14 @@ function fitBox(w, h, anchor) {
   const width = Math.round(Math.min(Math.min(MAX_WIDTH, work.width), Math.max(MIN_WIDTH, Number(w) || MIN_WIDTH)))
   const height = Math.round(Math.min(work.height, Math.max(40, Number(h) || 40)))
   if (Math.abs(width - b.width) < 4 && Math.abs(height - b.height) < 4) return
-  // 旋转：窗口中心不动；封面聊天：底边不动，新消息从下面出现时整组往上长
+  // 旋转：窗口中心不动；封面聊天：底边不动，新消息从下面出现时整组往上长。
+  // 左对齐时左边也不动：封面头像固定，只有消息变长、窗口向右长。
   const cx = centerLocked() ? centerLock.x : b.x + b.width / 2
-  const bottomAnchored = anchor === 'bottom'
+  const bottomAnchored = anchor === 'bottom' || anchor === 'bottom-left'
+  const leftAnchored = anchor === 'left' || anchor === 'bottom-left'
   const cy = centerLocked() ? centerLock.y : b.y + b.height / 2
-  const x = Math.round(Math.min(Math.max(cx - width / 2, work.x), Math.max(work.x, work.x + work.width - width)))
+  const wantedX = leftAnchored ? b.x : cx - width / 2
+  const x = Math.round(Math.min(Math.max(wantedX, work.x), Math.max(work.x, work.x + work.width - width)))
   let y = bottomAnchored ? b.y + b.height - height : Math.round(cy - height / 2)
   y = Math.round(Math.min(Math.max(y, work.y), Math.max(work.y, work.y + work.height - height)))
   win.setBounds({ x, y, width, height })
@@ -336,7 +339,7 @@ function clamp(n, min, max, fallback) {
 /** 把外部传进来的 style 收敛回合法范围（面板拖太快 / 手改配置文件都会用到） */
 function normalizeStyle(s) {
   const out = { ...DEFAULT_STYLE, ...(s || {}) }
-  out.fontSize = Math.round(clamp(out.fontSize, 0.7, 1.6, 1) * 100) / 100
+  out.fontSize = Math.round(clamp(out.fontSize, 0.4, 1.6, 1) * 100) / 100
   out.bgOpacity = Math.round(clamp(out.bgOpacity, 0.15, 0.95, 0.55) * 100) / 100
   out.radius = Math.round(clamp(out.radius, 0, 32, 18))
   out.lines = [1, 2, 3].indexOf(Number(out.lines)) >= 0 ? Number(out.lines) : 2
@@ -679,8 +682,11 @@ function applyFixedWidth() {
   const size = Math.round(clamp(settings.style.fixedWidth, FIXED_MIN, FIXED_MAX, 560))
   const width = Math.min(size, work.width)
   if (Math.abs(width - b.width) < 4) return
+  // 左对齐时保持左边不动（封面头像固定），否则以水平中心为准
+  const leftAligned = settings.style && settings.style.align === 'left'
+  const wantedX = leftAligned ? b.x : b.x + b.width / 2 - width / 2
   const x = Math.round(Math.min(
-    Math.max(b.x + b.width / 2 - width / 2, work.x),
+    Math.max(wantedX, work.x),
     Math.max(work.x, work.x + work.width - width)
   ))
   win.setBounds({ x, y: b.y, width, height: b.height })
@@ -1057,9 +1063,9 @@ ipcMain.on('update-offset', (_e, ms) => {
   }
 })
 
-/** 切布局时要"各存一份"的字段；其余（字号/字体/对齐/边距…）是全局公用 */
+/** 切布局时要"各存一份"的字段；其余（字号/字体/边距…）是全局公用 */
 const PER_LAYOUT_KEYS = [
-  'lines', 'coverLines', 'fill', 'background', 'bgOpacity', 'radius', 'theme',
+  'lines', 'coverLines', 'fill', 'background', 'bgOpacity', 'radius', 'theme', 'align',
   'textDir', 'rot', 'cjkVertical', 'discSpeed', 'scale', 'avatarSize', 'barCount', 'maxWidth',
 ]
 
@@ -1075,7 +1081,11 @@ function switchLayout(nextLayout) {
   const saved = st.byLayout[nextLayout] || {}
   PER_LAYOUT_KEYS.forEach((k) => {
     if (saved[k] !== undefined) st[k] = saved[k]
-    else if (DEFAULT_STYLE[k] !== undefined) st[k] = DEFAULT_STYLE[k]
+    // 封面是聊天气泡：第一次切进来默认左对齐，头像固定在左边；
+    // 其它布局没存过对齐的（老配置）就沿用当前对齐，别把用户原来的习惯改掉
+    else if (k === 'align') {
+      if (nextLayout === 'cover') st.align = 'left'
+    } else if (DEFAULT_STYLE[k] !== undefined) st[k] = DEFAULT_STYLE[k]
   })
   st.layout = nextLayout
 }

@@ -400,6 +400,9 @@ body[data-layout="cover"] .chat {
   max-width: none;
   position: relative;
 }
+/* 左对齐：头像一列固定在左边，只有气泡变长；居中：整条消息在最长消息宽度里居中 */
+body[data-layout="cover"][data-align="left"] .chat { align-items: flex-start; }
+body[data-layout="cover"][data-align="center"] .chat { align-items: center; }
 body[data-layout="cover"] .msg {
   display: flex;
   align-items: center;
