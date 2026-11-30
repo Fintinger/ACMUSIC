@@ -320,9 +320,10 @@ body[data-hover="1"][data-locked="1"] .badge { opacity: 1; }
   text-shadow: 0 1px 2px #000;
 }
 
-/* 封面消息容器：非封面布局下不生成盒子，保持原来的 .lyrics > .line 直属结构 */
-.msg, .msg-body { display: contents; }
-.msg-avatar, .msg-meta { display: none; }
+/* 封面使用动态消息列表；其它布局保留原来的 .lyrics > .line 直属结构 */
+.chat { display: none; position: relative; }
+.static-lines { display: contents; }
+body[data-layout="cover"] .static-lines { display: none; }
 
 .rail {
   display: none;
@@ -366,8 +367,9 @@ body[data-hover="1"][data-locked="1"] .badge { opacity: 1; }
 }
 
 /* ---------------- B：封面 · 聊天记录 ----------------
-   每条消息 = 圆形封面 + 气泡（歌词 + 该句起始时间）。
-   双行 = 上一句 + 当前句；三行再加下一句。文字纯平，不加任何投影/描边。 */
+   动态消息列表：每条 = 圆形封面 + 气泡（歌词 + 该句起始时间）。
+   最新一条（当前正在唱的）始终在最后，上面是已经播放过的历史。
+   文字纯平，不加任何投影/描边。 */
 body[data-layout="cover"] .art { display: none; }
 body[data-layout="cover"] .row {
   justify-content: flex-start;
@@ -380,7 +382,7 @@ body[data-layout="cover"] .lyrics {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
+  gap: 0;
   text-align: left;
   padding: 0;
   max-width: none;
@@ -389,12 +391,22 @@ body[data-layout="cover"] .lyrics {
   border: none;
   box-shadow: none;
 }
+body[data-layout="cover"] .chat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: auto;
+  max-width: none;
+  position: relative;
+}
 body[data-layout="cover"] .msg {
   display: flex;
   align-items: center;
   gap: 10px;
   width: auto;
   max-width: 100%;
+  transition: opacity 260ms ease;
 }
 body[data-layout="cover"] .msg-avatar {
   display: block;
@@ -426,63 +438,41 @@ body[data-layout="cover"] .msg-meta {
   color: rgba(255, 255, 255, 0.42);
   font-variant-numeric: tabular-nums;
 }
-/* 上一句 50% 透明；当前句正常；下一句（三行时才出）更淡 */
-body[data-layout="cover"] .line.prev,
-body[data-layout="cover"] .line.next {
+/* 历史消息：字号和当前一致、整句主色；离当前越远越淡 */
+body[data-layout="cover"] .line.hist {
   font-size: calc(34px * var(--fs));
   font-weight: 700;
   line-height: 1.24;
   letter-spacing: 0.5px;
   color: rgba(255, 255, 255, 0.92);
 }
-body[data-layout="cover"] .line.prev { opacity: 0.5; }
-body[data-layout="cover"] .line.next { opacity: 0.35; }
-/* 上一句已经唱完：整句用主色（和截图里已经发出的消息一致） */
-body[data-layout="cover"] .line.prev .w,
-body[data-layout="cover"] .line.prev.line-only { color: var(--accent); }
-/* 翻译挂在当前气泡下面，不带头像/气泡 */
-body[data-layout="cover"] .msg-trans {
-  display: flex;
-  width: auto;
-  margin-left: calc(var(--avatar, 56px) + 10px);
-}
-body[data-layout="cover"] .msg-trans .msg-body {
-  flex: 0 1 auto;
-  max-width: var(--maxw, 560px);
-  padding: 0 0 0 12px;
-  background: none;
-  border: none;
-}
-body[data-layout="cover"] .msg-trans .line {
+body[data-layout="cover"] .line.hist .w,
+body[data-layout="cover"] .line.hist.line-only { color: var(--accent); }
+body[data-layout="cover"] .msg-hist[data-age="1"] { opacity: 0.5; }
+body[data-layout="cover"] .msg-hist[data-age="2"] { opacity: 0.38; }
+body[data-layout="cover"] .msg-hist[data-age="3"] { opacity: 0.29; }
+body[data-layout="cover"] .msg-hist[data-age="4"] { opacity: 0.22; }
+/* 翻译只在当前气泡里，放在时间上面 */
+body[data-layout="cover"] .msg-cur .line.trans {
   font-size: calc(17px * var(--fs));
   color: rgba(255, 255, 255, 0.6);
   font-weight: 500;
   line-height: 1.3;
+  margin-top: 2px;
 }
-body[data-layout="cover"] .msg-trans.is-empty { display: none; }
-/* 行数：1=仅当前；2=上一句+当前；3=再加下一句；翻译关掉时整块消失 */
-body[data-layout="cover"][data-lines="1"] .msg-prev,
-body[data-layout="cover"][data-lines="1"] .msg-next,
-body[data-layout="cover"][data-lines="2"] .msg-next { display: none; }
-body[data-layout="cover"][data-tr="0"] .msg-trans { display: none; }
 /* 固定宽度：窗口宽度由面板定，气泡占满剩余宽度；跟随歌词时贴内容 */
 body[data-layout="cover"][data-width="fixed"] .row,
 body[data-layout="cover"][data-width="fixed"] .lyrics,
+body[data-layout="cover"][data-width="fixed"] .chat,
 body[data-layout="cover"][data-width="fixed"] .msg { width: 100%; }
 body[data-layout="cover"][data-width="fixed"] .msg-body {
   flex: 1 1 auto;
   max-width: min(var(--maxw, 560px), calc(100% - var(--avatar, 56px) - 10px));
 }
-body[data-layout="cover"][data-width="fixed"] .msg-trans { width: calc(100% - var(--avatar, 56px) - 10px); }
-body[data-layout="cover"][data-width="fixed"] .msg-trans .msg-body {
-  flex: 1 1 auto;
-  max-width: 100%;
-}
 /* 文字纯平：封面模式不要任何投影/描边（主题/逐字填充的 filter 也一起压掉） */
 body[data-layout="cover"] .line,
 body[data-layout="cover"] .line.cur,
-body[data-layout="cover"] .line.prev,
-body[data-layout="cover"] .line.next,
+body[data-layout="cover"] .line.hist,
 body[data-layout="cover"] .line.trans,
 body[data-layout="cover"] .line .w,
 body[data-layout="cover"] .line .w.on,
@@ -500,10 +490,10 @@ body[data-layout="cover"][data-fill="1"] .line.cur .w.on { visibility: visible; 
   background: var(--accent);
   animation: caret 1s steps(1) infinite;
 }
-/* 歌词推进时：上一句和当前句一起做一次轻微的上移淡入 */
-body[data-layout="cover"] .msg.chat-in { animation: chat-in 260ms ease-out; }
-@keyframes chat-in {
-  from { opacity: 0; transform: translateY(7px); }
+/* 新消息出现：淡入 + 轻微缩放（当前消息在窗口底部，不做向下位移，避免被裁） */
+body[data-layout="cover"] .msg.msg-enter { animation: msg-in 360ms cubic-bezier(.22, 1, .36, 1); }
+@keyframes msg-in {
+  from { opacity: 0; transform: scale(0.96); }
   to { opacity: 1; transform: none; }
 }
 body[data-layout="cover"] .rail { display: none; }

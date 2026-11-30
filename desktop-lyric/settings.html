@@ -128,11 +128,13 @@
 
       <!-- ===== 封面 ===== -->
       <section class="row" data-for="cover">
-        <div class="label"><span>显示行数</span></div>
-        <div class="seg" data-key="lines">
-          <button type="button" data-v="1">单行</button>
-          <button type="button" data-v="2">双行</button>
-          <button type="button" data-v="3">三行</button>
+        <div class="label"><span>显示条数（最新一句 + 已播放历史）</span></div>
+        <div class="seg" data-key="coverLines">
+          <button type="button" data-v="1">1 条</button>
+          <button type="button" data-v="2">2 条</button>
+          <button type="button" data-v="3">3 条</button>
+          <button type="button" data-v="4">4 条</button>
+          <button type="button" data-v="5">5 条</button>
         </div>
       </section>
 
@@ -173,7 +175,7 @@
       </section>
 
       <!-- ===== 外观（分布局各存一份；封面不显示背景/风格） ===== -->
-      <section class="row" data-for="text hud disc">
+      <section class="row" data-for="text cover hud disc">
         <div class="label"><span>背景</span></div>
         <div class="seg" data-key="background">
           <button type="button" data-v="none">无</button>
@@ -182,12 +184,12 @@
         </div>
       </section>
 
-      <section class="row" id="row-bgOpacity" data-for="text hud disc">
+      <section class="row" id="row-bgOpacity" data-for="text cover hud disc">
         <div class="label"><span>背景浓度</span><b id="v-bgOpacity">55%</b></div>
         <input type="range" id="bgOpacity" min="0.15" max="0.95" step="0.05">
       </section>
 
-      <section class="row" id="row-radius" data-for="text hud disc">
+      <section class="row" id="row-radius" data-for="text cover hud disc">
         <div class="label"><span>背景圆角</span><b id="v-radius">18px</b></div>
         <input type="range" id="radius" min="0" max="32" step="1">
       </section>

@@ -289,7 +289,8 @@ $('vertCJK').addEventListener('change', (e) => push({ cjkVertical: e.target.chec
       const btn = e.target.closest('button[data-v]')
       if (!btn) return
       const raw = btn.dataset.v
-      push({ [key]: key === 'lines' ? Number(raw) : raw })
+      const numeric = key === 'lines' || key === 'coverLines'
+      push({ [key]: numeric ? Number(raw) : raw })
     })
   })
 

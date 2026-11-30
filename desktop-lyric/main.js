@@ -84,6 +84,8 @@ const DEFAULT_STYLE = {
   theme: 'classic',
   // 布局：text 纯文字 / cover 聊天气泡 / hud 单行+能量条 / disc 唱片+面包片
   layout: 'text',
+  // 封面聊天记录显示几条（最新一条是当前句，其余是已经播放过的历史，最多 5 条）
+  coverLines: 3,
   // 内边距（px）：上下 / 左右分开调，0 就是贴着窗口边
   padX: 16,
   padY: 4,
@@ -294,18 +296,20 @@ function fitWidth(px) {
  * （宽度居中、高度贴底），中间那一帧会把歌词整体挪走；而且旋转模式下
  * 宽高是一起算出来的，分开发还会互相覆盖。
  */
-function fitBox(w, h) {
+function fitBox(w, h, anchor) {
   if (!win || win.isDestroyed()) return
   const b = win.getBounds()
   const work = screen.getDisplayMatching(b).workArea
   const width = Math.round(Math.min(Math.min(MAX_WIDTH, work.width), Math.max(MIN_WIDTH, Number(w) || MIN_WIDTH)))
   const height = Math.round(Math.min(work.height, Math.max(40, Number(h) || 40)))
   if (Math.abs(width - b.width) < 4 && Math.abs(height - b.height) < 4) return
-  // 文字块在窗口里居中：保持窗口中心不动，文字就不会跟着窗口尺寸跳
+  // 旋转：窗口中心不动；封面聊天：底边不动，新消息从下面出现时整组往上长
   const cx = centerLocked() ? centerLock.x : b.x + b.width / 2
+  const bottomAnchored = anchor === 'bottom'
   const cy = centerLocked() ? centerLock.y : b.y + b.height / 2
   const x = Math.round(Math.min(Math.max(cx - width / 2, work.x), Math.max(work.x, work.x + work.width - width)))
-  const y = Math.round(Math.min(Math.max(cy - height / 2, work.y), Math.max(work.y, work.y + work.height - height)))
+  let y = bottomAnchored ? b.y + b.height - height : Math.round(cy - height / 2)
+  y = Math.round(Math.min(Math.max(y, work.y), Math.max(work.y, work.y + work.height - height)))
   win.setBounds({ x, y, width, height })
 }
 
@@ -362,6 +366,7 @@ function normalizeStyle(s) {
   out.widthMode = (out.widthMode === 'fixed' || out.autoWidth === false) ? 'fixed' : 'auto'
   out.fixedWidth = Math.round(clamp(out.fixedWidth, FIXED_MIN, FIXED_MAX, 560))
   out.layout = ['text', 'cover', 'hud', 'disc'].indexOf(out.layout) >= 0 ? out.layout : 'text'
+  out.coverLines = Math.round(clamp(out.coverLines, 1, 5, 3))
   out.padX = Math.round(Math.min(48, Math.max(0, Number(out.padX) || 0)))
   out.padY = Math.round(Math.min(48, Math.max(0, Number(out.padY) || 0)))
   out.textDir = ['h', 'rot'].indexOf(out.textDir) >= 0 ? out.textDir : 'h'
@@ -1023,7 +1028,7 @@ ipcMain.on('fit-width', (_e, px) => fitWidth(px))
 ipcMain.on('fit-height', (_e, px) => fitHeight(px))
 
 // 旋转：宽高一起算好再发（先宽后高会把歌词挪走，见 fitBox 注释）
-ipcMain.on('fit-box', (_e, w, h) => fitBox(w, h))
+ipcMain.on('fit-box', (_e, w, h, anchor) => fitBox(w, h, anchor))
 
 // 渲染层每 15s 自述一次：行数 / 当前行下标 / 播放时间 / 时长
 ipcMain.on('renderer-report', (_e, p) => flog('render', JSON.stringify(p)))
@@ -1054,7 +1059,7 @@ ipcMain.on('update-offset', (_e, ms) => {
 
 /** 切布局时要"各存一份"的字段；其余（字号/字体/对齐/边距…）是全局公用 */
 const PER_LAYOUT_KEYS = [
-  'lines', 'fill', 'background', 'bgOpacity', 'radius', 'theme',
+  'lines', 'coverLines', 'fill', 'background', 'bgOpacity', 'radius', 'theme',
   'textDir', 'rot', 'cjkVertical', 'discSpeed', 'scale', 'avatarSize', 'barCount', 'maxWidth',
 ]
 

@@ -30,7 +30,7 @@ contextBridge.exposeInMainWorld('acdl', {
   fitWidth: (px) => ipcRenderer.send('fit-width', px),
   fitHeight: (px) => ipcRenderer.send('fit-height', px),
   /** 旋转模式：宽高一次算完再发，避免两次 setBounds 各自锚点导致歌词跳 */
-  fitBox: (w, h) => ipcRenderer.send('fit-box', w, h),
+  fitBox: (w, h, anchor) => ipcRenderer.send('fit-box', w, h, anchor),
   // 渲染层自述状态（写进 app.log，排查"只显示 ♪"这类问题）
   report: (payload) => ipcRenderer.send('renderer-report', payload),
   // 面包片上的按钮：转给网页执行（next / prev / playpause / seek）

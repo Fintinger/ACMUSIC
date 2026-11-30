@@ -34,36 +34,18 @@
         <i id="art-ring" class="ring"></i>
       </div>
       <div class="lyrics">
-        <!-- 封面模式：每条消息 = 头像 + 气泡；其它布局下 .msg/.msg-body 是 display:contents，等于原来的直属结构 -->
-        <div id="msg-prev" class="msg msg-prev">
-          <i class="msg-avatar" aria-hidden="true"></i>
-          <div class="msg-body">
-            <div id="line-prev" class="line prev"></div>
-            <div class="msg-meta"><span class="msg-time" id="meta-prev-time">0:00</span><span class="msg-dur" id="meta-prev-dur">/ 0:00</span></div>
+        <!-- 封面：动态消息列表（最新的当前句始终在最后） -->
+        <div id="chat" class="chat"></div>
+        <!-- 其它布局：保持原来的直属结构；.static-lines 用 display:contents 展开 -->
+        <div id="static-lines" class="static-lines">
+          <div id="line-prev" class="line prev"></div>
+          <div id="line-current" class="line cur"><span class="placeholder">等待 ACMUSIC 推送…</span></div>
+          <div id="line-trans" class="line trans"></div>
+          <div id="line-next" class="line next"></div>
+          <div id="meta" class="meta">
+            <span id="meta-time">0:00</span>
+            <span id="meta-dur">0:00</span>
           </div>
-        </div>
-        <div id="msg-cur" class="msg msg-cur">
-          <i class="msg-avatar" aria-hidden="true"></i>
-          <div class="msg-body">
-            <div id="line-current" class="line cur"><span class="placeholder">等待 ACMUSIC 推送…</span></div>
-            <div class="msg-meta"><span class="msg-time" id="meta-cur-time">0:00</span><span class="msg-dur" id="meta-cur-dur">/ 0:00</span></div>
-          </div>
-        </div>
-        <div id="msg-trans" class="msg msg-trans">
-          <div class="msg-body">
-            <div id="line-trans" class="line trans"></div>
-          </div>
-        </div>
-        <div id="msg-next" class="msg msg-next">
-          <i class="msg-avatar" aria-hidden="true"></i>
-          <div class="msg-body">
-            <div id="line-next" class="line next"></div>
-            <div class="msg-meta"><span class="msg-time" id="meta-next-time">0:00</span><span class="msg-dur" id="meta-next-dur">/ 0:00</span></div>
-          </div>
-        </div>
-        <div id="meta" class="meta">
-          <span id="meta-time">0:00</span>
-          <span id="meta-dur">0:00</span>
         </div>
       </div>
     </div>

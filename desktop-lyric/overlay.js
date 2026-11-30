@@ -26,15 +26,8 @@ const elRailFill = $('rail-fill')
 const elEnergy = $('energy')
 const elStage = $('stage')
 const elRow = document.querySelector('.row')
-const elMsgPrev = $('msg-prev')
-const elMsgCur = $('msg-cur')
-const elMsgTrans = $('msg-trans')
-const elMetaPrevTime = $('meta-prev-time')
-const elMetaPrevDur = $('meta-prev-dur')
-const elMetaCurTime = $('meta-cur-time')
-const elMetaCurDur = $('meta-cur-dur')
-const elMetaNextTime = $('meta-next-time')
-const elMetaNextDur = $('meta-next-dur')
+const elChat = $('chat')
+const elStaticLines = $('static-lines')
 const elCaret = document.createElement('span')
 elCaret.className = 'caret'
 elCaret.setAttribute('aria-hidden', 'true')
@@ -157,23 +150,6 @@ function prevLineText(idx) {
   return ''
 }
 
-/** 上一句 / 下一句（带行对象，封面聊天记录要显示该句的起始时间） */
-function prevLineData(idx) {
-  for (let i = idx - 1; i >= 0; i--) {
-    if (lineText(lines[i])) return { idx: i, line: lines[i] }
-    if (idx - i > 1) break
-  }
-  return null
-}
-
-function nextLineData(idx) {
-  for (let i = idx + 1; i < lines.length; i++) {
-    if (lineText(lines[i])) return { idx: i, line: lines[i] }
-    if (i - idx > 1) break
-  }
-  return null
-}
-
 function isCoverLayout() {
   return document.body.dataset.layout === 'cover'
 }
@@ -256,7 +232,8 @@ function applyFit() {
     if (!rect.width || !rect.height) return
     const w = Math.ceil(rect.width + style.padX * 2)
     const h = Math.ceil(rect.height + style.padY * 2)
-    window.acdl.fitBox(w, h)
+    // 底边不动：新消息在下面出现，聊天记录整体往上长
+    window.acdl.fitBox(w, h, 'bottom')
     return
   }
 
@@ -348,22 +325,90 @@ function renderStaticLine(el, line, accent) {
   }
 }
 
-function setChatMeta(timeEl, durEl, line) {
-  if (!timeEl || !durEl) return
-  timeEl.textContent = line ? fmtTime(line.t) : '0:00'
-  durEl.textContent = '/ ' + fmtTime(duration)
+/** 封面消息列表：key = 歌词行下标（-1 = 前奏占位），当前句始终是最后一条 */
+const chatMsgs = new Map()
+let liveMsgKey = null
+
+function coverLinesCount() {
+  const n = Number(style && style.coverLines)
+  return Math.min(5, Math.max(1, Number.isFinite(n) ? n : 3))
 }
 
-/** 封面聊天记录里每条消息的「该句起始时间 / 总时长」 */
-function updateChatMeta(idx) {
-  const cur = idx >= 0 && lines[idx] ? lines[idx] : null
-  const prev = idx >= 0 ? prevLineData(idx) : null
-  let next = idx >= 0 ? nextLineData(idx) : null
-  // 前奏阶段下一句位置会先显示第一句（和 buildLine 的行为一致）
-  if (idx < 0 && lines.length) next = { idx: 0, line: lines[0] }
-  setChatMeta(elMetaPrevTime, elMetaPrevDur, prev && prev.line)
-  setChatMeta(elMetaCurTime, elMetaCurDur, cur)
-  setChatMeta(elMetaNextTime, elMetaNextDur, next && next.line)
+/** 当前句之前、已经播放过的非空行（从旧到新，最多 count 条） */
+function historyLineIndices(idx, count) {
+  const out = []
+  for (let i = idx - 1; i >= 0 && out.length < count; i--) {
+    if (lineText(lines[i])) out.push(i)
+  }
+  return out.reverse()
+}
+
+function setMsgMeta(msg, line) {
+  const meta = msg && msg.querySelector('.msg-meta')
+  if (!meta || meta.children.length < 2) return
+  meta.children[0].textContent = line ? fmtTime(line.t) : '0:00'
+  meta.children[1].textContent = '/ ' + fmtTime(duration)
+}
+
+function createMsg(key, isCurrent) {
+  const msg = document.createElement('div')
+  msg.className = 'msg ' + (isCurrent ? 'msg-cur' : 'msg-hist')
+  msg.dataset.idx = String(key)
+  const avatar = document.createElement('i')
+  avatar.className = 'msg-avatar'
+  avatar.setAttribute('aria-hidden', 'true')
+  const body = document.createElement('div')
+  body.className = 'msg-body'
+  const meta = document.createElement('div')
+  meta.className = 'msg-meta'
+  const t = document.createElement('span')
+  t.className = 'msg-time'
+  t.textContent = '0:00'
+  const d = document.createElement('span')
+  d.className = 'msg-dur'
+  d.textContent = '/ 0:00'
+  meta.appendChild(t)
+  meta.appendChild(d)
+  body.appendChild(meta)
+  msg.appendChild(avatar)
+  msg.appendChild(body)
+  return msg
+}
+
+/** 把实时行（当前句）和翻译搬进当前气泡 */
+function moveLiveTo(msg) {
+  const body = msg.querySelector('.msg-body')
+  const meta = msg.querySelector('.msg-meta')
+  elCur.classList.remove('hist')
+  elCur.classList.add('cur')
+  if (elCur.parentNode !== body) body.insertBefore(elCur, meta)
+  if (elTr.parentNode !== body) body.insertBefore(elTr, meta)
+}
+
+function makeHistoryLine(line) {
+  const el = document.createElement('div')
+  el.className = 'line hist'
+  renderStaticLine(el, line, true)
+  return el
+}
+
+function ensureHistoryMsg(key) {
+  let msg = chatMsgs.get(key)
+  if (!msg) {
+    msg = createMsg(key, false)
+    const body = msg.querySelector('.msg-body')
+    const meta = msg.querySelector('.msg-meta')
+    body.insertBefore(makeHistoryLine(lines[key]), meta)
+    chatMsgs.set(key, msg)
+  } else {
+    msg.classList.remove('msg-cur')
+    msg.classList.add('msg-hist')
+    const body = msg.querySelector('.msg-body')
+    const meta = msg.querySelector('.msg-meta')
+    if (!body.querySelector('.line')) body.insertBefore(makeHistoryLine(lines[key]), meta)
+  }
+  setMsgMeta(msg, lines[key])
+  return msg
 }
 
 /** 打字机光标：放在最后一个已唱 span 后面 */
@@ -374,19 +419,146 @@ function moveCaret(wi) {
   else elCur.appendChild(elCaret)
 }
 
-/** 歌词推进时给聊天记录一个轻微的上移淡入（只在行真的变了时触发） */
-function animateChatRows() {
-  const rows = [elMsgPrev, elMsgCur, elMsgTrans]
-  rows.forEach((el) => {
-    if (!el) return
-    el.classList.remove('chat-in')
-    void el.offsetWidth
-    el.classList.add('chat-in')
+/** 离开封面 / 换歌时把实时行放回静态结构并清空列表 */
+function mountStaticLines() {
+  if (elCur.parentNode !== elStaticLines) elStaticLines.insertBefore(elCur, elNext)
+  if (elTr.parentNode !== elStaticLines) elStaticLines.insertBefore(elTr, elNext)
+}
+
+function resetChat() {
+  mountStaticLines()
+  chatMsgs.clear()
+  elChat.innerHTML = ''
+  liveMsgKey = null
+}
+
+/**
+ * 按当前行重建封面聊天列表：
+ * - 当前句永远最后；上面是已经播放过的 N-1 条（最多 5 条）
+ * - 已有的消息节点保留，靠 FLIP（offsetTop 差 → translateY → 0）做整体上移
+ * - 新出现的当前消息用 msg-in 动画淡入 + 轻微缩放
+ */
+function renderChat(idx) {
+  if (!isCoverLayout()) return
+  const max = coverLinesCount()
+  const curKey = idx < 0 ? -1 : idx
+  const hist = idx >= 0 ? historyLineIndices(idx, max - 1) : []
+  const visible = hist.concat(curKey)
+
+  const prevStyles = new Map()
+  chatMsgs.forEach((el, key) => prevStyles.set(key, { top: el.offsetTop, opacity: Number(getComputedStyle(el).opacity) }))
+  const oldLiveKey = liveMsgKey
+  // 上个渲染里给“新当前句”加过 msg-enter；消息变成历史/重新 append 时这个 CSS 动画
+  // 会重新启动并盖掉 FLIP 的 transform 和分级透明度，所以每轮先清掉。
+  chatMsgs.forEach((el) => el.classList.remove('msg-enter'))
+
+  // 1) 去掉不再可见的消息（先留着装着实时行的旧消息，等实时行搬走）
+  chatMsgs.forEach((el, key) => {
+    if (visible.indexOf(key) >= 0 || key === oldLiveKey) return
+    el.remove()
+    chatMsgs.delete(key)
   })
+
+  // 2) 当前消息：存在就复用（可能原先是历史行），不存在就新建
+  let curMsg = chatMsgs.get(curKey)
+  if (!curMsg) {
+    curMsg = createMsg(curKey, true)
+    chatMsgs.set(curKey, curMsg)
+  } else {
+    curMsg.classList.remove('msg-hist')
+    curMsg.classList.add('msg-cur')
+    const body = curMsg.querySelector('.msg-body')
+    const meta = curMsg.querySelector('.msg-meta')
+    body.querySelectorAll('.line.hist').forEach((el) => el.remove())
+    if (!elTr.parentNode) body.insertBefore(elTr, meta)
+  }
+  curMsg.dataset.idx = String(curKey)
+  moveLiveTo(curMsg)
+  setMsgMeta(curMsg, curKey >= 0 ? lines[curKey] : null)
+
+  // 3) 旧当前句变成历史：用静态（全亮）行替换实时行
+  if (oldLiveKey != null && oldLiveKey !== curKey) {
+    const old = chatMsgs.get(oldLiveKey)
+    if (old) {
+      if (visible.indexOf(oldLiveKey) >= 0) {
+        old.classList.remove('msg-cur')
+        old.classList.add('msg-hist')
+        const body = old.querySelector('.msg-body')
+        const meta = old.querySelector('.msg-meta')
+        body.querySelectorAll('.line').forEach((el) => el.remove())
+        body.insertBefore(makeHistoryLine(lines[oldLiveKey]), meta)
+        setMsgMeta(old, lines[oldLiveKey])
+      } else {
+        old.remove()
+        chatMsgs.delete(oldLiveKey)
+      }
+    }
+  }
+  liveMsgKey = curKey
+
+  // 4) 补齐 / 更新历史消息
+  hist.forEach((key) => ensureHistoryMsg(key))
+
+  // 5) 清理 + 排序（旧 → 新，当前在最后）
+  chatMsgs.forEach((el, key) => {
+    if (visible.indexOf(key) < 0) {
+      el.remove()
+      chatMsgs.delete(key)
+    }
+  })
+  visible.forEach((key) => {
+    const el = chatMsgs.get(key)
+    if (el) elChat.appendChild(el)
+  })
+
+  // 6) 历史消息按离当前的距离分级透明度（CSS 里 1=50% … 4=22%）
+  hist.forEach((key, i) => {
+    const el = chatMsgs.get(key)
+    if (el) el.dataset.age = String(hist.length - i)
+  })
+  if (curMsg) curMsg.removeAttribute('data-age')
+
+  // 7) 先让窗口跟上新的高度（封面跟随歌词时窗口向上长，底部不动）
+  applyFit()
+
+  // 8) FLIP：老消息从旧位置滑到新位置、透明度从旧档位渐变到新档位；
+  //    新当前句用 msg-enter 淡入 + 轻微缩放
+  const anims = []
+  chatMsgs.forEach((el, key) => {
+    if (!el.isConnected) return
+    const ps = prevStyles.get(key)
+    if (!ps) {
+      if (key === curKey) {
+        el.classList.remove('msg-enter')
+        void el.offsetWidth
+        el.classList.add('msg-enter')
+      }
+      return
+    }
+    const dy = ps.top - el.offsetTop
+    const targetOpacity = Number(getComputedStyle(el).opacity)
+    const opChanged = Math.abs(ps.opacity - targetOpacity) > 0.01
+    if (Math.abs(dy) <= 0.5 && !opChanged) return
+    // 先瞬时回到旧位置/旧透明度（不触发过渡），下一帧再一起过渡到新值
+    el.style.transition = 'none'
+    if (Math.abs(dy) > 0.5) el.style.transform = 'translateY(' + dy + 'px)'
+    if (opChanged) el.style.opacity = String(ps.opacity)
+    anims.push(el)
+  })
+  if (anims.length) {
+    void elChat.offsetHeight
+    anims.forEach((el) => {
+      el.style.transition = 'transform 360ms cubic-bezier(.22, 1, .36, 1), opacity 260ms ease'
+      el.style.transform = 'translateY(0)'
+      el.style.opacity = ''
+    })
+  }
 }
 
 function buildLine(idx) {
-  const changed = idx !== curIdx
+  // 离开封面布局：把实时行放回静态结构并清空聊天列表
+  if (!isCoverLayout() && liveMsgKey !== null) resetChat()
+
   curIdx = idx
   wordIdx = -1
   hasWords = false
@@ -403,12 +575,14 @@ function buildLine(idx) {
     ph.textContent = lines.length ? '♪' : '等待 ACMUSIC 推送…'
     elCur.appendChild(ph)
     elTr.textContent = ''
-    renderStaticLine(elPrev, null, false)
+    if (cover) {
+      renderChat(-1)
+      scheduleFit()
+      return
+    }
+    elPrev.textContent = ''
     // 前奏还没开始唱：下一句位置先显示第一句，别只剩一个音符让人以为坏了
-    renderStaticLine(elNext, lines.length ? lines[0] : null, false)
-    if (elMsgTrans) elMsgTrans.classList.add('is-empty')
-    updateChatMeta(-1)
-    if (changed && cover) animateChatRows()
+    elNext.textContent = lines.length ? lineText(lines[0]) : ''
     scheduleFit()
     return
   }
@@ -452,20 +626,12 @@ function buildLine(idx) {
   }
 
   elTr.textContent = line.tr || ''
-  if (elMsgTrans) elMsgTrans.classList.toggle('is-empty', !line.tr)
-  if (cover) {
-    // 上一句已经唱完：整句用主色（50% 透明度在 CSS 里），下一句保持普通文本
-    const prev = prevLineData(idx)
-    const next = nextLineData(idx)
-    renderStaticLine(elPrev, prev && prev.line, document.body.dataset.fill === '1')
-    renderStaticLine(elNext, next && next.line, false)
-  } else {
+  if (!cover) {
     elPrev.classList.remove('line-only')
     elNext.classList.remove('line-only')
     elPrev.textContent = prevLineText(idx)
     elNext.textContent = nextLineText(idx)
   }
-  updateChatMeta(idx)
 
   if (isTypewriter() && wordSpans.length) {
     // 还没唱到的字在 CSS 里是 visibility:hidden；光标先放在第一个字前面，
@@ -476,7 +642,7 @@ function buildLine(idx) {
     elCur.appendChild(elCaret)
   }
 
-  if (changed && cover) animateChatRows()
+  if (cover) renderChat(idx)
   scheduleFit()
 }
 
@@ -690,6 +856,7 @@ function applyState(s) {
 function applyStyle(st) {
   if (!st) return
   const prevLines = style && style.lines
+  const prevCoverLines = style && style.coverLines
   const prevFill = style ? style.fill !== false : true
   const prevLayout = style && style.layout
   style = st
@@ -735,7 +902,7 @@ function applyStyle(st) {
 
   // 行数/逐字填充/布局变了要重建当前行（封面聊天记录、打字机光标、逐字 span 都跟这些有关）。
   // 不要先把 curIdx 设成 -2：buildLine 会把它当成“换行”而触发上移动画，拖样式滑块时会一直闪。
-  if (prevLines !== st.lines || prevFill !== (st.fill !== false) || prevLayout !== st.layout) {
+  if (prevLines !== st.lines || prevCoverLines !== st.coverLines || prevFill !== (st.fill !== false) || prevLayout !== st.layout) {
     buildLine(curIdx)
   }
   // 字号/字体/行数都会影响尺寸，立刻重算
