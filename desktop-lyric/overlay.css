@@ -438,20 +438,21 @@ body[data-layout="cover"] .msg-meta {
   color: rgba(255, 255, 255, 0.42);
   font-variant-numeric: tabular-nums;
 }
-/* 历史消息：字号和当前一致、整句主色；离当前越远越淡 */
+/* 历史消息：字号和当前一致、整句主色；离当前越远，歌词文字越淡（头像/气泡保持原亮度） */
 body[data-layout="cover"] .line.hist {
   font-size: calc(34px * var(--fs));
   font-weight: 700;
   line-height: 1.24;
   letter-spacing: 0.5px;
   color: rgba(255, 255, 255, 0.92);
+  transition: opacity 260ms ease;
 }
 body[data-layout="cover"] .line.hist .w,
 body[data-layout="cover"] .line.hist.line-only { color: var(--accent); }
-body[data-layout="cover"] .msg-hist[data-age="1"] { opacity: 0.5; }
-body[data-layout="cover"] .msg-hist[data-age="2"] { opacity: 0.38; }
-body[data-layout="cover"] .msg-hist[data-age="3"] { opacity: 0.29; }
-body[data-layout="cover"] .msg-hist[data-age="4"] { opacity: 0.22; }
+body[data-layout="cover"] .msg-hist[data-age="1"] .line.hist { opacity: 0.5; }
+body[data-layout="cover"] .msg-hist[data-age="2"] .line.hist { opacity: 0.38; }
+body[data-layout="cover"] .msg-hist[data-age="3"] .line.hist { opacity: 0.29; }
+body[data-layout="cover"] .msg-hist[data-age="4"] .line.hist { opacity: 0.22; }
 /* 翻译只在当前气泡里，放在时间上面 */
 body[data-layout="cover"] .msg-cur .line.trans {
   font-size: calc(17px * var(--fs));

@@ -448,6 +448,7 @@ function renderChat(idx) {
   const prevStyles = new Map()
   chatMsgs.forEach((el, key) => prevStyles.set(key, { top: el.offsetTop, opacity: Number(getComputedStyle(el).opacity) }))
   const oldLiveKey = liveMsgKey
+  const fadeLines = []
   // 上个渲染里给“新当前句”加过 msg-enter；消息变成历史/重新 append 时这个 CSS 动画
   // 会重新启动并盖掉 FLIP 的 transform 和分级透明度，所以每轮先清掉。
   chatMsgs.forEach((el) => el.classList.remove('msg-enter'))
@@ -486,7 +487,11 @@ function renderChat(idx) {
         const body = old.querySelector('.msg-body')
         const meta = old.querySelector('.msg-meta')
         body.querySelectorAll('.line').forEach((el) => el.remove())
-        body.insertBefore(makeHistoryLine(lines[oldLiveKey]), meta)
+        const oldLine = makeHistoryLine(lines[oldLiveKey])
+        // 从"当前句"的 100% 开始，让它在消息滑上去的同时淡到历史档位
+        oldLine.style.opacity = '1'
+        body.insertBefore(oldLine, meta)
+        fadeLines.push(oldLine)
         setMsgMeta(old, lines[oldLiveKey])
       } else {
         old.remove()
@@ -545,13 +550,15 @@ function renderChat(idx) {
     if (opChanged) el.style.opacity = String(ps.opacity)
     anims.push(el)
   })
-  if (anims.length) {
+  if (anims.length || fadeLines.length) {
     void elChat.offsetHeight
     anims.forEach((el) => {
       el.style.transition = 'transform 360ms cubic-bezier(.22, 1, .36, 1), opacity 260ms ease'
       el.style.transform = 'translateY(0)'
       el.style.opacity = ''
     })
+    // 历史行的 opacity 交给 .line.hist 的 transition（从内联 1 回到 CSS 档位）
+    fadeLines.forEach((el) => { el.style.opacity = '' })
   }
 }
 
