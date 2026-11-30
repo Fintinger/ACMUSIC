@@ -56,25 +56,30 @@
     <!-- 唱片模式：唱片 + 控制条；播放时向上弹出卡片（暂停只剩唱片和按钮） -->
     <div id="disc-shell" class="disc-shell">
       <div id="toast" class="toast">
-        <div class="toast-title" id="toast-title"></div>
-        <div class="toast-artist" id="toast-artist"></div>
         <div class="toast-lyric" id="toast-lyric"></div>
-        <div class="toast-rail"><div id="toast-fill" class="toast-fill"></div></div>
+        <div class="toast-progress">
+          <div class="toast-rail"><div id="toast-fill" class="toast-fill"></div></div>
+          <div class="toast-time" id="toast-time">0:00 / 0:00</div>
+        </div>
       </div>
       <div class="disc-bar">
         <div class="disc-avatar">
           <img id="disc-img" alt="">
           <i class="ring"></i>
         </div>
+        <div class="disc-meta">
+          <div class="disc-meta-title" id="disc-title"></div>
+          <div class="disc-meta-artist" id="disc-artist"></div>
+        </div>
         <div class="disc-actions">
           <button id="btn-prev" class="tb" type="button" title="上一曲">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke="none"><path d="M18 6l-6 6 6 6z"/><rect x="6" y="6" width="2.2" height="12" rx="1"/></svg>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke="none"><path d="M18 6l-6 6 6 6z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><rect x="6" y="6" width="2.2" height="12" rx="1"/></svg>
           </button>
           <button id="btn-play" class="tb play" type="button" title="播放 / 暂停">
-            <svg id="ico-play" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="none"><path d="M8.5 5.2v13.6L19 12z"/></svg>
+            <svg id="ico-play" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="none"><path d="M8.5 5.2v13.6L19 12z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
           </button>
           <button id="btn-next" class="tb" type="button" title="下一曲">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke="none"><path d="M6 6l6 6-6 6z"/><rect x="15.8" y="6" width="2.2" height="12" rx="1"/></svg>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke="none"><path d="M6 6l6 6-6 6z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><rect x="15.8" y="6" width="2.2" height="12" rx="1"/></svg>
           </button>
         </div>
       </div>

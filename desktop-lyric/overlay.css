@@ -616,7 +616,7 @@ body[data-layout="disc"][data-disc-preset="vinyl"] {
   --disc-pill-fg: #e7c79a;
   --disc-pill-border: rgba(242, 192, 120, 0.22);
   --disc-pill-junction-shadow: 0 -6px 12px rgba(0, 0, 0, 0.28);
-  --disc-card-bg: rgba(30, 23, 17, 0.94);
+  --disc-card-bg: rgba(30, 23, 17, 0.86);
   --disc-card-fg: #f4e6d2;
   --disc-card-sub: rgba(244, 230, 210, 0.55);
   --disc-card-border: rgba(242, 192, 120, 0.16);
@@ -635,7 +635,7 @@ body[data-layout="disc"][data-disc-preset="mono"] {
   --disc-pill-fg: #f2f2f2;
   --disc-pill-border: #333333;
   --disc-pill-junction-shadow: 0 -5px 10px rgba(0, 0, 0, 0.3);
-  --disc-card-bg: #111111;
+  --disc-card-bg: rgba(17, 17, 17, 0.82);
   --disc-card-fg: #f2f2f2;
   --disc-card-sub: rgba(255, 255, 255, 0.5);
   --disc-card-border: #2c2c2c;
@@ -683,7 +683,7 @@ body[data-layout="disc"] .energy { display: none; }
   width: 88%;
   box-sizing: border-box;
   margin-bottom: -26px;
-  padding: 10px 16px 32px;
+  padding: 6px 14px 26px;
   border-radius: 14px;
   background: var(--disc-card-bg, rgba(24, 26, 32, 0.94));
   color: var(--disc-card-fg, #f2f4f8);
@@ -699,7 +699,7 @@ body[data-layout="disc"] .energy { display: none; }
   padding-right: 14px;
   row-gap: 2px;
   opacity: 0;
-  transform: translateY(86px);
+  transform: translateY(64px);
   max-height: 120px;
   overflow: hidden;
   pointer-events: none;
@@ -715,41 +715,16 @@ body[data-playing="1"] .toast {
 }
 
 /* 卡片内容依次浮现 */
-.toast-title,
-.toast-artist,
 .toast-lyric,
-.toast-rail {
+.toast-progress {
   opacity: 0;
   transform: translateY(6px);
   transition: opacity 220ms ease, transform 260ms ease;
 }
-body[data-playing="1"] .toast-title { opacity: 1; transform: none; transition-delay: 80ms; }
-body[data-playing="1"] .toast-artist { opacity: 1; transform: none; transition-delay: 130ms; }
-body[data-playing="1"] .toast-lyric { opacity: 1; transform: none; transition-delay: 160ms; }
-body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-delay: 190ms; }
+body[data-playing="1"] .toast-lyric { opacity: 1; transform: none; transition-delay: 100ms; }
+body[data-playing="1"] .toast-progress { opacity: 1; transform: none; transition-delay: 150ms; }
 
-.toast-title {
-  width: 100%;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
-  color: var(--disc-card-fg, #f2f4f8);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.toast-artist {
-  width: 100%;
-  margin-top: 1px;
-  font-size: 11px;
-  text-align: left;
-  color: var(--disc-card-sub, rgba(242, 244, 248, 0.55));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* 歌手下面那行歌词：字号与歌手一致，只一行，长度不超过进度条 */
+/* 歌词 + 进度/时间：卡片里只放这两行 */
 .toast-lyric {
   width: 100%;
   max-width: 100%;
@@ -770,12 +745,29 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
 .toast-lyric.line-only { color: var(--disc-accent, var(--accent)); }
 .toast-lyric:empty { display: none; }
 
+.toast-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 5px;
+}
+.toast-time {
+  flex: 0 0 auto;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--disc-card-sub, rgba(242, 244, 248, 0.55));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* 进度条：白轨道 + 粉色填充 + 末端圆点（参考实现的那颗 knob） */
 .toast-rail {
   position: relative;
-  width: 100%;
+  flex: 1 1 auto;
+  width: auto;
   height: 3px;
-  margin: 9px 0 0;
+  margin: 0;
   border-radius: 2px;
   background: var(--disc-rail-bg, #ffffff);
   box-shadow: var(--disc-rail-track-shadow, inset 0 0 0 1px rgba(22, 24, 29, 0.06));
@@ -823,7 +815,7 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
   gap: 6px;
   width: 100%;
   box-sizing: border-box;
-  height: 64px;
+  height: 76px;
   padding: 0 14px 0 calc(var(--disc, 76px) + 6px);
   border-radius: 16px;
   background: var(--disc-pill-bg, #ffffff);
@@ -832,6 +824,36 @@ body[data-playing="1"] .toast-rail { opacity: 1; transform: none; transition-del
   box-shadow: var(--disc-pill-junction-shadow, 0 -5px 12px rgba(0, 0, 0, 0.16));
   backdrop-filter: var(--disc-backdrop, none);
   -webkit-backdrop-filter: var(--disc-backdrop, none);
+}
+
+/* 歌名/歌手缩在唱片下方，卡片里只留歌词和进度 */
+.disc-meta {
+  position: absolute;
+  left: 12px;
+  bottom: 2px;
+  z-index: 2;
+  width: var(--disc, 76px);
+  min-width: 0;
+  text-align: center;
+  pointer-events: none;
+}
+.disc-meta-title {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--disc-pill-fg, #ded3e1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.disc-meta-artist {
+  margin-top: 1px;
+  font-size: 9px;
+  line-height: 1.2;
+  color: color-mix(in srgb, var(--disc-pill-fg, #ded3e1) 62%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 唱片：比药丸高，探出上边缘，永远在最上层 */
@@ -908,7 +930,16 @@ body[data-playing="1"] .disc-avatar img { animation-play-state: running; }
   to { transform: rotateZ(360deg); }
 }
 
-.disc-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.disc-actions {
+  position: absolute;
+  left: calc(18px + var(--disc, 76px) + 18px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 0;
+}
 .disc-actions .tb {
   width: 34px;
   height: 34px;

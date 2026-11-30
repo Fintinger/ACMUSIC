@@ -33,12 +33,13 @@ elCaret.className = 'caret'
 elCaret.setAttribute('aria-hidden', 'true')
 const elDiscImg = $('disc-img')
 const elToastFill = $('toast-fill')
-const elToastTitle = $('toast-title')
-const elToastArtist = $('toast-artist')
+const elDiscTitle = $('disc-title')
+const elDiscArtist = $('disc-artist')
+const elToastTime = $('toast-time')
 const elToastLyric = $('toast-lyric')
 const elIcoPlay = $('ico-play')
 
-const ICON_PLAY = '<path d="M8.5 5.2v13.6L19 12z"/>'
+const ICON_PLAY = '<path d="M8.5 5.2v13.6L19 12z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>'
 const ICON_PAUSE = '<rect x="7.6" y="5" width="3.6" height="14" rx="1.5"/><rect x="12.8" y="5" width="3.6" height="14" rx="1.5"/>'
 
 /** 当前歌曲信息（封面 / 时长 / BPM），B/F 布局要用 */
@@ -754,6 +755,7 @@ function paintProgress(t) {
       setTimeout(scheduleHeightFit, 280)
     }
   }
+  if (elToastTime) elToastTime.textContent = fmtTime(t) + ' / ' + fmtTime(duration)
   if (!duration || duration <= 0) return
   const p = Math.min(1, Math.max(0, t / duration))
   if (Math.abs(p - lastProgress) < 0.001) return
@@ -853,8 +855,8 @@ function timeFraction(row, t) {
 /* ---------------- 唱片模式：卡片信息 ---------------- */
 
 function updateToastInfo() {
-  if (elToastTitle) elToastTitle.textContent = (track && track.name) || ''
-  if (elToastArtist) elToastArtist.textContent = (track && track.artists) || ''
+  if (elDiscTitle) elDiscTitle.textContent = (track && track.name) || ''
+  if (elDiscArtist) elDiscArtist.textContent = (track && track.artists) || ''
   if (elDiscImg) {
     if (track && track.cover) {
       if (elDiscImg.getAttribute('src') !== track.cover) elDiscImg.src = track.cover
