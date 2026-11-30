@@ -1026,6 +1026,7 @@ function applyStyle(st) {
 
 let badgeTimer = null
 let locked = false
+let lastConnected = null
 /** 主进程实际注册上的快捷键（可能不是文档里写的默认值，也可能为空） */
 let lockKey = ''
 let settingsKey = ''
@@ -1054,7 +1055,9 @@ function applyStatus(s) {
   if (typeof s.settingsKey === 'string') settingsKey = s.settingsKey
   document.body.dataset.locked = locked ? '1' : '0'
   syncToolbarTitles()
-  if (!s.connected) flashBadge('等待网页连接…', 2400)
+  // 只有真正断线（连过→断开）才提示；锁定等其它 status 不该顶出“等待网页连接…”
+  if (lastConnected === true && !s.connected) flashBadge('等待网页连接…', 2400)
+  lastConnected = !!s.connected
 }
 
 /* ------------------------------------------------------------------ 启动 */

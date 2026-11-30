@@ -228,13 +228,19 @@ body[data-tr="0"] .line.trans { display: none; }
   -webkit-app-region: no-drag;
 }
 
+/* 锁定只锁位置：所有可拖动区域改成 no-drag，按钮/进度条/歌词仍可点 */
+body[data-locked="1"] .stage,
+body[data-locked="1"] .disc-bar,
+body[data-locked="1"] .toast,
+body[data-locked="1"] .toast-wrap {
+  -webkit-app-region: no-drag;
+}
+
 /* 悬停状态由主进程轮询后下发（data-hover），不依赖 :hover——
-   锁定成鼠标穿透之后，浏览器就不再把这个窗口当"被指到"了 */
-body[data-hover="1"]:not([data-locked="1"]) .toolbar { opacity: 1; }
-/* 兜底：某些环境下主进程拿不到光标位置（GetCursorPos 失败），轮询失效，
-   这时靠 CSS :hover——只要窗口本身能收到鼠标事件就会亮 */
-.stage:hover:not([data-locked="1"]) .toolbar { opacity: 1; }
-body[data-locked="1"] .toolbar { display: none; }
+   锁定后窗口不再鼠标穿透，但轮询仍然更稳 */
+body[data-hover="1"] .toolbar { opacity: 1; }
+/* 兜底：主进程拿不到光标位置时靠 CSS :hover */
+.stage:hover .toolbar { opacity: 1; }
 
 .tb {
   display: flex;
@@ -271,8 +277,7 @@ body[data-locked="1"] .toolbar { display: none; }
 }
 
 body[data-lock-hint="1"] .badge { opacity: 1; }
-/* 锁定状态下悬停：工具栏出不来，用角标告诉用户怎么解锁 */
-body[data-hover="1"][data-locked="1"] .badge { opacity: 1; }
+/* 锁定状态不再用角标顶替工具栏：工具栏照常出现，锁按钮可点 */
 
 /* ---------------- 布局（B 封面 / D 能量条 / F 唱片） ---------------- */
 
@@ -661,6 +666,9 @@ body[data-layout="disc"][data-disc-preset="mono"] {
 /* 唱片窗的拖动交给白色药丸和信息卡片；按钮和唱片本身保持可交互 */
 body[data-layout="disc"] .disc-bar,
 body[data-layout="disc"] .toast { -webkit-app-region: drag; }
+/* 锁定后唱片药丸和卡片也不能拖窗口（需要比上面的规则更具体） */
+body[data-layout="disc"][data-locked="1"] .disc-bar,
+body[data-layout="disc"][data-locked="1"] .toast { -webkit-app-region: no-drag; }
 body[data-layout="disc"] .disc-actions .tb,
 body[data-layout="disc"] .disc-avatar { -webkit-app-region: no-drag; }
 

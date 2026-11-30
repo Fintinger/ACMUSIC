@@ -726,8 +726,10 @@ function fitHeight(px) {
 function applyLock(locked, opts) {
   settings.locked = !!locked
   if (win && !win.isDestroyed()) {
-    // forward:true 让渲染层还能收到 mousemove（悬浮工具栏要用），但点击穿透到桌面
-    win.setIgnoreMouseEvents(!!locked, { forward: true })
+    // 锁定只锁位置：窗口不再鼠标穿透，按钮/进度条/歌词点击照常可用；
+    // 拖动由渲染层 body[data-locked] 的 no-drag 负责。
+    win.setIgnoreMouseEvents(false)
+    win.setMovable(!settings.locked)
   }
   if (!opts || !opts.silent) saveSettings()
   updateTrayMenu()

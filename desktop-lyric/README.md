@@ -40,7 +40,7 @@ desktop-lyric（Electron 主进程）
 
 - 托盘出现图标，**不占任务栏、不进 Alt+Tab**
 - 歌词窗先显示「等待 ACMUSIC 推送…」，默认在屏幕下方居中，可以直接拖
-- 托盘右键：显示/隐藏、锁定（鼠标穿透）、样式设置、把歌词窗挪回默认位置、退出
+- 托盘右键：显示/隐藏、锁定（只锁窗口位置，窗口仍可点击）、样式设置、把歌词窗挪回默认位置、退出
 
 ### 3. 让网页连上
 
@@ -133,8 +133,11 @@ git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
 ## 悬停行为
 
 鼠标移到歌词上时，歌词自动淡到 30%、歌词块上方浮出「齿轮 / 锁定 / 关闭」三个按钮，挪开恢复。
-判断不靠 CSS `:hover`——锁定成鼠标穿透之后浏览器不再把这个窗口当“被指到”，
-所以由主进程每 150ms 问一次 `screen.getCursorScreenPoint()`，进出才发消息（lx-music 同款思路）。
+锁定只锁**窗口位置**：`setMovable(false)` + `body[data-locked]` 把 `stage / disc-bar / toast`
+改成 `no-drag`，窗口不再被拖动，但按钮、进度条、歌词点击照常可用，工具栏也照常浮出、锁按钮可点。
+悬停判断由主进程每 150ms 问一次 `screen.getCursorScreenPoint()`，进出才发消息（lx-music 同款思路），
+窗口始终能收到鼠标事件，不再依赖“鼠标穿透”。
+角标只在**真正断线**（连过 → 断开）时提示「等待网页连接…」；锁定/其它 status 不会再把这句话顶出来。
 
 锁定状态下悬停不会出按钮（点了也穿过去），只显示「已锁定 · Ctrl+Alt+L 解锁」角标。
 
@@ -181,7 +184,7 @@ git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
 |---|---|---|
 | 系统级置顶 | ✅ | ✅ |
 | 窗口透明 | ✅ | ❌（有底色） |
-| 鼠标穿透 | ✅ | ❌ |
+| 鼠标穿透 | ❌（锁定只锁位置，窗口始终可点击；锁定后仅禁用拖动） |
 | 可锁定 / 无边框 | ✅ | ❌（浏览器自绘顶栏） |
 | 需要安装 | 是 | 否 |
 | 浏览器 | 任意 | Chrome / Edge 116+（Firefox 151+） |
@@ -337,10 +340,10 @@ git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
 | 无边框 | `frame: false`，整块歌词区 `-webkit-app-region: drag` 拖动 |
 | 置顶 | `setAlwaysOnTop(true, level)` **+ 每 1s 重设一次**（Windows 上 topmost 之间仍然比谁更后，别的 topmost 窗口/无边框全屏会压上来） |
 | 不占任务栏 / Alt+Tab | `skipTaskbar: true` 只删任务栏图标；再叠一个 `type: 'toolbar'`，Windows 上会带 `WS_EX_TOOLWINDOW`（实测 exstyle `0x88`），Alt+Tab 里也看不见了 |
-| 鼠标穿透 | `setIgnoreMouseEvents(true, { forward: true })`，实测 exstyle 变成 `0x80028`（TOPMOST｜TRANSPARENT｜LAYERED），点击落到桌面 |
+| 锁定 | `win.setIgnoreMouseEvents(false)` + `setMovable(false)`；`body[data-locked]` 下 stage/disc-bar/toast 全部 `no-drag`；按钮/进度条/歌词仍可点 |
 | 锁定开关 | 托盘菜单 / `Ctrl+Alt+L` / 悬浮工具栏的锁按钮 |
 | 样式面板 | 独立窗口（380×680，`alwaysOnTop`），托盘 / `Ctrl+Alt+S` / 悬浮齿轮打开 |
-| 悬停 | 主进程 150ms 轮询光标，进入时歌词淡出 30% + 工具栏浮出（锁定状态下只显示解锁提示） |
+| 悬停 | 主进程 150ms 轮询光标，进入时歌词淡出 30% + 工具栏浮出（锁定状态下工具栏也照常出，锁按钮可点） |
 | 位置记忆 | `userData/settings.json`，按「窗口中心落在哪块屏」夹回工作区，换显示器后自动挪回 |
 | 不抢焦点 | `showInactive()`，唤起歌词窗不会把你正在打字的窗口切走 |
 
@@ -469,7 +472,9 @@ Node 按 UTF-8 解会得到乱码字体名；PowerShell 从注册表 API 拿到�
 - `vue-cli-service build` → Build complete
 - 透明窗渲染：透过窗口能看到下层浏览器内容（截图见上）
 - 逐字高亮：`床前明月光` 四个字按 0.5s/字依次点亮
-- 鼠标穿透：点「锁定」后 exstyle 由 `0x8` → `0x80028`，`WS_EX_TRANSPARENT` 置位
+- 锁定（只锁位置）：`setIgnoreMouseEvents(false)` + `setMovable(false)`；`body[data-locked=1]`
+  下 `.stage / .disc-bar / .toast` 均为 `no-drag`，工具栏 opacity=1，点击播放按钮仍能发出
+  `{action:'playpause'}`；角标只在 connected true→false 时显示「等待网页连接…」。
 - 置顶：歌词窗压在被激活的浏览器窗口之上
 - 样式联动：面板点「三行 / 淡黑 / 楷体 / 1.25× / 青色 / 投影 140%」后，歌词窗
   计算样式为 `background rgba(10,12,18,.55)`、`font-family KaiTi`、`--accent #5eead4`、
