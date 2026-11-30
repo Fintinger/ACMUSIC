@@ -38,8 +38,8 @@ const elToastArtist = $('toast-artist')
 const elToastLyric = $('toast-lyric')
 const elIcoPlay = $('ico-play')
 
-const ICON_PLAY = '<path d="M9 6l9 6-9 6z"/>'
-const ICON_PAUSE = '<path d="M9 6v12"/><path d="M15 6v12"/>'
+const ICON_PLAY = '<path d="M8.5 5.2v13.6L19 12z"/>'
+const ICON_PAUSE = '<rect x="7.6" y="5" width="3.6" height="14" rx="1.5"/><rect x="12.8" y="5" width="3.6" height="14" rx="1.5"/>'
 
 /** 当前歌曲信息（封面 / 时长 / BPM），B/F 布局要用 */
 let track = null
@@ -746,10 +746,9 @@ function paintProgress(t) {
     lastPlaying = effectivePlaying
     document.body.dataset.playing = effectivePlaying ? '1' : '0'
     if (elIcoPlay) elIcoPlay.innerHTML = effectivePlaying ? ICON_PAUSE : ICON_PLAY
-    // 唱片模式的卡片是"播放才展开"，展开/收起会改内容高度；唱片用 fitBox 重算整体
+    // 唱片卡片在固定窗口内滑动（不再改窗口高度），避免暂停/播放时整窗闪烁跳动
     if (style && style.layout === 'disc') {
-      scheduleFit()
-      setTimeout(scheduleFit, 280)
+      // no window fit
     } else {
       scheduleHeightFit()
       setTimeout(scheduleHeightFit, 280)
@@ -865,13 +864,13 @@ function updateToastInfo() {
   }
 }
 
-/** 唱片转速：manual=面板固定秒数；bpm=一圈约 4 拍（240/BPM），无 BPM 按 100，钳在 1.8–3.6s */
+/** 唱片转速：manual=面板固定秒数；bpm=一圈约 2 拍（120/BPM），无 BPM 按 100，钳在 1.8–3.6s */
 function applyDiscSpin() {
   if (!style) return
   let sec = Number(style.discSpeed) || 4
   if (style.discSpeedMode === 'bpm') {
     const bpm = Number(trackBpm) || 100
-    sec = Math.min(3.6, Math.max(1.8, 240 / bpm))
+    sec = Math.min(3.6, Math.max(1.8, 120 / bpm))
   }
   document.documentElement.style.setProperty('--spin', String(sec) + 's')
 }
@@ -982,7 +981,6 @@ function applyStyle(st) {
   document.body.dataset.align = st.align
   document.body.dataset.bubble = st.bubbleMode === 'fixed' ? 'fixed' : 'auto'
   document.body.dataset.discPreset = st.discPreset || 'classic'
-  root.style.setProperty('--disc-lyric-color', st.discLyricColor || '#ffffff')
   document.body.dataset.lines = String(st.lines)
   document.body.dataset.tr = st.showTranslation ? '1' : '0'
   document.body.dataset.theme = st.theme || 'classic'

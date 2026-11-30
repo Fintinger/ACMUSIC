@@ -139,10 +139,10 @@ function render() {
 
   $('discSpeed').value = style.discSpeed || 4
   $('v-discSpeed').textContent = (style.discSpeed || 4) + 's / 圈'
+  $('discSize').value = style.discSize || 76
+  $('v-discSize').textContent = (style.discSize || 76) + 'px'
   $('row-discSpeed').classList.toggle('is-hidden', style.discSpeedMode === 'bpm')
   $('discBpmHint').classList.toggle('is-hidden', style.discSpeedMode !== 'bpm')
-  $('discLyricColor').value = style.discLyricColor || '#ffffff'
-  $('v-discLyricColor').textContent = (style.discLyricColor || '#ffffff').toUpperCase()
   $('avatarSize').value = style.avatarSize || 56
   $('v-avatarSize').textContent = (style.avatarSize || 56) + 'px'
   $('barCount').value = style.barCount || 56
@@ -279,7 +279,7 @@ $('fixedWidth').addEventListener('input', (e) => push({ fixedWidth: Number(e.tar
 $('fill').addEventListener('change', (e) => push({ fill: e.target.checked }))
 $('padX').addEventListener('input', (e) => push({ padX: Number(e.target.value) }))
 $('discSpeed').addEventListener('input', (e) => push({ discSpeed: Number(e.target.value) }))
-$('discLyricColor').addEventListener('input', (e) => push({ discLyricColor: e.target.value }))
+$('discSize').addEventListener('input', (e) => push({ discSize: Number(e.target.value) }))
 $('avatarSize').addEventListener('input', (e) => push({ avatarSize: Number(e.target.value) }))
 $('barCount').addEventListener('input', (e) => push({ barCount: Number(e.target.value) }))
 $('padY').addEventListener('input', (e) => push({ padY: Number(e.target.value) }))

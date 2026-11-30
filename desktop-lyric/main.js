@@ -96,9 +96,9 @@ const DEFAULT_STYLE = {
   cjkVertical: false,
   // 布局各自的参数
   discSpeed: 4,   // 唱片转一圈几秒（manual 模式）
-  discSpeedMode: 'manual', // manual=固定秒数；bpm=按歌曲 BPM（一圈≈4拍，缺省 100）
-  discPreset: 'classic',    // classic | glass | neon | vinyl | mono
-  discLyricColor: '#ffffff', // 唱片卡片里那行歌词的底色（唱到的字仍用主色）
+  discSpeedMode: 'manual', // manual=固定秒数；bpm=按歌曲 BPM（一圈≈2拍，缺省 100）
+  discPreset: 'classic',    // classic | glass | vinyl | mono
+  discSize: 76,   // 唱片直径 px（唱片大小）
   scale: 1,       // 唱片模式整体缩放
   avatarSize: 56, // 封面布局头像直径 px
   maxWidth: 560,  // 封面气泡宽度：fixed=固定宽度；auto=适应歌词时的上限
@@ -389,8 +389,7 @@ function normalizeStyle(s) {
   }
   out.discSpeed = Math.min(12, Math.max(2, Number(out.discSpeed) || 4))
   out.discSpeedMode = out.discSpeedMode === 'bpm' ? 'bpm' : 'manual'
-  out.discPreset = ['classic', 'glass', 'neon', 'vinyl', 'mono'].indexOf(out.discPreset) >= 0 ? out.discPreset : 'classic'
-  out.discLyricColor = /^#[0-9a-f]{6}$/i.test(String(out.discLyricColor || '')) ? String(out.discLyricColor) : '#ffffff'
+  out.discPreset = ['classic', 'glass', 'vinyl', 'mono'].indexOf(out.discPreset) >= 0 ? out.discPreset : 'classic'
   out.discSize = Math.min(96, Math.max(56, Number(out.discSize) || 76))
   out.avatarSize = Math.min(72, Math.max(40, Number(out.avatarSize) || 56))
   out.barCount = Math.min(72, Math.max(32, Number(out.barCount) || 56))
@@ -1078,7 +1077,7 @@ ipcMain.on('update-offset', (_e, ms) => {
 /** 切布局时要"各存一份"的字段；其余（字号/字体/边距…）是全局公用 */
 const PER_LAYOUT_KEYS = [
   'lines', 'coverLines', 'fill', 'theme', 'align', 'bubbleMode', 'bubbleGap', 'maxWidth',
-  'textDir', 'rot', 'cjkVertical', 'discSpeed', 'discSpeedMode', 'discPreset', 'discLyricColor',
+  'textDir', 'rot', 'cjkVertical', 'discSpeed', 'discSpeedMode', 'discPreset', 'discSize',
   'scale', 'avatarSize', 'barCount',
 ]
 
