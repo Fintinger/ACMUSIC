@@ -242,6 +242,12 @@ body[data-hover="1"] .toolbar { opacity: 1; }
 /* 兜底：主进程拿不到光标位置时靠 CSS :hover */
 .stage:hover .toolbar { opacity: 1; }
 
+/* 锁按钮两个图标：默认开锁，锁定后闭锁 */
+#btn-lock .ico-lock { display: none; }
+#btn-lock .ico-unlock { display: block; }
+body[data-locked="1"] #btn-lock .ico-lock { display: block; }
+body[data-locked="1"] #btn-lock .ico-unlock { display: none; }
+
 .tb {
   display: flex;
   align-items: center;
