@@ -870,13 +870,15 @@ function pushStatus() {
 
 /** 更新状态变化：推给设置面板、落「上次检查时间」、刷新托盘 */
 function pushUpdateState(s) {
+  const prevStatus = updateState && updateState.status
   updateState = s
   if (s && s.checkedAt && s.checkedAt > (settings.update.lastCheckAt || 0)) {
     settings.update.lastCheckAt = s.checkedAt
     saveSettings()
   }
   if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('update-state', s)
-  updateTrayMenu()
+  // 下载进度会高频推送：托盘菜单只在状态真正变化时重建，别每个 chunk 都刷
+  if (!s || prevStatus !== s.status) updateTrayMenu()
 }
 
 /** 发现新版本：每个版本只弹一次托盘气泡，之后靠托盘菜单项/设置页 */

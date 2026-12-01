@@ -1,4 +1,4 @@
-; ACMUSIC 桌面歌词 · Inno Setup 6 安装脚本
+﻿; ACMUSIC 桌面歌词 · Inno Setup 6 安装脚本
 ;
 ; 构建：node scripts/build-installer.mjs
 ;   ISCC 会传入 /DMyVersion=<package.json version>

@@ -296,6 +296,7 @@ function createUpdater(opts = {}) {
     emit()
 
     const dest = path.join(os.tmpdir(), `${SETUP_NAME.replace(/\.exe$/, '')}-${state.latest.versionText}.exe`)
+    let lastProgressAt = 0
     try {
       // 先拿官方的 SHA-256：优先 SHA256SUMS.txt，其次 GitHub 资产自带的 digest
       let expected = ''
@@ -311,6 +312,10 @@ function createUpdater(opts = {}) {
       }
 
       const got = await downloadToFile(setup.url, dest, (received, total) => {
+        // 100MB 按 64KB chunk 会推上千次状态：UI 每 150ms 刷新一次就够
+        const now = Date.now()
+        if (now - lastProgressAt < 150) return
+        lastProgressAt = now
         state.progress = {
           received,
           total: total || setup.size || 0,
@@ -341,6 +346,12 @@ function createUpdater(opts = {}) {
   function install() {
     if (state.status !== 'ready' || !state.setupPath) return { ok: false, error: 'not-ready' }
     if (!isInstalled()) return { ok: false, error: 'not-installed' }
+    if (!fs.existsSync(state.setupPath)) {
+      state.status = 'error'
+      state.error = '安装包已被删除，请重新下载'
+      emit()
+      return { ok: false, error: 'missing' }
+    }
     state.status = 'installing'
     emit()
     let child
