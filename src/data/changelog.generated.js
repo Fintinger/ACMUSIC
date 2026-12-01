@@ -2,6 +2,18 @@
 // 改内容请编辑仓库根目录的 CHANGELOG.md，然后跑 yarn changelog（build/serve 会自动跑）。
 export default [
     {
+        "version": "1.11.2",
+        "date": "2026-12-01",
+        "sections": [
+            {
+                "title": "改进",
+                "items": [
+                    "桌面歌词引导优先提供安装版下载（支持自动更新），绿色版 zip 保留为备选"
+                ]
+            }
+        ]
+    },
+    {
         "version": "1.11.1",
         "date": "2026-11-30",
         "sections": [
