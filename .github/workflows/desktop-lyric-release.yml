@@ -36,7 +36,7 @@ jobs:
 
       # electron 会在 postinstall 下二进制（~110MB），CI 上正常
       - name: Install
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       # 更新器按 app.getVersion() 比版本；tag 和 package.json 漂移会静默坏掉，先卡死
       - name: Check tag matches package.json
