@@ -51,6 +51,8 @@ html, body {
   border-radius: 20px;
   /* 整窗可拖：无边框窗口没有标题栏，只能靠这块区域 */
   -webkit-app-region: drag;
+  /* 可拖区域给 move 光标；按钮/进度条等 no-drag 控件各自覆盖 */
+  cursor: move;
   transition: background 160ms ease;
 }
 
@@ -226,6 +228,8 @@ body[data-tr="0"] .line.trans { display: none; }
      不加 z-index 的话点击会落到 .stage 的拖拽区（表现为"点了没反应"） */
   z-index: 30;
   -webkit-app-region: no-drag;
+  /* 工具栏是按钮区，空白处也不该显示移动光标 */
+  cursor: default;
 }
 
 /* 锁定只锁位置：所有可拖动区域改成 no-drag，按钮/进度条/歌词仍可点 */
@@ -234,6 +238,7 @@ body[data-locked="1"] .disc-bar,
 body[data-locked="1"] .toast,
 body[data-locked="1"] .toast-wrap {
   -webkit-app-region: no-drag;
+  cursor: default;
 }
 
 /* 悬停状态由主进程轮询后下发（data-hover），不依赖 :hover——
@@ -672,12 +677,17 @@ body[data-layout="disc"][data-disc-preset="mono"] {
 
 /* 唱片窗的拖动交给白色药丸和信息卡片；按钮和唱片本身保持可交互 */
 body[data-layout="disc"] .disc-bar,
-body[data-layout="disc"] .toast { -webkit-app-region: drag; }
+body[data-layout="disc"] .toast { -webkit-app-region: drag; cursor: move; }
 /* 锁定后唱片药丸和卡片也不能拖窗口（需要比上面的规则更具体） */
 body[data-layout="disc"][data-locked="1"] .disc-bar,
-body[data-layout="disc"][data-locked="1"] .toast { -webkit-app-region: no-drag; }
+body[data-layout="disc"][data-locked="1"] .toast { -webkit-app-region: no-drag; cursor: default; }
 body[data-layout="disc"] .disc-actions .tb,
 body[data-layout="disc"] .disc-avatar { -webkit-app-region: no-drag; }
+/* 唱片/头像本身不能拖，光标保持普通箭头（从 .disc-bar 的 move 里摘出来） */
+body[data-layout="disc"] .disc-avatar { cursor: default; }
+
+/* 卡片外层是裁切壳，不是拖动区；拖动交给里面的 .toast */
+.toast-wrap { cursor: default; }
 
 body[data-layout="disc"] .disc-shell {
   display: flex;

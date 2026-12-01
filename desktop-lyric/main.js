@@ -118,6 +118,25 @@ const DEFAULT_STYLE = {
   byLayout: {},
 }
 
+/**
+ * 各布局的默认外观：由应用里四个布局各调一遍后导出（layout-defaults.json）。
+ * 读不到时退回 DEFAULT_STYLE，不影响启动。
+ */
+const LAYOUT_DEFAULTS = (() => {
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, 'layout-defaults.json'), 'utf8').replace(/^\uFEFF/, '')
+    const data = JSON.parse(raw)
+    return (data && data.layouts && typeof data.layouts === 'object') ? data.layouts : {}
+  } catch (e) {
+    flog('layout-defaults load failed', (e && e.message) || String(e))
+    return {}
+  }
+})()
+
+function baseStyleFor(layout) {
+  return { ...DEFAULT_STYLE, ...(LAYOUT_DEFAULTS[layout] || {}) }
+}
+
 /** 老版本的字体 key → 实际字体族名 */
 const LEGACY_FONT_KEYS = {
   system: '',
@@ -137,7 +156,8 @@ const DEFAULTS = {
   // 存在顶层而不是 style 里：它是"同步"参数，不是外观。
   lyricOffset: 0,
   // 窗口层级：off（普通窗口）/ top（置顶）/ taskbar（置顶且盖住任务栏）
-  zOrder: 'taskbar',
+  // 默认「普通」：不让歌词窗默认压在所有窗口上面
+  zOrder: 'off',
   // 开机自启（只在打包后生效，开发模式写启动项会把 electron 本身塞进去）
   autoStart: false,
   // 网页配对：6 位配对码 + 已下发 token；每次启动换码，token 持久
@@ -207,7 +227,9 @@ let pendingOpenUpdate = false
 let hovering = false
 let cursorBroken = false
 
-let settings = { ...DEFAULTS, style: { ...DEFAULT_STYLE } }
+let settings = { ...DEFAULTS, style: baseStyleFor('text') }
+/** 首次运行（没有 settings.json / 没有 style）：先弹设置窗，不弹歌词窗 */
+let firstRun = false
 
 /** 当前推送状态的网页连接（同时只认最后一个 hello 的） */
 let publisher = null
@@ -260,7 +282,7 @@ function prettyShortcut(accel) {
  * 窗口层级三档：
  *   off     普通窗口，会被别的窗口盖住
  *   top     置顶，但在任务栏之下（Electron 的 floating 档）
- *   taskbar 置顶且盖住任务栏（screen-saver 档，也是默认）
+ *   taskbar 置顶且盖住任务栏（screen-saver 档；默认是 off 普通窗口）
  * Windows 上 setAlwaysOnTop 的 level 只有这两档有区别，其余名字都等价。
  */
 function zOrderLevel() {
@@ -401,8 +423,8 @@ function clamp(n, min, max, fallback) {
 }
 
 /** 把外部传进来的 style 收敛回合法范围（面板拖太快 / 手改配置文件都会用到） */
-function normalizeStyle(s) {
-  const out = { ...DEFAULT_STYLE, ...(s || {}) }
+function normalizeStyle(s, layout) {
+  const out = { ...baseStyleFor(layout), ...(s || {}) }
   out.fontSize = Math.round(clamp(out.fontSize, 0.4, 1.6, 1) * 100) / 100
   out.bgOpacity = Math.round(clamp(out.bgOpacity, 0.15, 0.95, 0.55) * 100) / 100
   out.radius = Math.round(clamp(out.radius, 0, 32, 18))
@@ -510,7 +532,9 @@ function loadSettings() {
     // 那样所有样式都会悄悄回到默认值。这里先把 BOM 去掉再解析。
     const raw = String(fs.readFileSync(SETTINGS_FILE, 'utf8')).replace(/^\uFEFF/, '')
     saved = JSON.parse(raw) || {}
-  } catch (e) { /* 首次运行 / 文件损坏 */ }
+  } catch (e) { firstRun = true }
+  // 文件存在但还没有任何外观配置（例如只被更新器写过检查时间）也按首次运行处理
+  if (!saved.style) firstRun = true
   // 旧版本是扁平的 {background, fontSize}，一起并进来，别让老用户掉配置
   const legacy = {}
   if (typeof saved.background === 'string') legacy.background = ['soft', 'aurora'].indexOf(saved.background) >= 0 ? saved.background : 'none'
@@ -522,9 +546,9 @@ function loadSettings() {
   settings = {
     bounds: saved.bounds || null,
     locked: !!saved.locked,
-    style: normalizeStyle({ ...legacy, ...savedStyle }),
+    style: normalizeStyle({ ...legacy, ...savedStyle }, savedStyle.layout || 'text'),
     lyricOffset: Math.round(clamp(saved.lyricOffset, -1000, 1000, 0) / 50) * 50,
-    zOrder: ['off', 'top', 'taskbar'].indexOf(saved.zOrder) >= 0 ? saved.zOrder : 'taskbar',
+    zOrder: ['off', 'top', 'taskbar'].indexOf(saved.zOrder) >= 0 ? saved.zOrder : 'off',
     autoStart: !!saved.autoStart,
     // 每次启动换码；已配对 token 持久，重启后网页不用重新配对
     pairCode: newPairCode(),
@@ -649,8 +673,13 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'overlay.html'))
 
   win.once('ready-to-show', () => {
-    // showInactive：不抢用户当前窗口的焦点
-    win.showInactive()
+    // 首次运行先给设置窗（配对码/外观）；歌词窗等用户从托盘打开，或网页连上后再用
+    if (firstRun) {
+      flog('first-run: overlay kept hidden')
+    } else {
+      // showInactive：不抢用户当前窗口的焦点
+      win.showInactive()
+    }
     pushState()
     pushStyle()
     pushOffset()
@@ -1387,11 +1416,23 @@ ipcMain.on('update-offset', (_e, ms) => {
   }
 })
 
-/** 切布局时要"各存一份"的字段；其余（字号/字体/边距…）是全局公用 */
+/**
+ * 切布局时「各存一份」的字段。
+ *
+ * 外观类字段（字号/字体/背景/颜色/边距/宽度…）以前是全局共享的：在 A 布局调了字号，
+ * 切到 B 也会变，再切回 A 已经被 B 覆盖。现在它们跟着布局一起存进 byLayout，
+ * 每个布局各有一份，互不影响。
+ */
+const APPEARANCE_KEYS = [
+  'fontSize', 'fontFamily', 'showTranslation', 'background', 'bgOpacity',
+  'accentMode', 'accentColor', 'radius', 'padX', 'padY', 'widthMode', 'fixedWidth',
+]
+
 const PER_LAYOUT_KEYS = [
   'lines', 'coverLines', 'fill', 'theme', 'align', 'bubbleMode', 'bubbleGap', 'maxWidth',
   'textDir', 'rot', 'cjkVertical', 'discSpeed', 'discSpeedMode', 'discPreset', 'discSize',
   'scale', 'avatarSize', 'barCount',
+  ...APPEARANCE_KEYS,
 ]
 
 /** 切换布局：把当前布局的配置存进 byLayout，再把目标布局的配置取出来 */
@@ -1403,14 +1444,21 @@ function switchLayout(nextLayout) {
   PER_LAYOUT_KEYS.forEach((k) => { snapshot[k] = st[k] })
   st.byLayout[from] = snapshot
 
+  const defaults = LAYOUT_DEFAULTS[nextLayout] || {}
   const saved = st.byLayout[nextLayout] || {}
+  // 老版本快照只有布局字段、没有外观字段：外观保持当前值，避免升级时被默认值冲掉
+  const legacySnapshot = Object.keys(saved).length > 0 &&
+    APPEARANCE_KEYS.every((k) => saved[k] === undefined)
   PER_LAYOUT_KEYS.forEach((k) => {
-    if (saved[k] !== undefined) st[k] = saved[k]
-    // 封面是聊天气泡：第一次切进来默认左对齐，头像固定在左边；
-    // 其它布局没存过对齐的（老配置）就沿用当前对齐，别把用户原来的习惯改掉
-    else if (k === 'align') {
-      if (nextLayout === 'cover') st.align = 'left'
-    } else if (DEFAULT_STYLE[k] !== undefined) st[k] = DEFAULT_STYLE[k]
+    if (saved[k] !== undefined) { st[k] = saved[k]; return }
+    if (k === 'align') {
+      st.align = defaults.align !== undefined ? defaults.align : (nextLayout === 'cover' ? 'left' : DEFAULT_STYLE.align)
+      return
+    }
+    // 老快照缺外观字段 → 沿用当前值（迁移）；新布局/新快照 → 用该布局的默认外观
+    if (APPEARANCE_KEYS.indexOf(k) >= 0 && legacySnapshot) return
+    if (defaults[k] !== undefined) st[k] = defaults[k]
+    else if (DEFAULT_STYLE[k] !== undefined) st[k] = DEFAULT_STYLE[k]
   })
   st.layout = nextLayout
 }
@@ -1426,11 +1474,11 @@ ipcMain.on('update-style', (_e, patch) => {
   if (geo.some((k) => patch[k] !== undefined)) lockCenter()
   const rest = { ...patch }
   delete rest.layout
-  settings.style = normalizeStyle({ ...settings.style, ...rest })
-  if (nextLayout) {
-    switchLayout(nextLayout)
-    settings.style = normalizeStyle(settings.style)
-  }
+  // 先切布局（当前布局存档、恢复目标布局），再把本次 patch 应用到目标布局。
+  // 面板的布局 tab 只发 {layout}，两者不会互相覆盖；但「layout + 外观字段」一起发时，
+  // 必须先切再应用，否则刚设置的值会被 switchLayout 恢复的旧快照冲掉。
+  if (nextLayout) switchLayout(nextLayout)
+  settings.style = normalizeStyle({ ...settings.style, ...rest }, settings.style.layout)
   saveSettings()
   // 切布局也可能改变"固定宽度"的语义（比如横排 ↔ 旋转），要重新摆一次
   if (nextLayout || patch.widthMode !== undefined || patch.fixedWidth !== undefined || patch.textDir !== undefined) {
@@ -1442,7 +1490,7 @@ ipcMain.on('update-style', (_e, patch) => {
 
 ipcMain.on('reset-style', () => {
   lockCenter()
-  settings.style = normalizeStyle({})
+  settings.style = normalizeStyle({}, settings.style.layout)
   saveSettings()
   applyFixedWidth()
   pushStyle()
@@ -1495,6 +1543,7 @@ if (!gotLock) {
     startBridge()
     createTray()
     initUpdater()
+    if (firstRun) openSettingsWindow()
     applyAutoStart()
     registerShortcuts()
     // 注册失败时托盘菜单里会显示提示，角标也会退化成"从托盘解锁"

@@ -11,7 +11,7 @@ let style = null
 /** 歌词偏移（毫秒），正值 = 歌词延后 */
 let offset = 0
 /** 窗口层级：off | top | taskbar */
-let zOrder = 'taskbar'
+let zOrder = 'off'
 /** 上一次渲染时对应的布局 tab：只在布局真的变了才切 tab，
     否则每次改设置都会把「通用」tab 拽回当前布局（用户报的 bug） */
 let renderedLayout = null
@@ -308,7 +308,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const saved = await window.acdl.getSettings()
   style = saved.style
   offset = Number(saved.lyricOffset) || 0
-  zOrder = saved.zOrder || 'taskbar'
+  zOrder = saved.zOrder || 'off'
   locked = !!saved.locked
   lockKey = saved.lockKey || ''
   settingsKey = saved.settingsKey || ''
