@@ -84,6 +84,8 @@ jobs:
           files: |
             desktop-lyric/release/ACMUSIC-DesktopLyric.zip
             desktop-lyric/release/ACMUSIC-DesktopLyric-Setup.exe
+            desktop-lyric/release/ACMUSIC-DesktopLyric-app.asar
+            desktop-lyric/release/ACMUSIC-DesktopLyric-app.json
             desktop-lyric/release/SHA256SUMS.txt
           fail_on_unmatched_files: true
           # 正文来自 CHANGELOG.md 当前版本段落 + RELEASE_TEMPLATE.md

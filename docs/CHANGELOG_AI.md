@@ -4674,3 +4674,33 @@ etease-music-assistant SKILL.md，挑出三条可用做法：结构化画像、�
 ### 注意事项
 - 仅样式与布局改动，`settings.json` 字段和 `byLayout` 迁移逻辑未变。
 - 旧安装需要覆盖新 exe 或重新安装才能看到新图标；当前机器已就地补写。
+
+### 2026-12-01 — 桌面歌词 app-only 增量更新（desktop-lyric 0.4.0）
+
+### 修改内容
+- 发布产物新增 `ACMUSIC-DesktopLyric-app.asar` 与兼容信息 `ACMUSIC-DesktopLyric-app.json`；SHA256SUMS 覆盖增量包。
+- updater 优先下载 app.asar（约 0.5MB），校验 Electron 版本与 SHA-256；在应用退出后替换 `resources/app.asar` 并自动重启；失败回落完整 Setup。
+- 替换 helper 由 Explorer 启动 VBS，再隐藏运行 PowerShell，绕过 Electron Windows Job 清理；PowerShell 5.1 读配置强制 UTF-8。
+- 设置「关于」页显示增量更新大小；完整包/绿色包仍保留。
+
+### 修改文件
+- `desktop-lyric/updater.js`
+- `desktop-lyric/main.js`
+- `desktop-lyric/settings.js`
+- `desktop-lyric/scripts/release-notes.mjs`
+- `desktop-lyric/scripts/test-updater.mjs`
+- `.github/workflows/desktop-lyric-release.yml`
+- `desktop-lyric/CHANGELOG.md` / `RELEASE_TEMPLATE.md`
+- `desktop-lyric/package.json` / `package-lock.json`
+
+### 修改原因
+- 完整 Setup 约 72MB，而补丁通常只改 app.asar；增量更新把补丁下载量降到约 0.5MB，显著缓解 GitHub 跨境下载慢的问题。
+
+### 测试结果
+- 0.4.0 → 0.4.1 本地端到端：下载 491KB app.asar → 替换 → 自动重启 → 关于页 0.4.1。
+- `npm run test:updater` 通过。
+- 发布产物 app.asar / app.json / SHA256SUMS 正常生成。
+
+### 注意事项
+- 0.3.x 升到 0.4.0 仍需完整 Setup；从 0.4.0 起的后续补丁走增量。
+- 增量包只替换 app.asar，不更新 uninstall/安装器元数据；完整包作为兜底。

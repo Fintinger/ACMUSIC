@@ -27,6 +27,8 @@ const RELEASES_URL = process.env.ACDL_RELEASES_URL ||
   `https://api.github.com/repos/${REPO}/releases?per_page=20`
 const TAG_RE = /^desktop-lyric-v(\d+)\.(\d+)\.(\d+)$/
 const SETUP_NAME = 'ACMUSIC-DesktopLyric-Setup.exe'
+const APP_ASAR_NAME = 'ACMUSIC-DesktopLyric-app.asar'
+const APP_META_NAME = 'ACMUSIC-DesktopLyric-app.json'
 const SUMS_NAME = 'SHA256SUMS.txt'
 const UA = 'acmusic-desktop-lyric-updater'
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
@@ -93,6 +95,8 @@ function pickRelease(releases, currentVersion) {
     const assets = Array.isArray(r.assets) ? r.assets : []
     const setup = assets.find((a) => a && a.name === SETUP_NAME && a.browser_download_url)
     const sums = assets.find((a) => a && a.name === SUMS_NAME && a.browser_download_url)
+    const appAsar = assets.find((a) => a && a.name === APP_ASAR_NAME && a.browser_download_url)
+    const appMeta = assets.find((a) => a && a.name === APP_META_NAME && a.browser_download_url)
     best = {
       version: v,
       versionText: `${v[0]}.${v[1]}.${v[2]}`,
@@ -107,6 +111,13 @@ function pickRelease(releases, currentVersion) {
         // GitHub 新版会给 assets[].digest（sha256:...），没有 SUMS 时兜底
         digest: String(setup.digest || ''),
       } : null,
+      // 增量更新只替换 resources/app.asar；meta 里带 Electron 版本，运行时不一致就回落完整包
+      app: appAsar ? {
+        url: appAsar.browser_download_url,
+        size: Number(appAsar.size) || 0,
+        digest: String(appAsar.digest || ''),
+      } : null,
+      appMeta: appMeta ? { url: appMeta.browser_download_url } : null,
       sums: sums ? { url: sums.browser_download_url } : null,
     }
   }
@@ -205,6 +216,9 @@ function humanError(e, manual) {
 function createUpdater(opts = {}) {
   const currentVersion = opts.currentVersion || '0.0.0'
   const log = typeof opts.log === 'function' ? opts.log : () => {}
+  const runtimeVersion = String(opts.runtimeVersion || process.versions.electron || '')
+  const resourcesPath = opts.resourcesPath || path.join(path.dirname(process.execPath), 'resources')
+  const execPath = opts.execPath || process.execPath
   const state = {
     status: 'idle',        // idle | checking | uptodate | available | downloading | ready | installing | error
     currentVersion,
@@ -213,6 +227,9 @@ function createUpdater(opts = {}) {
     error: '',
     checkedAt: 0,
     setupPath: '',         // 下载完成的安装器路径
+    appPath: '',           // 下载完成的 app.asar 路径
+    appSha: '',
+    updateMode: '',        // '' | app | full
     portable: true,
     supported: process.platform === 'win32',
   }
@@ -260,7 +277,15 @@ function createUpdater(opts = {}) {
       try { releases = JSON.parse(res.body.toString('utf8')) } catch (e) { throw new Error('bad-json') }
       const latest = pickRelease(Array.isArray(releases) ? releases : [], currentVersion)
       if (latest) {
-        state.latest = latest
+        if (!state.latest || state.latest.versionText !== latest.versionText) {
+          state.latest = latest
+          state.setupPath = ''
+          state.appPath = ''
+          state.appSha = ''
+          state.updateMode = ''
+        } else {
+          state.latest = latest
+        }
         state.status = 'available'
         emit()
         // 每个版本只提醒一次；由调用方决定气泡/托盘
@@ -289,41 +314,110 @@ function createUpdater(opts = {}) {
     if (!state.latest) return { ...snapshot(), error: '没有可用更新' }
     if (!state.supported) { state.status = 'error'; state.error = humanError(new Error('unsupported'), true); emit(); return snapshot() }
     if (!isInstalled()) { state.status = 'error'; state.error = humanError(new Error('not-installed'), true); emit(); return snapshot() }
-    const setup = state.latest.setup
-    if (!setup || !setup.url) { state.status = 'error'; state.error = '该版本没有安装包'; emit(); return snapshot() }
+    const latest = state.latest
+    if (!latest.setup && !latest.app) { state.status = 'error'; state.error = '该版本没有安装包'; emit(); return snapshot() }
 
     state.error = ''
     state.status = 'downloading'
+    state.progress = { received: 0, total: 0, percent: 0 }
+    state.setupPath = ''
+    state.appPath = ''
+    state.appSha = ''
+    state.updateMode = ''
+    emit()
+
+    let lastProgressAt = 0
+    const onProgress = (received, total, fallbackSize) => {
+      // app.asar 只有 0.5MB，进度事件很少；完整包按 150ms 节流
+      const size = total || fallbackSize || 0
+      const now = Date.now()
+      if (now - lastProgressAt < 150 && received < size) return
+      lastProgressAt = now
+      state.progress = {
+        received,
+        total: size,
+        percent: size ? Math.min(100, Math.round((received * 100) / size)) : 0,
+      }
+      emit()
+    }
+
+    // 先拿一次 SHA-256 清单，增量包和完整包共用
+    let sumsText = ''
+    if (latest.sums) {
+      try {
+        const sumsRes = await httpGet(latest.sums.url)
+        if (sumsRes.status === 200) sumsText = sumsRes.body.toString('utf8')
+      } catch (e) { log('update sums fetch failed', (e && e.message) || String(e)) }
+    }
+
+    // 1) 优先 app.asar 增量：只替换 resources/app.asar，约 0.5MB
+    if (latest.app && latest.appMeta) {
+      let appDest = ''
+      try {
+        const metaRes = await httpGet(latest.appMeta.url)
+        if (metaRes.status !== 200) throw new Error('app-meta-http-' + metaRes.status)
+        let meta
+        try { meta = JSON.parse(metaRes.body.toString('utf8')) } catch (e) { throw new Error('app-meta-json') }
+        if (!meta || String(meta.version || '') !== latest.versionText) throw new Error('app-version-mismatch')
+        if (!runtimeVersion || String(meta.electron || '') !== runtimeVersion) throw new Error('app-runtime-mismatch')
+
+        let expected = expectedHash(sumsText, APP_ASAR_NAME)
+        if (!expected && /^[a-f0-9]{64}$/i.test(String(meta.sha256 || ''))) expected = String(meta.sha256).toLowerCase()
+        if (!expected && /^sha256:([a-f0-9]{64})$/i.test(String(latest.app.digest || ''))) {
+          expected = /^sha256:([a-f0-9]{64})$/i.exec(latest.app.digest)[1].toLowerCase()
+        }
+        if (!expected) throw new Error('app-hash-missing')
+
+        appDest = path.join(os.tmpdir(), `acdl-app-${latest.versionText}.download`)
+        state.updateMode = 'app'
+        state.progress = { received: 0, total: Number(latest.app.size) || Number(meta.size) || 0, percent: 0 }
+        emit()
+        const got = await downloadToFile(latest.app.url, appDest, (received, total) => {
+          onProgress(received, total, Number(latest.app.size) || Number(meta.size) || 0)
+        })
+        if (!got.size) throw new Error('empty-download')
+        if (got.sha256.toLowerCase() !== expected) {
+          try { fs.rmSync(appDest, { force: true }) } catch (e) { /* ignore */ }
+          throw new Error('checksum')
+        }
+        state.appPath = appDest
+        state.appSha = expected
+        state.progress = { received: got.size, total: got.size, percent: 100 }
+        state.status = 'ready'
+        emit()
+        return snapshot()
+      } catch (e) {
+        if (appDest) { try { fs.rmSync(appDest, { force: true }) } catch (_) { /* ignore */ } }
+        state.updateMode = ''
+        state.progress = { received: 0, total: 0, percent: 0 }
+        log('app-only update skipped, fallback to Setup', (e && e.message) || String(e))
+        emit()
+      }
+    }
+
+    // 2) 增量不可用/失败时回落完整 Setup
+    const setup = latest.setup
+    if (!setup || !setup.url) {
+      state.status = 'error'
+      state.error = '该版本没有安装包'
+      state.progress = null
+      emit()
+      return snapshot()
+    }
+    state.updateMode = 'full'
     state.progress = { received: 0, total: setup.size || 0, percent: 0 }
     emit()
 
-    const dest = path.join(os.tmpdir(), `${SETUP_NAME.replace(/\.exe$/, '')}-${state.latest.versionText}.exe`)
-    let lastProgressAt = 0
+    const dest = path.join(os.tmpdir(), `${SETUP_NAME.replace(/\.exe$/, '')}-${latest.versionText}.exe`)
     try {
-      // 先拿官方的 SHA-256：优先 SHA256SUMS.txt，其次 GitHub 资产自带的 digest
-      let expected = ''
-      if (state.latest.sums) {
-        try {
-          const sumsRes = await httpGet(state.latest.sums.url)
-          if (sumsRes.status === 200) expected = expectedHash(sumsRes.body.toString('utf8'), SETUP_NAME)
-        } catch (e) { log('update sums fetch failed', (e && e.message) || String(e)) }
-      }
+      let expected = expectedHash(sumsText, SETUP_NAME)
       if (!expected) {
         const m = /^sha256:([a-f0-9]{64})$/i.exec(String(setup.digest || ''))
         if (m) expected = m[1].toLowerCase()
       }
 
       const got = await downloadToFile(setup.url, dest, (received, total) => {
-        // 100MB 按 64KB chunk 会推上千次状态：UI 每 150ms 刷新一次就够
-        const now = Date.now()
-        if (now - lastProgressAt < 150) return
-        lastProgressAt = now
-        state.progress = {
-          received,
-          total: total || setup.size || 0,
-          percent: total ? Math.min(100, Math.round((received * 100) / total)) : 0,
-        }
-        emit()
+        onProgress(received, total, setup.size)
       })
       if (!got.size) throw new Error('empty-download')
       if (expected && got.sha256.toLowerCase() !== expected) {
@@ -345,15 +439,139 @@ function createUpdater(opts = {}) {
     return snapshot()
   }
 
+  function installAppUpdate() {
+    const target = path.join(resourcesPath, 'app.asar')
+    if (!fs.existsSync(target)) {
+      state.status = 'error'
+      state.error = '找不到 app.asar，请用完整安装包更新'
+      emit()
+      return { ok: false, error: 'missing-target' }
+    }
+
+    // 应用退出后才能替换 resources/app.asar。直接 spawn 的 PowerShell 会被
+    // Electron 的 Windows Job 一起清理，所以交给 WMI 在 Job 外创建 helper。
+    const ps = `param([string]$Config)
+$cfg = Get-Content -LiteralPath $Config -Raw -Encoding UTF8 | ConvertFrom-Json
+$WaitPid = [int]$cfg.waitPid
+$Target = [string]$cfg.target
+$NewFile = [string]$cfg.newFile
+$ExpectedHash = [string]$cfg.expectedHash
+$ExePath = [string]$cfg.exePath
+$marker = $Target + '.update.log'
+Add-Content -LiteralPath $marker -Value ('start ' + (Get-Date -Format o) + ' pid=' + $WaitPid) -ErrorAction SilentlyContinue
+$ErrorActionPreference = 'SilentlyContinue'
+$deadline = (Get-Date).AddSeconds(90)
+while ((Get-Process -Id $WaitPid -ErrorAction SilentlyContinue) -and ((Get-Date) -lt $deadline)) {
+  Start-Sleep -Milliseconds 300
+}
+Start-Sleep -Milliseconds 600
+$backup = $Target + '.bak'
+try {
+  if (Test-Path -LiteralPath $Target) { Copy-Item -LiteralPath $Target -Destination $backup -Force }
+  Copy-Item -LiteralPath $NewFile -Destination $Target -Force
+  if ($ExpectedHash) {
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $Target).Hash.ToLower()
+    if ($actual -ne $ExpectedHash.ToLower()) { throw 'hash mismatch' }
+  }
+} catch {
+  if (Test-Path -LiteralPath $backup) { Copy-Item -LiteralPath $backup -Destination $Target -Force }
+}
+Remove-Item -LiteralPath $NewFile -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $Config -Force -ErrorAction SilentlyContinue
+if (Test-Path -LiteralPath $ExePath) {
+  Start-Process -FilePath $ExePath -WorkingDirectory (Split-Path -Parent $ExePath)
+}
+Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue
+`
+    const stamp = Date.now()
+    const scriptPath = path.join(os.tmpdir(), `acdl-apply-${stamp}.ps1`)
+    const configPath = path.join(os.tmpdir(), `acdl-apply-${stamp}.json`)
+    const vbsPath = path.join(os.tmpdir(), `acdl-apply-${stamp}.vbs`)
+    const markerPath = target + '.update.log'
+    try {
+      fs.writeFileSync(scriptPath, ps, 'utf8')
+      fs.writeFileSync(configPath, JSON.stringify({
+        waitPid: process.pid,
+        target,
+        newFile: state.appPath,
+        expectedHash: state.appSha || '',
+        exePath: execPath,
+      }), 'utf8')
+      const vbs = [
+        'Set sh = CreateObject("WScript.Shell")',
+        `sh.Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ""${scriptPath}"" -Config ""${configPath}""", 0, False`,
+      ].join('\r\n')
+      fs.writeFileSync(vbsPath, vbs, 'ascii')
+      try { fs.rmSync(markerPath, { force: true }) } catch (e) { /* ignore */ }
+    } catch (e) {
+      state.status = 'error'
+      state.error = '无法写入更新脚本'
+      emit()
+      return { ok: false, error: 'script' }
+    }
+
+    state.status = 'installing'
+    emit()
+    let child
+    try {
+      // 通过 Explorer 执行 VBS：Explorer 已在独立进程里，helper 不会被 Electron 的 Job 清掉。
+      // VBS 再以隐藏窗口启动 PowerShell，helper 写 marker 后等本进程退出再替换 app.asar。
+      child = spawn('explorer.exe', [vbsPath], { detached: true, stdio: 'ignore' })
+    } catch (e) {
+      state.status = 'error'
+      state.error = '无法启动更新脚本'
+      log('app-only install spawn failed', (e && e.message) || String(e))
+      emit()
+      return { ok: false, error: 'spawn' }
+    }
+    child.unref()
+
+    let settled = false
+    let poll = null
+    const finish = (ok, message) => {
+      if (settled) return
+      settled = true
+      if (poll) clearInterval(poll)
+      if (!ok) {
+        state.status = 'error'
+        state.error = message || '无法启动更新 helper'
+        emit()
+        log('app-only install failed', state.error)
+        return
+      }
+      // helper 已经启动并在等 PID；现在安排主进程退出。
+      if (typeof opts.onBeforeInstall === 'function') {
+        try { opts.onBeforeInstall(state.appPath) } catch (e) { log('before-install cb', (e && e.message) || String(e)) }
+      }
+    }
+    const startedAt = Date.now()
+    poll = setInterval(() => {
+      if (fs.existsSync(markerPath)) {
+        finish(true)
+      } else if (Date.now() - startedAt > 6000) {
+        finish(false, '无法启动更新 helper')
+      }
+    }, 200)
+    child.on('error', (e) => {
+      log('app-only install spawn failed', (e && e.message) || String(e))
+      finish(false, '无法启动更新脚本')
+    })
+    return { ok: true }
+  }
+
   function install() {
-    if (state.status !== 'ready' || !state.setupPath) return { ok: false, error: 'not-ready' }
+    const appMode = state.updateMode === 'app' && !!state.appPath
+    const targetPath = appMode ? state.appPath : state.setupPath
+    if (state.status !== 'ready' || !targetPath) return { ok: false, error: 'not-ready' }
     if (!isInstalled()) return { ok: false, error: 'not-installed' }
-    if (!fs.existsSync(state.setupPath)) {
+    if (!fs.existsSync(targetPath)) {
       state.status = 'error'
       state.error = '安装包已被删除，请重新下载'
       emit()
       return { ok: false, error: 'missing' }
     }
+    if (appMode) return installAppUpdate()
+
     state.status = 'installing'
     emit()
     let child

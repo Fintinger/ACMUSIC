@@ -55,6 +55,18 @@ const zipOnly = pickRelease([mk('desktop-lyric-v0.5.0', { assets: [] })], '0.2.0
 assert.strictEqual(zipOnly.versionText, '0.5.0')
 assert.strictEqual(zipOnly.setup, null)
 
+// 增量更新资产：app.asar + meta 能被 pickRelease 识别
+const appInfo = pickRelease([mk('desktop-lyric-v0.5.1', {
+  assets: [
+    { name: 'ACMUSIC-DesktopLyric-Setup.exe', size: 10, browser_download_url: 'https://github.com/x/y/releases/download/t/ACMUSIC-DesktopLyric-Setup.exe' },
+    { name: 'ACMUSIC-DesktopLyric-app.asar', size: 123, browser_download_url: 'https://github.com/x/y/releases/download/t/ACMUSIC-DesktopLyric-app.asar' },
+    { name: 'ACMUSIC-DesktopLyric-app.json', size: 45, browser_download_url: 'https://github.com/x/y/releases/download/t/ACMUSIC-DesktopLyric-app.json' },
+  ],
+})], '0.2.0')
+assert.strictEqual(appInfo.versionText, '0.5.1')
+assert.strictEqual(appInfo.app.size, 123)
+assert.ok(appInfo.appMeta.url.endsWith('/ACMUSIC-DesktopLyric-app.json'))
+
 const hash = 'a'.repeat(64)
 assert.strictEqual(
   expectedHash('junk\n' + hash + '  ACMUSIC-DesktopLyric-Setup.exe\n', 'ACMUSIC-DesktopLyric-Setup.exe'),

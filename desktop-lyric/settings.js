@@ -387,7 +387,7 @@ function updateStatusText(s) {
   if (s.status === 'checking') return '正在检查更新…'
   if (s.status === 'uptodate') return '已是最新版本'
   if (s.status === 'available') return `发现新版本 v${s.latest.versionText}`
-  if (s.status === 'downloading') return `正在下载更新 ${s.progress ? s.progress.percent + '%' : ''}`
+  if (s.status === 'downloading') return `${s.updateMode === 'app' ? '正在下载增量更新' : '正在下载更新'} ${s.progress ? s.progress.percent + '%' : ''}`
   if (s.status === 'ready') return '下载完成，准备安装…'
   if (s.status === 'installing') return '正在安装，应用即将重启…'
   if (s.status === 'error') return '更新失败：' + (s.error || '网络不可达')
@@ -426,7 +426,8 @@ function renderUpdate(s) {
 
   const installBtn = $('btn-install-update')
   if (installBtn) {
-    const canInstall = !!(s && s.latest && s.latest.setup && s.supported && !s.portable &&
+    const hasUpdateSource = !!(s && s.latest && (s.latest.setup || s.latest.app))
+    const canInstall = !!(s && hasUpdateSource && s.supported && !s.portable &&
       ['available', 'ready', 'error'].indexOf(s.status) >= 0)
     installBtn.hidden = !canInstall
     installBtn.disabled = busy
@@ -438,9 +439,13 @@ function renderUpdate(s) {
 
   const hint = $('update-hint')
   if (hint) {
-    if (s && s.latest && !s.latest.setup) hint.textContent = '该版本只提供绿色包，请打开发布页下载。'
+    if (s && s.latest && !s.latest.setup && !s.latest.app) hint.textContent = '该版本只提供绿色包，请打开发布页下载。'
     else if (s && s.portable) hint.textContent = '绿色版不支持自动安装：点「打开发布页」下载新版 zip，解压覆盖即可。'
     else if (s && s.status === 'error') hint.textContent = '不影响使用，稍后会自动重试。'
+    else if (s && s.updateMode === 'app' && ['downloading', 'ready'].indexOf(s.status) >= 0) {
+      const mb = s.latest && s.latest.app && s.latest.app.size ? (s.latest.app.size / 1024 / 1024).toFixed(1) : '1'
+      hint.textContent = `增量更新：只下载约 ${mb} MB 应用代码，安装后自动重启。`
+    }
     else if (s && s.latest) hint.textContent = `当前 v${s.currentVersion} → 最新 v${s.latest.versionText}`
     else hint.textContent = ''
   }

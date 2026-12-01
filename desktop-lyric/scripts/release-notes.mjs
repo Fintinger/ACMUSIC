@@ -39,8 +39,32 @@ const template = fs.readFileSync(templatePath, 'utf8').replace(/^\uFEFF/, '').tr
 const notes = `# ACMUSIC 桌面歌词 v${version}\n\n${section}\n\n---\n\n${template}\n`
 fs.writeFileSync(path.join(appDir, 'release-notes.md'), notes)
 
-// SHA-256 清单：zip 是网页下载口，Setup.exe 是自动更新口，两个都要
-const files = ['ACMUSIC-DesktopLyric.zip', 'ACMUSIC-DesktopLyric-Setup.exe']
+// 增量更新产物：把 app.asar 单独拷出来，并记录它兼容的 Electron 版本。
+// updater 只有在运行时 Electron 版本一致时才走增量，否则回落完整 Setup。
+const appAsarName = 'ACMUSIC-DesktopLyric-app.asar'
+const appMetaName = 'ACMUSIC-DesktopLyric-app.json'
+const appAsarSrc = path.join(appDir, 'release', 'ACMUSIC-DesktopLyric', 'resources', 'app.asar')
+if (!fs.existsSync(appAsarSrc)) fail('缺少 release/ACMUSIC-DesktopLyric/resources/app.asar（先跑 package）')
+const appAsarPath = path.join(appDir, 'release', appAsarName)
+fs.copyFileSync(appAsarSrc, appAsarPath)
+if (!fs.statSync(appAsarPath).size) fail('增量 app.asar 是 0 字节')
+
+const electronPkgPath = path.join(appDir, 'node_modules', 'electron', 'package.json')
+if (!fs.existsSync(electronPkgPath)) fail('缺少 node_modules/electron/package.json')
+const electronVersion = String(JSON.parse(fs.readFileSync(electronPkgPath, 'utf8')).version || '')
+if (!/^\d+\.\d+\.\d+/.test(electronVersion)) fail('拿不到 Electron 版本')
+const appHash = crypto.createHash('sha256').update(fs.readFileSync(appAsarPath)).digest('hex')
+const appMeta = {
+  version,
+  electron: electronVersion,
+  asar: appAsarName,
+  sha256: appHash,
+  size: fs.statSync(appAsarPath).size,
+}
+fs.writeFileSync(path.join(appDir, 'release', appMetaName), JSON.stringify(appMeta, null, 2) + '\n')
+
+// SHA-256 清单：zip 是网页下载口，Setup.exe 是自动更新口，app.asar 是增量更新口
+const files = ['ACMUSIC-DesktopLyric.zip', 'ACMUSIC-DesktopLyric-Setup.exe', appAsarName]
 const lines = []
 for (const name of files) {
   const p = path.join(appDir, 'release', name)
@@ -53,4 +77,5 @@ for (const name of files) {
 fs.writeFileSync(path.join(appDir, 'release', 'SHA256SUMS.txt'), lines.join('\n') + '\n')
 
 console.log('[notes] release-notes.md')
+console.log(`[notes] release/${appAsarName}（${(appMeta.size / 1024).toFixed(0)} KB，Electron ${electronVersion}）`)
 console.log('[notes] release/SHA256SUMS.txt')

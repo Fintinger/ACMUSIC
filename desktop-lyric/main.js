@@ -953,12 +953,17 @@ function prepareInstall() {
   quitting = true
   try { if (tray) tray.destroy() } catch (e) { /* ignore */ }
   flushSettings()
-  setTimeout(() => app.quit(), 800)
+  // 给增量更新的 PowerShell helper 留足启动时间；它要等本进程退出后才能替换 app.asar。
+  // 用 exit 而不是 quit：更新路径上不跑窗口关闭确认，确保 helper 不会永远等 PID。
+  setTimeout(() => app.exit(0), 3000)
 }
 
 function initUpdater() {
   updater = createUpdater({
     currentVersion: app.getVersion(),
+    runtimeVersion: process.versions.electron,
+    resourcesPath: process.resourcesPath,
+    execPath: process.execPath,
     log: flog,
     onState: pushUpdateState,
     onAvailable: notifyUpdate,
