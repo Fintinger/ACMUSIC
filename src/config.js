@@ -24,6 +24,8 @@ export default {
         // 固定产物名 + releases/latest/download → 每次发版都不用改这里。
         // 由 .github/workflows/desktop-lyric-release.yml 在打 desktop-lyric-v* 标签时上传。
         downloadUrl: 'https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric.zip',
+        // 安装版（Inno Setup，支持自动更新）；0.2.0 起随 Release 一起挂
+        installerUrl: 'https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric-Setup.exe',
         // 本地 WebSocket 端口，必须和 desktop-lyric/main.js 的 PORT 一致
         port: 3721
     },

@@ -26,10 +26,11 @@
             <h3>本机组件</h3>
           </header>
           <p class="method-desc">透明、置顶、鼠标穿透、锁定、托盘、播放器样式；只支持 Windows 10 1809+。</p>
-          <p class="method-note">绿色 zip，解压即用，不需要 Node</p>
-          <a class="method-btn is-primary" :href="downloadUrl" target="_blank" rel="noopener noreferrer">
-            <BaseIcon name="download" :size="15"/> 下载组件
+          <p class="method-note">安装版支持自动更新；也可用绿色 zip，解压即用</p>
+          <a class="method-btn is-primary" :href="installerUrl" target="_blank" rel="noopener noreferrer">
+            <BaseIcon name="download" :size="15"/> 下载安装版
           </a>
+          <a class="method-zip" :href="downloadUrl" target="_blank" rel="noopener noreferrer">绿色版 zip</a>
         </section>
 
         <section class="method">
@@ -47,8 +48,8 @@
         <h4 class="sec-title">组件装好后，三步</h4>
         <ol class="dlg-steps">
           <li>
-            <b>解压并运行</b>
-            <span>把 zip 解压到任意目录，双击 <code>ACMUSIC桌面歌词.exe</code>，托盘出现图标。</span>
+            <b>安装并运行</b>
+            <span>安装版双击按提示装完自动启动；绿色版解压到任意目录，双击 <code>ACMUSIC桌面歌词.exe</code>，托盘出现图标。</span>
           </li>
           <li>
             <b>配对</b>
@@ -88,8 +89,9 @@
     <span slot="footer" class="dlg-footer">
       <button type="button" class="dlg-pip" @click="usePip">不想装？用浏览器置顶窗</button>
       <span class="dlg-tip">也可以在 <a :href="repoUrl" target="_blank" rel="noopener noreferrer">仓库</a> 里自己打包</span>
-      <a class="dlg-download" :href="downloadUrl" target="_blank" rel="noopener noreferrer">
-        <BaseIcon name="download" :size="16"/> 下载组件
+      <a class="dlg-zip" :href="downloadUrl" target="_blank" rel="noopener noreferrer">绿色版 zip</a>
+      <a class="dlg-download" :href="installerUrl" target="_blank" rel="noopener noreferrer">
+        <BaseIcon name="download" :size="16"/> 下载安装版
       </a>
     </span>
   </el-dialog>
@@ -127,6 +129,9 @@ export default {
   computed: {
     downloadUrl() {
       return (config.desktopLyric && config.desktopLyric.downloadUrl) || ''
+    },
+    installerUrl() {
+      return (config.desktopLyric && config.desktopLyric.installerUrl) || ''
     },
     repoUrl() {
       return (config.site && config.site.repo) || ''
@@ -329,6 +334,16 @@ export default {
     }
   }
 
+  .method-zip {
+    display: block;
+    margin-top: 8px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--c-accent-text, var(--c-accent, #8685ef));
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
   .badge {
     display: inline-block;
     padding: 1px 6px;
@@ -511,6 +526,15 @@ export default {
   transition: filter 140ms ease;
 
   &:hover { filter: brightness(1.08); color: #fff; }
+}
+
+.dlg-zip {
+  font-size: 12px;
+  color: var(--c-accent-text, var(--c-accent, #8685ef));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+
+  &:hover { filter: brightness(1.1); }
 }
 
 @media (max-width: 560px) {

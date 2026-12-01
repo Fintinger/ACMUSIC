@@ -4612,6 +4612,30 @@ etease-music-assistant SKILL.md，挑出三条可用做法：结构化画像、�
 - 绿色版没有安装器/unins000，更新只提示不覆盖；是否把网页下载入口改到安装版是另一个决定（本次未动 `src/config.js`）。
 - `settings.json` 新增 `update.lastCheckAt / lastNotifiedVersion`；老配置按 `loadSettings` 的默认值合并，无迁移问题。
 
+### 2026-12-01 — 桌面歌词引导优先安装版 + 桌面端 CI 用 npm ci（v1.11.2）
+
+### 修改内容
+
+- `src/config.js` 新增 `desktopLyric.installerUrl`（`releases/latest/download/ACMUSIC-DesktopLyric-Setup.exe`）。
+- `DesktopLyricGuide.vue`：本机组件卡片主按钮改为「下载安装版」，绿色 zip 降为文字链接；步骤 1 文案覆盖安装版/绿色版；页脚同步两个下载入口。
+- `.github/workflows/desktop-lyric-release.yml` 的 Install 步骤 `npm install` → `npm ci`（`desktop-lyric/package-lock.json` 已入库）。
+- 版本 1.11.1 → 1.11.2，`CHANGELOG.md` 与 `src/data/changelog.generated.js` 同步。
+
+### 修改原因
+
+- 0.2.0 起安装版支持自动更新，但网页引导仍只给 zip，用户拿到的是不能自动更新的绿色版；主入口应优先安装版。
+- lock 已提交，CI 用 `npm ci` 更可复现。
+
+### 测试结果
+
+- `node scripts/build-changelog.mjs` ✅（17 个版本）
+- 待部署后验证：线上 app.js 含 1.11.2 与 `ACMUSIC-DesktopLyric-Setup.exe` 地址；引导弹窗两个入口链接正确。
+
+### 注意事项
+
+- 部署由 `push master` 的 `src/**` 路径过滤触发；`v1.11.2` tag 本身不触发部署。
+- 安装版仍无代码签名，SmartScreen 提示属预期。
+
 
 
 
