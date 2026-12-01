@@ -32,13 +32,17 @@ desktop-lyric（Electron 主进程）
 
 ### 1. 拿包
 
-`npm run package` 会在 `release/` 下产出两样东西：
+`npm run package` 产出免安装目录 + 绿色包，`npm run installer` 再产出安装器：
 
-- `ACMUSIC-DesktopLyric/` —— 文件夹，直接能跑
-- `ACMUSIC-DesktopLyric.zip` —— **发给别人用这个**（96 MB）
+- `ACMUSIC-DesktopLyric/` —— 文件夹，直接能跑（221 MB）
+- `ACMUSIC-DesktopLyric.zip` —— 绿色版，解压即用（96 MB）
+- `ACMUSIC-DesktopLyric-Setup.exe` —— 安装版（推荐，支持自动更新）
 
 把文件夹整体拷到仓库外面（比如 `D:\Apps\ACMUSIC-DesktopLyric\`），双击 `ACMUSIC桌面歌词.exe`。
 目标机器不需要 Node，也不需要装 VC++ 运行库。
+
+安装版按用户装到 `%LOCALAPPDATA%\Programs\ACMUSIC Desktop Lyric`，不弹 UAC；
+开始菜单/控制面板可以卸载，卸载不会删 `%APPDATA%\acmusic-desktop-lyric\` 里的设置和配对 token。
 
 ### 2. 起来之后
 
@@ -106,23 +110,30 @@ node demo-feed.mjs    # 另一个终端，推送《静夜思》演示歌词
 
 调样式：托盘右键 →「样式设置…」，或按 `Ctrl+Alt+S`，或点歌词窗悬浮工具栏里的齿轮。
 
-## 打包（免安装）
+## 打包（免安装 + 安装器）
 
 ```bash
 npm run package
 # → release/ACMUSIC-DesktopLyric/      （221 MB，解压即用）
 # → release/ACMUSIC-DesktopLyric.zip   （96 MB）
+
+npm run installer
+# → release/ACMUSIC-DesktopLyric-Setup.exe （Inno Setup 6；本地需装 ISCC 或设 ISCC_PATH）
+
+npm run notes
+# → release/SHA256SUMS.txt + release-notes.md（发版 CI 会把它们挂到 Release）
 ```
 
 没引 electron-builder：那要再下一个几十 MB 的工具链，而这个 app 的结构简单到
 「Electron 的 dist + 一份 app」本身就是完整包。
 
-**发版**：打一个 `desktop-lyric-v*` 标签推上去，`.github/workflows/desktop-lyric-release.yml`
-会在 windows runner 上打包并把 zip 挂到 Release。产物名固定，所以网页端的下载地址
-写死成 `releases/latest/download/ACMUSIC-DesktopLyric.zip`，每次发版都不用改代码。
+**发版**：先升 `desktop-lyric/package.json` 版本、补 `CHANGELOG.md` 段落，再打 `desktop-lyric-vX.Y.Z` 标签推上去。
+`.github/workflows/desktop-lyric-release.yml` 会在 windows runner 上：校验 tag 与版本一致 → 打包 zip →
+构建 Setup.exe → 生成 `release-notes.md`（CHANGELOG 段落 + 用法模板）和 `SHA256SUMS.txt` → 一起挂到 Release。
+zip 名字固定，网页端下载地址 `releases/latest/download/ACMUSIC-DesktopLyric.zip` 不用改。
 
 ```bash
-git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
+git tag desktop-lyric-v0.2.0 && git push origin desktop-lyric-v0.2.0
 ```
 
 | 优化 | 效果 |
@@ -133,6 +144,18 @@ git tag desktop-lyric-v0.1.0 && git push origin desktop-lyric-v0.1.0
 
 体积的大头改不动：`electron.exe` 172 MB、`icudtl.dat` 10 MB、`LICENSES.chromium.html` 9 MB。
 想再小只能换 Tauri（WebView2 复用系统运行时，个位数 MB），但那是另一套坑。
+
+## 安装版与自动更新
+
+安装版就是 Inno Setup 打的 `ACMUSIC-DesktopLyric-Setup.exe`：按用户安装、免 UAC，装完自动启动。之后：
+
+- 启动 10 秒后检查一次，之后每 6 小时一次；设置 ·「关于」页也可以手动检查；
+- 检查源是 GitHub Releases 里 `desktop-lyric-v*` 的版本（自己按版本号取最大，不依赖 `releases/latest`）；
+- 发现新版本：每个版本弹一次托盘气泡 + 托盘菜单多一项「发现新版本」，点开直接切到「关于」页的更新日志；
+- 下载安装包后按 `SHA256SUMS.txt` 校验，通过才静默安装（`/VERYSILENT`），装完由安装器的 `[Run]` 拉起新版本；
+- 绿色版（目录里没有 `unins000.exe`）不自动覆盖，只提示并给「打开发布页」按钮。
+
+更新日志来自 Release 正文：CI 从 `CHANGELOG.md` 抽当前版本段落，桌面端在「关于」页直接展示。
 
 ## 悬停行为
 

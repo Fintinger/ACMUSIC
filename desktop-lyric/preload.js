@@ -46,4 +46,13 @@ contextBridge.exposeInMainWorld('acdl', {
   refreshPairCode: () => ipcRenderer.invoke('refresh-pair-code'),
   clearPairings: () => ipcRenderer.invoke('clear-pairings'),
   copyPairCode: () => ipcRenderer.send('copy-pair-code'),
+
+  // 自动更新（设置面板「关于」页用）
+  getUpdateState: () => ipcRenderer.invoke('get-update-state'),
+  checkUpdate: () => ipcRenderer.invoke('check-update'),
+  downloadUpdate: () => ipcRenderer.invoke('download-update'),
+  installUpdate: () => ipcRenderer.invoke('install-update'),
+  openReleasePage: () => ipcRenderer.send('open-release-page'),
+  onUpdate: (cb) => ipcRenderer.on('update-state', (_e, s) => cb(s)),
+  onOpenUpdate: (cb) => ipcRenderer.on('open-update', () => cb()),
 })

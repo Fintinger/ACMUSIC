@@ -27,7 +27,7 @@ const zipPath = outDir + '.zip'
 
 /** 运行时真正需要的文件（README 顺手带一份，方便拿到包的人看） */
 const APP_FILES = [
-  'main.js', 'preload.js',
+  'main.js', 'preload.js', 'updater.js',
   'overlay.html', 'overlay.css', 'overlay.js',
   'settings.html', 'settings.css', 'settings.js',
   'package.json', 'README.md',

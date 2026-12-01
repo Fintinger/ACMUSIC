@@ -38,35 +38,53 @@ jobs:
       - name: Install
         run: npm install --no-audit --no-fund
 
-      - name: Package
+      # 更新器按 app.getVersion() 比版本；tag 和 package.json 漂移会静默坏掉，先卡死
+      - name: Check tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/desktop-lyric-v')
+        shell: pwsh
+        run: |
+          $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = $env:GITHUB_REF_NAME -replace '^desktop-lyric-v', ''
+          if ($ver -ne $tag) { throw "tag $tag 与 package.json $ver 不一致" }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Package (portable dir + zip)
         run: npm run package
+
+      - name: Build installer
+        run: npm run installer
+
+      - name: Generate release notes + checksums
+        run: npm run notes
 
       - name: Report size
         shell: pwsh
         run: |
-          $f = Get-Item release/ACMUSIC-DesktopLyric.zip
-          "{0}  {1} MB" -f $f.Name, [math]::Round($f.Length / 1MB, 1)
+          Get-ChildItem release/ACMUSIC-DesktopLyric.zip, release/ACMUSIC-DesktopLyric-Setup.exe |
+            ForEach-Object { "{0}  {1} MB" -f $_.Name, [math]::Round($_.Length / 1MB, 1) }
 
       - name: Upload artifact (manual runs)
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: ACMUSIC-DesktopLyric
-          path: desktop-lyric/release/ACMUSIC-DesktopLyric.zip
+          path: |
+            desktop-lyric/release/ACMUSIC-DesktopLyric.zip
+            desktop-lyric/release/ACMUSIC-DesktopLyric-Setup.exe
+            desktop-lyric/release/SHA256SUMS.txt
           retention-days: 14
 
       - name: Attach to release (tag pushes)
         if: startsWith(github.ref, 'refs/tags/desktop-lyric-v')
         uses: softprops/action-gh-release@v2
         with:
-          files: desktop-lyric/release/ACMUSIC-DesktopLyric.zip
+          files: |
+            desktop-lyric/release/ACMUSIC-DesktopLyric.zip
+            desktop-lyric/release/ACMUSIC-DesktopLyric-Setup.exe
+            desktop-lyric/release/SHA256SUMS.txt
           fail_on_unmatched_files: true
-          body: |
-            桌面歌词伴生窗：把歌词画成一条透明、置顶、可锁定成鼠标穿透的窗，
-            配合网页端的「桌面歌词」按钮使用（Windows 10 1809+ / 11）。
-
-            **用法**：下载 zip → 解压到任意目录 → 双击 `ACMUSIC桌面歌词.exe`，
-            托盘出现图标即可。目标机器不需要装 Node。
-
-            网页端在 头像菜单 →「桌面歌词」里有引导和状态检测；第一次连本地端口时
-            浏览器会问「是否允许访问本地网络」，选允许。
+          # 正文来自 CHANGELOG.md 当前版本段落 + RELEASE_TEMPLATE.md
+          body_path: desktop-lyric/release-notes.md

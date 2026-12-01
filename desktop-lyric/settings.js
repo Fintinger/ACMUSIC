@@ -24,6 +24,9 @@ let port = 3721
 let appVersion = ''
 let pairCode = ''
 let pairedCount = 0
+let updateState = null
+/** 用户点了「下载并安装」：下载完成后自动进入静默安装 */
+let autoInstall = false
 
 const LAYOUT_TABS = ['text', 'cover', 'hud', 'disc']
 
@@ -222,6 +225,81 @@ function push(patch) {
   if (window.acdl) window.acdl.updateStyle(patch)
 }
 
+/* ---------------- 更新 ---------------- */
+
+function updateStatusText(s) {
+  if (!s) return '尚未检查'
+  if (s.status === 'checking') return '正在检查更新…'
+  if (s.status === 'uptodate') return '已是最新版本'
+  if (s.status === 'available') return `发现新版本 v${s.latest.versionText}`
+  if (s.status === 'downloading') return `正在下载更新 ${s.progress ? s.progress.percent + '%' : ''}`
+  if (s.status === 'ready') return '下载完成，准备安装…'
+  if (s.status === 'installing') return '正在安装，应用即将重启…'
+  if (s.status === 'error') return '更新失败：' + (s.error || '网络不可达')
+  return '尚未检查'
+}
+
+function renderUpdate(s) {
+  updateState = s
+  const statusEl = $('v-update-status')
+  if (!statusEl) return
+  statusEl.textContent = updateStatusText(s)
+
+  const hasLatest = !!(s && s.latest)
+  const busy = !!(s && ['downloading', 'installing', 'checking'].indexOf(s.status) >= 0)
+  const downloading = !!(s && (s.status === 'downloading' || s.status === 'ready') && s.progress)
+
+  const notes = $('update-notes')
+  if (notes) {
+    const showNotes = hasLatest && ['available', 'downloading', 'ready', 'installing'].indexOf(s.status) >= 0
+    notes.hidden = !showNotes
+    notes.textContent = showNotes ? (s.latest.notes || '（该版本没有文字说明）') : ''
+  }
+
+  const prog = $('update-progress')
+  if (prog) prog.hidden = !downloading
+  const bar = $('update-bar')
+  if (bar) bar.style.width = (s && s.progress ? s.progress.percent : 0) + '%'
+  const pct = $('update-percent')
+  if (pct) pct.textContent = (s && s.progress ? s.progress.percent : 0) + '%'
+
+  const checkBtn = $('btn-check-update')
+  if (checkBtn) {
+    checkBtn.hidden = !!(s && ['downloading', 'installing'].indexOf(s.status) >= 0)
+    checkBtn.disabled = !!(s && s.status === 'checking')
+  }
+
+  const installBtn = $('btn-install-update')
+  if (installBtn) {
+    const canInstall = !!(s && s.latest && s.latest.setup && s.supported && !s.portable &&
+      ['available', 'ready', 'error'].indexOf(s.status) >= 0)
+    installBtn.hidden = !canInstall
+    installBtn.disabled = busy
+    installBtn.textContent = s && s.status === 'ready' ? '安装并重启' : '下载并安装'
+  }
+
+  const openBtn = $('btn-open-release')
+  if (openBtn) openBtn.hidden = !hasLatest
+
+  const hint = $('update-hint')
+  if (hint) {
+    if (s && s.latest && !s.latest.setup) hint.textContent = '该版本只提供绿色包，请打开发布页下载。'
+    else if (s && s.portable) hint.textContent = '绿色版不支持自动安装：点「打开发布页」下载新版 zip，解压覆盖即可。'
+    else if (s && s.status === 'error') hint.textContent = '不影响使用，稍后会自动重试。'
+    else if (s && s.latest) hint.textContent = `当前 v${s.currentVersion} → 最新 v${s.latest.versionText}`
+    else hint.textContent = ''
+  }
+
+  // 下载完成后自动安装：只有本次点过「下载并安装」才自动，避免打开面板就突然重启
+  if (s && s.status === 'ready' && autoInstall) {
+    autoInstall = false
+    setTimeout(() => {
+      if (window.acdl && updateState && updateState.status === 'ready') window.acdl.installUpdate()
+    }, 900)
+  }
+  if (s && ['error', 'uptodate'].indexOf(s.status) >= 0) autoInstall = false
+}
+
 /* ---------------- 绑定 ---------------- */
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -256,6 +334,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   const versionEl = $('v-version')
   if (versionEl) versionEl.textContent = appVersion || 'dev'
   bindTabs()
+
+  // 自动更新：初始状态 + 主进程推送 + 托盘「打开更新页」的跳转
+  try { renderUpdate(await window.acdl.getUpdateState()) } catch (e) { renderUpdate(null) }
+  window.acdl.onUpdate((s) => renderUpdate(s))
+  window.acdl.onOpenUpdate(() => applyTab('about'))
+  const checkBtn = $('btn-check-update')
+  if (checkBtn) checkBtn.addEventListener('click', () => { if (window.acdl) window.acdl.checkUpdate() })
+  const installBtn = $('btn-install-update')
+  if (installBtn) {
+    installBtn.addEventListener('click', () => {
+      if (!window.acdl) return
+      if (updateState && updateState.status === 'ready') {
+        window.acdl.installUpdate()
+      } else {
+        autoInstall = true
+        window.acdl.downloadUpdate()
+      }
+    })
+  }
+  const openBtn = $('btn-open-release')
+  if (openBtn) openBtn.addEventListener('click', () => { if (window.acdl) window.acdl.openReleasePage() })
 
   // 系统字体：主进程枚举一次并缓存，这里只负责填 datalist（可搜索 + 可手打）
   try {

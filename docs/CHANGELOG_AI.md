@@ -4578,6 +4578,38 @@ etease-music-assistant SKILL.md，挑出三条可用做法：结构化画像、�
 
 - 如果仍然偏重，可以把 `font-weight` 再降到 400（普通字重），只需改 `.play-all-combo` 一处。
 
+### 2026-12-01 — 桌面歌词：安装器 + 自动更新 + 版本日志（desktop-lyric 0.2.0）
+
+### 修改内容
+
+- 安装器：新增 `desktop-lyric/installer/ACMusicDesktopLyric.iss`（Inno Setup 6），per-user 装到 `%LOCALAPPDATA%\Programs\ACMUSIC Desktop Lyric`，免 UAC；`[Run]` 在静默升级后自动拉起新版本。CI 在 `Package` 之后 `choco install innosetup` + `npm run installer`，产物固定 `ACMUSIC-DesktopLyric-Setup.exe`。
+- 自动更新：新增 `desktop-lyric/updater.js`（零新依赖，不引 electron-builder/electron-updater）。只认 `desktop-lyric-v*` 且按版本号取最大（不依赖 `releases/latest`，避免以后主站 Release 抢 latest）；启动 10s 后检查、每 6h 一次、设置页可手动；发现新版本 → 托盘气泡（每版本一次）+ 托盘菜单项 + 设置「关于」页。
+- 更新日志：新增 `desktop-lyric/CHANGELOG.md`；CI 新增 `scripts/release-notes.mjs` 抽当前版本段落 + `RELEASE_TEMPLATE.md` → `release-notes.md`，用 `body_path` 挂 Release；桌面端读 `release.body` 在「关于」页展示。
+- 下载安装：先取 `SHA256SUMS.txt`（或资产 `digest`）校验，再 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` 静默安装；绿色版（无 `unins000.exe`）只提醒 + 打开发布页。
+- 发布流程：tag 仍为 `desktop-lyric-vX.Y.Z`；CI 增加 tag↔`package.json` 版本一致性断言；zip 名称/校验逻辑完全不动，Release 附件变为 zip + Setup.exe + SHA256SUMS.txt 三个。
+
+### 修改文件
+
+- `desktop-lyric/updater.js`（新增）
+- `desktop-lyric/installer/ACMusicDesktopLyric.iss`（新增）
+- `desktop-lyric/scripts/build-installer.mjs`、`release-notes.mjs`、`mock-release-server.mjs`、`test-updater.mjs`（新增）
+- `desktop-lyric/CHANGELOG.md`、`RELEASE_TEMPLATE.md`（新增）
+- `desktop-lyric/main.js`、`preload.js`、`settings.html`、`settings.css`、`settings.js`、`README.md`、`package.json`
+- `desktop-lyric/scripts/package-win.mjs`（`APP_FILES` 加 `updater.js`）
+- `.github/workflows/desktop-lyric-release.yml`
+
+### 测试结果
+
+- `node scripts/test-updater.mjs` ✅（版本比较、tag 过滤、draft/prerelease、缺安装器降级、SUMS 解析、下载域名白名单）
+- 本地 mock 更新源（`scripts/mock-release-server.mjs`）跑通 check → download → SHA-256 校验；安装步骤需 Inno 安装版，由 CI（workflow_dispatch）验证构建链路
+
+### 注意事项
+
+- 安装器未签名，SmartScreen 会提示未知发布者（与绿色包同现状），代码签名是后续独立议题。
+- 绿色版没有安装器/unins000，更新只提示不覆盖；是否把网页下载入口改到安装版是另一个决定（本次未动 `src/config.js`）。
+- `settings.json` 新增 `update.lastCheckAt / lastNotifiedVersion`；老配置按 `loadSettings` 的默认值合并，无迁移问题。
+
+
 
 
 

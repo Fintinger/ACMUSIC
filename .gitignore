@@ -43,6 +43,8 @@ edge-diag*/
 
 # 桌面歌词伴生窗打出来的绿色包（258MB，随时可重新生成）
 desktop-lyric/release/
+# 发版时由 scripts/release-notes.mjs 生成，CI 现场产出即可
+desktop-lyric/release-notes.md
 
 # Tauri 对照实验的编译产物
 desktop-lyric-tauri/src-tauri/target/

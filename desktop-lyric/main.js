@@ -19,6 +19,7 @@ const fs = require('fs')
 const http = require('http')
 const crypto = require('crypto')
 const { WebSocketServer } = require('ws')
+const { createUpdater } = require('./updater')
 
 const PORT = Number(process.env.ACDL_PORT || 3721)
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json')
@@ -142,6 +143,8 @@ const DEFAULTS = {
   // 网页配对：6 位配对码 + 已下发 token；每次启动换码，token 持久
   pairCode: '',
   pairedTokens: [],
+  // 自动更新的本地状态：上次检查时间 + 已经气泡提醒过的版本
+  update: { lastCheckAt: 0, lastNotifiedVersion: '' },
 }
 
 /**
@@ -196,6 +199,10 @@ let tray = null
 let wss = null
 let httpServer = null
 let quitting = false
+let updater = null
+let updateState = null
+/** 设置窗还没加载完时，先把「打开更新页」记下来，ready-to-show 后再发 */
+let pendingOpenUpdate = false
 /** 光标是否停在歌词窗上（主进程轮询维护） */
 let hovering = false
 let cursorBroken = false
@@ -524,19 +531,31 @@ function loadSettings() {
     pairedTokens: Array.isArray(saved.pairedTokens)
       ? saved.pairedTokens.filter((t) => typeof t === 'string' && t.length > 20)
       : [],
+    update: {
+      lastCheckAt: Number(saved.update && saved.update.lastCheckAt) || 0,
+      lastNotifiedVersion: typeof (saved.update && saved.update.lastNotifiedVersion) === 'string'
+        ? saved.update.lastNotifiedVersion
+        : '',
+    },
   }
   flog('pair code ' + settings.pairCode)
 }
 
 let saveTimer = null
+
+/** 立即落盘：安装更新前必须用这个，不能等 300ms 防抖 */
+function flushSettings() {
+  clearTimeout(saveTimer)
+  saveTimer = null
+  try {
+    fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true })
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2))
+  } catch (e) { /* 存不下就算了，不影响显示 */ }
+}
+
 function saveSettings() {
   clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => {
-    try {
-      fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true })
-      fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2))
-    } catch (e) { /* 存不下就算了，不影响显示 */ }
-  }, 300)
+  saveTimer = setTimeout(flushSettings, 300)
 }
 
 
@@ -847,6 +866,70 @@ function pushStatus() {
   updateTrayMenu()
 }
 
+/* ------------------------------------------------------------------ 更新 */
+
+/** 更新状态变化：推给设置面板、落「上次检查时间」、刷新托盘 */
+function pushUpdateState(s) {
+  updateState = s
+  if (s && s.checkedAt && s.checkedAt > (settings.update.lastCheckAt || 0)) {
+    settings.update.lastCheckAt = s.checkedAt
+    saveSettings()
+  }
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('update-state', s)
+  updateTrayMenu()
+}
+
+/** 发现新版本：每个版本只弹一次托盘气泡，之后靠托盘菜单项/设置页 */
+function notifyUpdate(latest) {
+  if (!latest) return
+  if (settings.update.lastNotifiedVersion === latest.versionText) return
+  settings.update.lastNotifiedVersion = latest.versionText
+  saveSettings()
+  flog('update available', latest.versionText)
+  if (tray) {
+    try {
+      tray.displayBalloon({
+        title: 'ACMUSIC 桌面歌词',
+        content: `发现新版本 v${latest.versionText}，点击查看更新`,
+        iconType: 'info',
+      })
+    } catch (e) { flog('balloon failed', (e && e.message) || String(e)) }
+  }
+  updateTrayMenu()
+}
+
+/** 打开设置面板并切到「关于」页（更新日志就在那） */
+function openUpdateTab() {
+  const created = openSettingsWindow()
+  if (created) {
+    // ready-to-show 可能晚于这次调用，先记下来
+    pendingOpenUpdate = true
+  } else if (settingsWin && !settingsWin.isDestroyed()) {
+    settingsWin.webContents.send('open-update')
+  }
+}
+
+/** 安装前：停掉托盘、把设置落盘、退出主进程，交给 Inno 覆盖安装 */
+function prepareInstall() {
+  quitting = true
+  try { if (tray) tray.destroy() } catch (e) { /* ignore */ }
+  flushSettings()
+  setTimeout(() => app.quit(), 800)
+}
+
+function initUpdater() {
+  updater = createUpdater({
+    currentVersion: app.getVersion(),
+    log: flog,
+    onState: pushUpdateState,
+    onAvailable: notifyUpdate,
+    onBeforeInstall: prepareInstall,
+    // 启动 10 秒后再查：先让歌词窗/托盘就位，别抢首屏
+    startupDelay: 10000,
+  })
+  updater.start()
+}
+
 /* ------------------------------------------------------------------ WS 桥 */
 
 function startBridge() {
@@ -1104,6 +1187,15 @@ function updateTrayMenu() {
       },
     },
     { type: 'separator' },
+    ...(updateState && updateState.latest &&
+      ['available', 'ready', 'downloading', 'installing'].indexOf(updateState.status) >= 0
+      ? [{
+          label: updateState.status === 'ready'
+            ? `新版本 v${updateState.latest.versionText} 已下载（点击安装）`
+            : `发现新版本 v${updateState.latest.versionText}（点击查看）`,
+          click: () => openUpdateTab(),
+        }, { type: 'separator' }]
+      : []),
     {
       label: '设置…',
       accelerator: activeShortcuts.settings || undefined,
@@ -1126,7 +1218,7 @@ function openSettingsWindow() {
   if (settingsWin && !settingsWin.isDestroyed()) {
     settingsWin.show()
     settingsWin.focus()
-    return
+    return false
   }
   const { workArea } = screen.getPrimaryDisplay()
   const width = 560
@@ -1161,6 +1253,11 @@ function openSettingsWindow() {
     settingsWin.show()
     applyZOrder()
     pushOffset()
+    if (updater) pushUpdateState(updater.getState())
+    if (pendingOpenUpdate) {
+      pendingOpenUpdate = false
+      settingsWin.webContents.send('open-update')
+    }
   })
   // 关闭设置窗 = 隐藏到托盘；只有托盘「退出」才真正退出
   settingsWin.on('close', (e) => {
@@ -1170,6 +1267,7 @@ function openSettingsWindow() {
     }
   })
   settingsWin.on('closed', () => { settingsWin = null })
+  return true
 }
 
 function hideSettingsWindow() {
@@ -1182,6 +1280,8 @@ function createTray() {
   tray = new Tray(icon ? icon : require('electron').nativeImage.createEmpty())
   tray.setIgnoreDoubleClickEvents(true)
   updateTrayMenu()
+  // Windows：托盘气泡点一下直接切到「关于」页
+  tray.on('balloon-click', () => openUpdateTab())
   tray.on('click', () => {
     if (!win || win.isDestroyed()) return
     win.isVisible() ? win.hide() : win.showInactive()
@@ -1366,6 +1466,18 @@ ipcMain.on('close-settings', () => {
   hideSettingsWindow()
 })
 
+/* ------------------------------------------------------------------ 更新 IPC */
+
+ipcMain.handle('get-update-state', () => (updater ? updater.getState() : null))
+ipcMain.handle('check-update', () => (updater ? updater.check(true) : null))
+ipcMain.handle('download-update', () => (updater ? updater.download() : null))
+ipcMain.handle('install-update', () => (updater ? updater.install() : null))
+ipcMain.on('open-release-page', () => {
+  const latest = updateState && updateState.latest
+  const url = (latest && latest.releaseUrl) || 'https://github.com/Fintinger/ACMUSIC/releases'
+  shell.openExternal(url)
+})
+
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
@@ -1380,6 +1492,7 @@ if (!gotLock) {
     createWindow()
     startBridge()
     createTray()
+    initUpdater()
     applyAutoStart()
     registerShortcuts()
     // 注册失败时托盘菜单里会显示提示，角标也会退化成"从托盘解锁"

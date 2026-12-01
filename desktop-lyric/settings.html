@@ -345,6 +345,22 @@
       <section class="about" data-for="about">
         <div class="about-title">ACMUSIC 桌面歌词</div>
         <div class="about-version">v<span id="v-version">0.0.0</span></div>
+        <div class="update">
+          <div class="update-head">
+            <span id="v-update-status">尚未检查</span>
+            <button id="btn-check-update" class="ghost" type="button">检查更新</button>
+          </div>
+          <div class="update-progress" id="update-progress" hidden>
+            <div class="update-bar"><i id="update-bar"></i></div>
+            <span id="update-percent">0%</span>
+          </div>
+          <pre class="update-notes" id="update-notes" hidden></pre>
+          <div class="update-actions">
+            <button id="btn-install-update" class="primary" type="button" hidden>下载并安装</button>
+            <button id="btn-open-release" class="ghost" type="button" hidden>打开发布页</button>
+          </div>
+          <p class="sub" id="update-hint"></p>
+        </div>
         <p class="sub">网易云音乐第三方客户端的桌面歌词组件。</p>
         <button id="btn-open-readme" class="ghost" type="button">打开项目说明</button>
       </section>
