@@ -4607,7 +4607,7 @@ etease-music-assistant SKILL.md，挑出三条可用做法：结构化画像、�
 
 ### 注意事项
 
-- 安装器未签名，SmartScreen 会提示未知发布者（与绿色包同现状），代码签名是后续独立议题。
+- 安装器未签名，SmartScreen 会提示未知发布者（与绿色包同现状）。2026-12-01 决定不做代码签名：OV/EV 首下同样会警告（EV 已不再免警告），签名成本与收益不匹配；发布流程、自动更新的 SHA-256 校验均不依赖签名。
 - 绿色版没有安装器/unins000，更新只提示不覆盖；是否把网页下载入口改到安装版是另一个决定（本次未动 `src/config.js`）。
 - `settings.json` 新增 `update.lastCheckAt / lastNotifiedVersion`；老配置按 `loadSettings` 的默认值合并，无迁移问题。
 
