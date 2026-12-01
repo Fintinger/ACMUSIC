@@ -32,12 +32,28 @@ if (!fs.existsSync(path.join(srcDir, 'ACMUSIC桌面歌词.exe'))) {
 
 const candidates = [
   process.env.ISCC_PATH,
+  // winget 未提权安装时落在用户目录（Inno 6.7 实测路径）
+  process.env.LOCALAPPDATA
+    ? path.join(process.env.LOCALAPPDATA, 'Programs', 'Inno Setup 6', 'ISCC.exe')
+    : '',
   'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe',
   'C:\\Program Files\\Inno Setup 6\\ISCC.exe',
 ].filter(Boolean)
-const iscc = candidates.find((p) => fs.existsSync(p))
+
+function findIscc() {
+  for (const p of candidates) if (fs.existsSync(p)) return p
+  // 最后兜底：PATH 里有 ISCC（官方安装器会加，winget 用户安装不一定）
+  const probe = spawnSync('where.exe', ['ISCC.exe'], { encoding: 'utf8' })
+  if (probe.status === 0) {
+    const first = String(probe.stdout || '').split(/\r?\n/).map((s) => s.trim()).find(Boolean)
+    if (first && fs.existsSync(first)) return first
+  }
+  return ''
+}
+
+const iscc = findIscc()
 if (!iscc) {
-  fail('找不到 ISCC.exe（Inno Setup 6）。本地装 Inno Setup 6 或设 ISCC_PATH；CI 用 choco install innosetup')
+  fail('找不到 ISCC.exe（Inno Setup 6）。本地装 Inno Setup 6（winget 可能装到 %LOCALAPPDATA%\\Programs\\Inno Setup 6）或设 ISCC_PATH；CI 用 choco install innosetup')
 }
 
 fs.mkdirSync(releaseDir, { recursive: true })
