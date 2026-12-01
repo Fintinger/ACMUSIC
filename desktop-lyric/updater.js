@@ -242,11 +242,13 @@ function createUpdater(opts = {}) {
     emit()
     try {
       const headers = {}
-      if (etag) headers['If-None-Match'] = etag
+      // 手动检查不走 ETag：用户点「检查更新」就该拿一次完整列表，不能被 304 缓存糊弄
+      if (etag && !manual) headers['If-None-Match'] = etag
       const res = await httpGet(RELEASES_URL, { headers })
       state.checkedAt = Date.now()
       if (res.status === 304) {
-        state.status = 'uptodate'
+        // 304 只代表列表没变，不代表没有新版本；沿用上次识别到的 latest
+        state.status = state.latest ? 'available' : 'uptodate'
         emit()
         return snapshot()
       }

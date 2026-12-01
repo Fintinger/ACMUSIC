@@ -1,6 +1,6 @@
 {
   "name": "acmusic-desktop-lyric",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "ACMUSIC 桌面歌词伴生小窗：透明 / 置顶 / 可锁定点透，通过本地 WebSocket 接收网页推送",
   "main": "main.js",
