@@ -3,10 +3,141 @@
 > 由 `scripts/build-devlog.mjs` 从 git 历史生成，**请勿手改**。
 > 重新生成：`yarn devlog`。阶段与意图的叙述见 `docs/DEVLOG.md`。
 
-共 194 个提交，时间跨度 2022-04-12 ~ 2026-11-16。
+共 322 个提交，时间跨度 2022-04-12 ~ 2026-12-01。
 
-## 2026-11（29 个提交）
+## 2026-12（8 个提交）
 
+- `3f03e6a` docs(desktop-lyric): 记录不做代码签名的决定
+- `2b06166` chore(desktop-lyric): 提交 package-lock 锁定依赖版本 　`desktop-lyric-v0.2.0`
+- `3138689` docs(desktop-lyric): 记录 0.2.0 自动更新全链路手工验收结果
+- `d350f44` fix(desktop-lyric): 兼容 winget per-user 安装的 Inno Setup（%LOCALAPPDATA%）
+- `68c783b` test(desktop-lyric): mock 更新源支持 --bad-hash 验证校验失败分支
+- `ebc0353` docs(desktop-lyric): 注明 0.1.0 需手动升级一次才能进自动更新
+- `c0b8f0b` perf(desktop-lyric): 下载进度节流 + Inno 脚本加 UTF-8 BOM，安装包存在性校验
+- `7547555` feat(desktop-lyric): Inno 安装器 + 自动更新 + CHANGELOG 驱动更新日志
+
+## 2026-11（149 个提交）
+
+- `e5b873f` fix(desktop-lyric): 用 Compress-Archive 生成真实 zip，空产物直接非零退出 　`desktop-lyric-v0.1.0`
+- `90a3361` chore(release): v1.11.1 desktop lyric 　`v1.11.1`
+- `6f1e3ce` merge: desktop-lyric (pairing, guide, settings)
+- `1aa192e` style(desktop-lyric): min-size pairing window, centered code, click-copy, inline refresh
+- `228ab39` feat(desktop-lyric): recommend native component; settings window shows pairing code only until connected
+- `6d05289` feat(desktop-lyric): pairing code flow, health/pair/token, guide redo, bottom-bar entry, CSP
+- `8d24bed` refactor(desktop-lyric): settings controls use number inputs and selects; keep fields/defaults/persistence
+- `16127c6` style(desktop-lyric): unify settings typography, add page/group headings; no functional change
+- `da19103` feat(desktop-lyric): settings window freely resizable, default fits nav/content, min 560x600, tab switch no resize
+- `5e50c7e` feat(desktop-lyric): 设置窗/托盘信息架构调整，聊天气泡/播放器命名，关闭隐藏到托盘
+- `3afc30c` feat(desktop-lyric): 右上角锁定按钮区分锁定/解锁两种图标
+- `ecb901d` fix(desktop-lyric): 唱片卡片只让歌词跟随字号，时间固定 9px
+- `7ce8f2c` fix(desktop-lyric): 唱片卡片歌词/时间跟随「通用 › 字号」缩放
+- `ac8de2a` style(desktop-lyric): 毛玻璃 preset 交换胶囊/卡片配色（数值不变）
+- `182f1e0` fix(desktop-lyric): 锁定只锁窗口位置，不再鼠标穿透/顶出“等待网页连接…”
+- `794eae9` fix(desktop-lyric): 唱片窗贴边（忽略固定宽度、去顶部 22px）、按钮铺满进度条+时间两端
+- `93a5942` feat(desktop-lyric): 卡片内边距、唱片 max 64、删掉挤爆的歌名/歌手、毛玻璃裁切壳、三角更圆
+- `379c6d0` feat(desktop-lyric): 唱片卡片只留歌词+进度+时间、标题/歌手移到唱片下、按钮左对齐、三角圆角
+- `7a3f971` feat(desktop-lyric): 唱片卡片收窄、620ms 滑入、药丸阴影改接缝、BPM 8拍
+- `0d18fee` feat(desktop-lyric): 唱片卡片滑动动画、经典 concise 化、按钮填充、毛玻璃裁切、删霓虹、加唱片大小
+- `8598cbb` feat(desktop-lyric): 唱片模式 5 点：预设样式、BPM 转速、歌词行、进度条 seek、去通用风格
+- `ea6e36f` fix(desktop-lyric): 修复唱片模式的缩放窗口、进度环、主色、拖动与掉线状态
+- `1df262a` fix(desktop-lyric): 能量条暂停时完全静止
+- `45dc0ad` feat(desktop-lyric): 背景统一到通用，封面气泡宽度/间距独立于整体宽度
+- `06b6c05` feat(desktop-lyric): 封面歌词可点击，跳转到该句并播放
+- `4cceee9` fix(desktop-lyric): 封面默认左对齐且头像固定；字号下限放宽到 0.4
+- `ac3d5a7` fix(desktop-lyric): 封面历史消息只淡歌词文字，头像/气泡保持原亮度
+- `ec7e09e` feat(desktop-lyric): 封面聊天记录支持 1–5 条、FLIP 动效，并恢复整体背景
+- `2d08598` feat(desktop-lyric): 封面模式改成聊天记录 + 打字机
+- `1937bb4` fix(desktop-lyric): 中文竖排的文字对齐改为纵向，并精简文案
+- `31c72cd` feat(desktop-lyric): 旋转模式加「中文竖排」选项
+- `d489349` fix(desktop-lyric): 旋转模式窗口贴合歌词块包围盒，固定宽度真正生效
+- `73c35e6` fix(desktop-lyric): 调整固定尺寸时保持歌词区域位置不动
+- `d18e265` fix(desktop-lyric): 旋转模式不再把背景"竖着排"，恢复成整体转角
+- `58595d6` fix(desktop-lyric): 旋转模式下固定尺寸改为对应窗口高度
+- `72e30ae` fix(desktop-lyric): 旋转模式下固定宽度不生效
+- `f4c77a3` fix(desktop-lyric): 「固定宽度」点了没反应
+- `e94ab73` feat(desktop-lyric): 宽度改成「跟随歌词 / 固定宽度」二选一
+- `a77ccb2` fix(desktop-lyric): 横向边距不生效 + 宽度跟随歌词开关无感
+- `97058a4` feat(desktop-lyric): 去掉独立竖排模式 / 旋转时边距生效
+- `320a103` fix(desktop-lyric): 竖排背景真正包住文字 + 英文不再逐字母竖排
+- `7c32a37` fix(desktop-lyric): 竖排/旋转时背景只包住文字，不再铺满整个（对角线）窗口
+- `ee94d6b` feat(desktop-lyric): 切换排布/行数/布局时保持窗口中心不动
+- `1183218` feat(desktop-lyric): 菜单绿点常驻 / 主色进通用 / 竖排行数生效 / 旋转不再裁字
+- `21d569f` style(desktop-lyric): 样式/通用加大提亮并加图标
+- `fc21e5e` style(desktop-lyric): 绿点只标四种布局，「通用」与「样式」同字号同字重
+- `44f8e2a` feat(desktop-lyric): 菜单改成两级结构，裁掉多余高度，操作按钮挪进通用
+- `72e5f91` fix(desktop-lyric): 在「通用」tab 改设置会被拽回当前布局 tab
+- `3028839` feat(desktop-lyric): 唱片卡片回到单列左对齐，左边让开唱片
+- `52b8f9e` feat(desktop-lyric): 唱片卡片改成左文右条（进度条挪到卡片右半边）
+- `a2e1b83` feat(desktop-lyric): 封面双气泡 + 唱片改用站点同款描边图标
+- `0096b98` feat(desktop-lyric): 配置按布局隔离 / 公用设置独立 tab / 逐字填充改成逐字点亮
+- `dc53282` feat(desktop-lyric): 唱片卡片深色收边 / 炫彩用封面取色 / 设置面板改左右两栏
+- `a880041` feat(desktop-lyric): 唱片模式按 music-player-concise 的动效重做
+- `7118ad9` feat(desktop-lyric): 唱片动效打磨（卡片弹跳 / 内容依次浮现 / 悬停按下反馈）
+- `cfdcc50` feat(desktop-lyric): 唱片两种状态 / 旋转不再被裁 / 逐字填充进度修正
+- `4f47f4c` feat(desktop-lyric): 面包片播放控制 / 聊天气泡 / 竖排与旋转 / 内边距 / 能量条不再上下跳
+- `526db46` fix(desktop-lyric): paintFill 引用了不存在的 spans，导致渲染循环第一帧就死掉
+- `d499ef9` fix(desktop-lyric): 工具栏点不动（被歌词层盖住）+ 悬停探测兜底 + ws 统计日志
+- `c2e2a2d` fix(desktop-lyric): 打包产物在 .agents 工作区里启动不了 + 启动日志
+- `408e46f` fix(desktop-lyric): 高度贴内容 + 逐字填充按字宽推进 + 四种风格真正区分
+- `65d6f1c` feat(desktop-lyric): 收紧边距 + 工具栏可直接开关锁定 + 填充改为独立开关
+- `798d28d` fix(desktop-lyric): 能量条与歌词左右边界对齐
+- `84ff961` feat(desktop-lyric): 9 条反馈一起改（宽度/能量条/唱片/背景/主色）
+- `8b55ede` fix(desktop-lyric): 宽度按当前行收窄 + 能量条进度线对齐
+- `e14e225` feat(desktop-lyric): B/D/F 三套无背景布局，面板里可随时切换
+- `2cd304c` docs: Tauri 对照实验（源码 + 实测的 Electron 侧数据）
+- `35e4152` feat(desktop-lyric): 宽度按整首定不再晃动 + 左对齐锚点 + 填充风格
+- `2f6b2bc` feat(desktop-lyric): 面板同层级、去说明、宽度自适应、四种风格
+- `abde3fc` fix(web): PiP 取词字段不对导致永远显示占位符
+- `14b1437` fix(web): 引导弹窗深色模式黑字 + PiP 由播放器直接喂进度
+- `847375c` fix(desktop-lyric): 文字颜色可调 + 锁定快捷键失效 + PiP 定格在占位符
+- `2736024` feat(play-all): 统一播放全部按钮，支持悬停加入播放列表
+- `76aca14` feat(web): 没装组件时的置顶歌词窗兜底（Document PiP）
+- `7b8e0b8` feat(desktop-lyric): 字体改为系统字体选择 + 窗口置顶三档 + 开机自启
+- `04acbc7` feat(desktop-lyric): 偏移同步到网页歌词面板 + CI 发版流水线
+- `e4c0d0c` feat(desktop-lyric): 歌词偏移 + 网页端下载引导
+- `660f4ae` perf(desktop-lyric): 裁语言包 + app.asar + 出 zip，258MB → 96MB
+- `60d3177` feat(desktop-lyric): 悬停淡出 + 多屏位置兜底 + 免安装打包
+- `57852a9` feat(desktop-lyric): 歌词窗改用 tool window，从 Alt+Tab 里消失
+- `1b375fe` feat(desktop-lyric): 样式面板（字号/字体/行数/对齐/背景/主色/投影）
+- `1505b5c` docs(desktop-lyric): 补充受限环境下启动的两个坑与 start:no-sandbox
+- `694f252` feat(desktop-lyric): 桌面歌词伴生小窗（透明置顶 + 本地 WS 桥）
+- `b4db083` style(player): 窄屏保持歌词与歌曲信息同行
+- `40e890e` docs: 修正 1.10.0 的日期为 2026-11-23
+- `7cf3257` feat(ai): 选歌接入结构化偏好画像，理由改为两层，OST 走专辑通道
+- `36aacdd` docs(changelog): 1.9.0 搜索条目去掉无版权标注
+- `2634851` fix(search): 搜索角标只保留原唱/翻唱，移除无版权
+- `ec95f16` feat(search): 补回无版权原唱并标注翻唱（3003 helper + nginx）
+- `2c33b11` fix(ai): 助手身份改为 ACMUSIC，不再自称网易云
+- `ba9189a` fix(ai): 同类请求不再反复推荐同一批歌
+- `ad1888b` docs: 更新日志合并为 1.8.0
+- `aebb074` feat(ai): AI 入口从悬浮球搬进搜索框
+- `65dec9e` feat(ai): 入口球吸附播放条 + 鼠标引力
+- `3afbb95` style(ai): 去掉对话窗顶部的「正在播放」卡片
+- `e4fc700` style(ai): 去掉扩散光晕，浅色主题下加浓玻璃球
+- `f18ddfa` style(ai): 入口改 Glass Orb 玻璃光球
+- `880f0bf` style(ai): 去掉环形光弧，按钮改玻璃质感，光晕改气态
+- `20a1ea8` feat(ai): 音乐驱动视觉系统 P1——BPM 呼吸、三层结构、状态机
+- `64c2757` style(ai): 按钮与聊天头像外圈加环形流光
+- `3709557` style(ai): 入口图标改实心双星，拆开做错相位动画
+- `67ad90f` feat(ai): 浮窗跟随播放状态，并能「照着这首来一张」
+- `5e563a2` feat(ai): 每日额度 200 次 + 站长白名单
+- `368d87c` fix(ai): 浮窗内统一 border-box，消除底部横向滚动条
+- `a24ddb6` chore(ai): 删除已迁移到浮窗的独立页面
+- `508b2f9` refactor(ai): AI 点歌从独立页面改成右下角浮窗
+- `e4354cc` feat(ai): 意图分流——闲聊不再换来一张歌单
+- `afe2d5f` fix(ai): 「已排除」不再采纳模型自己加戏的排除项
+- `58d71e3` feat(ai): 两阶段选歌、纠正转结构化排除项、红心画像软约束
+- `e897107` fix(ai): 堆词歌名按多种分隔符识别，并禁止纯场景词单独进关键词
+- `38c2632` chore(ai): 本地开发默认走线上 AI 服务
+- `6686a8b` chore(ai): 补 set-key 脚本，修正 systemd 里的 node 路径
+- `4341cc7` feat(ai): AI 点歌——一句话生成可播放歌单
+- `b78ba4f` feat(release): v1.7.0 屏蔽歌曲与歌手、黑名单管理页
+- `d7107c3` fix(user): 关注/粉丝不足 12 位时直接展示卡片，避免看不到关注状态
+- `8c71031` style(player): 红心与点赞数整体靠右对齐
+- `9d03082` feat(blacklist): 支持屏蔽歌曲与歌手，播放跳过并提供管理页
+- `8b163b7` docs(api): 新增音乐黑名单接口调研与屏蔽功能 UX 建议
+- `1b43310` feat(release): v1.6.0 歌单与播放队列、心动/FM 行为对齐、弹层配色 　`v1.6.0`
+- `5d20cd2` docs(devlog): 刷新提交清单至 bc4d5cd
 - `bc4d5cd` perf(user): 个人主页首屏拆骨架、去串行、按需取数
 - `34f427c` chore(release): v1.5.0 　`v1.5.0`
 - `6d81133` feat: 每日推荐风格筛选、全屏播放页改版、解灰预取
@@ -226,6 +357,8 @@
 ## 标签索引
 
 - `backup/mobile-pre-merge` → `1218a71`
+- `desktop-lyric-v0.1.0` → `e5b873f`
+- `desktop-lyric-v0.2.0` → `2b06166`
 - `stage/2026-08-player` → `7d946ab`
 - `stage/2026-09-cleanup` → `896e202`
 - `stage/2026-10-refactor` → `497a97c`
@@ -237,6 +370,7 @@
 - `v1.1-player-stability` → `9a96107`
 - `v1.1-ui-polish` → `91bc77c`
 - `v1.1.0` → `abf0e23`
+- `v1.11.1` → `90a3361`
 - `v1.2-player-stability` → `85fc820`
 - `v1.2.0` → `30b4f7c`
 - `v1.2.0-icon-system` → `883e896`
@@ -247,3 +381,4 @@
 - `v1.3.0-motion-design` → `a906439`
 - `v1.4.0` → `2df6663`
 - `v1.5.0` → `34f427c`
+- `v1.6.0` → `1b43310`
