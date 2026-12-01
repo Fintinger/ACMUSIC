@@ -3,10 +3,14 @@
 > 由 `scripts/build-devlog.mjs` 从 git 历史生成，**请勿手改**。
 > 重新生成：`yarn devlog`。阶段与意图的叙述见 `docs/DEVLOG.md`。
 
-共 322 个提交，时间跨度 2022-04-12 ~ 2026-12-01。
+共 326 个提交，时间跨度 2022-04-12 ~ 2026-12-01。
 
-## 2026-12（8 个提交）
+## 2026-12（12 个提交）
 
+- `680d596` chore(release): v1.11.2 　`v1.11.2`
+- `39b90ea` ci(desktop-lyric): 发版安装步骤改用 npm ci
+- `7c0bf94` feat(desktop-lyric): 网页引导优先提供安装版下载
+- `eaf5220` docs(devlog): 刷新提交清单至 3f03e6a，补 1.11.1 与桌面歌词版本线
 - `3f03e6a` docs(desktop-lyric): 记录不做代码签名的决定
 - `2b06166` chore(desktop-lyric): 提交 package-lock 锁定依赖版本 　`desktop-lyric-v0.2.0`
 - `3138689` docs(desktop-lyric): 记录 0.2.0 自动更新全链路手工验收结果
@@ -371,6 +375,7 @@
 - `v1.1-ui-polish` → `91bc77c`
 - `v1.1.0` → `abf0e23`
 - `v1.11.1` → `90a3361`
+- `v1.11.2` → `680d596`
 - `v1.2-player-stability` → `85fc820`
 - `v1.2.0` → `30b4f7c`
 - `v1.2.0-icon-system` → `883e896`
