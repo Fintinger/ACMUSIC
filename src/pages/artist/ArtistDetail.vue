@@ -57,6 +57,14 @@
       <div class="section-head">
         <h2>热门歌曲</h2>
         <div class="section-right">
+          <!-- 只搜当前歌手：带着关键词进入全部歌曲页，由该页按歌手 ID 精确过滤结果 -->
+          <form class="artist-song-search" role="search" @submit.prevent="searchArtistSongs">
+            <input v-model="songSearchKeyword" type="text" maxlength="100" autocomplete="off"
+                   placeholder="搜索该歌手的歌曲" aria-label="搜索该歌手的歌曲"/>
+            <button type="submit" title="搜索该歌手的歌曲" aria-label="搜索该歌手的歌曲">
+              <BaseIcon name="search" :size="15"/>
+            </button>
+          </form>
           <!-- 播放的是完整 top50（列表只展示前 5 首预览），与「全部」链接同一行 -->
           <PlayAllButton v-if="top50songs.length" :tracks="top50songs" size="xs"/>
           <!-- 热门只到 50 首（/artist/top/song 上限），全部歌曲走独立页分页 -->
@@ -163,6 +171,8 @@ export default {
       // 关注歌手（收藏歌手）状态
       followed: false,
       followPending: false,
+      // 热门歌曲区里的歌手内搜索关键词
+      songSearchKeyword: '',
     }
   },
   computed: {
@@ -214,6 +224,13 @@ export default {
     arClk(id) { this.$bus.$emit('arClk', id) },
     /** 跳到「该歌手全部歌曲」页（App.vue 里监听 arAsClk 做路由跳转） */
     arAsClk(id) { this.$bus.$emit('arAsClk', id) },
+    /** 带关键词跳到该歌手的全部歌曲页；空关键词则直接打开搜索框 */
+    searchArtistSongs() {
+      const keyword = this.songSearchKeyword.trim()
+      const query = {id: this.id}
+      if (keyword) query.keyword = keyword
+      this.$router.push({name: 'artistAllSongs', query})
+    },
     /** 跳到「该歌手全部专辑」页（App.vue 里监听 arAlClk 做路由跳转） */
     arAlClk(id) { this.$bus.$emit('arAlClk', id) },
     /** 跳到「该歌手全部 MV」页（App.vue 里监听 arAmClk 做路由跳转） */
@@ -402,6 +419,13 @@ export default {
   }
 }
 
+// 窄屏时搜索框换到整行，避免和播放全部 / 全部链接挤在一起
+@media (max-width: 720px) {
+  .ar-section .section-head { align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+  .ar-section .section-right { width: 100%; flex-wrap: wrap; gap: 10px; }
+  .ar-section .artist-song-search { flex: 1; width: auto; min-width: 150px; }
+}
+
 .ar-section {
   margin-bottom: 44px;
   .section-head {
@@ -410,9 +434,26 @@ export default {
       font-size: 20px; font-weight: 700; color: $font-black; margin: 0;
       display: flex; align-items: baseline; gap: 10px;
     }
-    // 右侧动作：播放全部 + 「全部 / 更多」链接
+    // 右侧动作：歌手内搜索 + 播放全部 + 「全部 / 更多」链接
     .section-right {
       display: flex; align-items: center; gap: 14px; flex-shrink: 0;
+    }
+    .artist-song-search {
+      display: flex; align-items: center; width: 210px; height: 32px; box-sizing: border-box;
+      border: 1px solid var(--c-border); border-radius: 16px;
+      background: var(--c-bg-elevated); overflow: hidden;
+      transition: border-color .2s;
+      &:focus-within { border-color: $color-main; }
+      input {
+        min-width: 0; flex: 1; height: 100%; padding: 0 4px 0 12px;
+        border: 0; outline: 0; background: transparent; color: $font-black-1;
+        font-family: inherit; font-size: 12px;
+      }
+      button {
+        width: 32px; height: 100%; display: inline-flex; align-items: center; justify-content: center;
+        flex-shrink: 0; border: 0; background: transparent; color: $font-black-2; cursor: pointer;
+        &:hover { color: $color-main-text; }
+      }
     }
     // 标题旁的统计（如「47 张」），弱化处理，不抢标题
     .section-count { font-size: 13px; font-weight: 400; font-style: normal; color: $font-black-2; }

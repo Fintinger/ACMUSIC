@@ -119,7 +119,7 @@ const router = new VueRouter({
             component: ArtistAllSongs,
             meta: {level: 2, title: '全部歌曲'},
             props($route) {
-                return {id: $route.query.id}
+                return {id: $route.query.id, keyword: $route.query.keyword}
             }
         },
         {
