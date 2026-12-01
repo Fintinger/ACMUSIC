@@ -9,6 +9,8 @@ import crypto from 'node:crypto'
  *   node scripts/mock-release-server.mjs --version 0.3.0 \
  *        --setup release/ACMUSIC-DesktopLyric-Setup.exe --port 3722
  *
+ * 可选 --bad-hash：故意下发错误的 SHA-256，用来验证「校验失败、拒绝安装」。
+ *
  * 另开终端：
  *   $env:ACDL_RELEASES_URL = "http://127.0.0.1:3722/releases"
  *   npm start
@@ -27,6 +29,7 @@ function arg(name, fallback) {
 const version = arg('version', '9.9.9')
 const setupFile = path.resolve(arg('setup', path.join('release', 'ACMUSIC-DesktopLyric-Setup.exe')))
 const port = Number(arg('port', '3722'))
+const badHash = args.indexOf('--bad-hash') >= 0
 
 if (!fs.existsSync(setupFile)) {
   console.error('[mock] 找不到安装包：' + setupFile)
@@ -35,7 +38,9 @@ if (!fs.existsSync(setupFile)) {
 }
 
 const setupBuf = fs.readFileSync(setupFile)
-const sha = crypto.createHash('sha256').update(setupBuf).digest('hex')
+const realSha = crypto.createHash('sha256').update(setupBuf).digest('hex')
+// --bad-hash 时故意给错，用来验证下载后的校验分支
+const sha = badHash ? '0'.repeat(64) : realSha
 const sums = `${sha}  ACMUSIC-DesktopLyric-Setup.exe\n`
 const base = `http://127.0.0.1:${port}`
 const notes = `## ${version}\n\n### 新增\n\n- 这是 mock 服务器返回的更新日志，用于验证「关于」页展示\n- 下载与校验走的也是本地假附件\n`
