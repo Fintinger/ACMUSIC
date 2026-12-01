@@ -4601,7 +4601,9 @@ etease-music-assistant SKILL.md，挑出三条可用做法：结构化画像、�
 ### 测试结果
 
 - `node scripts/test-updater.mjs` ✅（版本比较、tag 过滤、draft/prerelease、缺安装器降级、SUMS 解析、下载域名白名单）
-- 本地 mock 更新源（`scripts/mock-release-server.mjs`）跑通 check → download → SHA-256 校验；安装步骤需 Inno 安装版，由 CI（workflow_dispatch）验证构建链路
+- 本地 mock 更新源（`scripts/mock-release-server.mjs`）跑通 check → download → SHA-256 校验
+- 2026-12-01 手工全链路验收：本地构建 0.2.0 安装版 → mock 0.3.0 更新 → 检测 → 托盘气泡/托盘菜单/关于页三处提示 → 下载进度 → SHA-256 校验 → 静默安装 → 自动重启 → 关于页 v0.3.0、字号设置保留，全部通过；负向用例未手工跑（校验失败分支由代码与单测覆盖）
+- CI（workflow_dispatch）验证构建链路：zip 96.3 MB + Setup 69.2 MB + SHA256SUMS + notes 正常产出
 
 ### 注意事项
 
