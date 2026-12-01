@@ -134,7 +134,10 @@ const LAYOUT_DEFAULTS = (() => {
 })()
 
 function baseStyleFor(layout) {
-  return { ...DEFAULT_STYLE, ...(LAYOUT_DEFAULTS[layout] || {}) }
+  const base = { ...DEFAULT_STYLE, ...(LAYOUT_DEFAULTS[layout] || {}) }
+  // 默认值表里不存 layout；不补回去的话 reset 会把当前布局重置成 DEFAULT_STYLE 的 text
+  if (layout) base.layout = layout
+  return base
 }
 
 /** 老版本的字体 key → 实际字体族名 */
@@ -691,6 +694,10 @@ function createWindow() {
 
   win.on('moved', persistBounds)
   win.on('resized', persistBounds)
+  // 歌词窗显示/隐藏（托盘、快捷键、设置页开关、关闭按钮）统一回推状态，
+  // 让设置面板顶部的开关和托盘菜单保持实时同步
+  win.on('show', pushStatus)
+  win.on('hide', pushStatus)
 
   // 渲染层重载/崩溃恢复后要把缓存状态补回去，否则会一直停在「等待推送」
   win.webContents.on('did-finish-load', () => {
@@ -882,6 +889,7 @@ function pushTick() {
 function pushStatus() {
   const payload = {
     connected: !!publisher,
+    overlayVisible: !!(win && !win.isDestroyed() && win.isVisible()),
     locked: !!settings.locked,
     lockKey: prettyShortcut(activeShortcuts.lock),
     settingsKey: prettyShortcut(activeShortcuts.settings),
@@ -1346,6 +1354,7 @@ ipcMain.handle('get-settings', () => ({
   autoStart: !!settings.autoStart,
   packaged: !!app.isPackaged,
   connected: !!publisher,
+  overlayVisible: !!(win && !win.isDestroyed() && win.isVisible()),
   port: PORT,
   version: app.getVersion(),
   pairCode: settings.pairCode,
@@ -1498,6 +1507,11 @@ ipcMain.on('reset-style', () => {
 })
 
 ipcMain.on('open-settings', () => openSettingsWindow())
+ipcMain.on('set-overlay-visible', (_e, visible) => {
+  if (!win || win.isDestroyed()) return
+  if (visible) win.showInactive()
+  else win.hide()
+})
 ipcMain.on('open-log', () => {
   shell.openPath(LOG_FILE)
 })

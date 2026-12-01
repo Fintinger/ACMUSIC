@@ -142,6 +142,30 @@ const exeTo = path.join(outDir, 'ACMUSIC桌面歌词.exe')
 if (fs.existsSync(exeTo)) fs.rmSync(exeTo, { force: true })
 fs.renameSync(exeFrom, exeTo)
 
+/* ------------------------------------------------------- 4.5 写入网站 LOGO 图标 */
+// electron.exe 自带的资源图标组是 1 / en-US；用纯 JS 的 resedit 直接改 PE 资源，
+// 不依赖 rcedit 二进制，CI 的 npm ci 装完即可用
+const iconPath = path.join(appDir, 'assets', 'app.ico')
+if (!fs.existsSync(iconPath)) fail('缺少 assets/app.ico（网站 LOGO 多尺寸图标）')
+try {
+  const ResEdit = await import('resedit')
+  const exe = ResEdit.NtExecutable.from(fs.readFileSync(exeTo))
+  const res = ResEdit.NtExecutableResource.from(exe)
+  const iconFile = ResEdit.Data.IconFile.from(fs.readFileSync(iconPath))
+  const groups = ResEdit.Resource.IconGroupEntry.fromEntries(res.entries)
+  if (!groups.length) throw new Error('electron.exe 里找不到图标资源组')
+  for (const group of groups) {
+    ResEdit.Resource.IconGroupEntry.replaceIconsForResource(
+      res.entries, group.id, group.lang, iconFile.icons.map((item) => item.data)
+    )
+  }
+  res.outputResource(exe)
+  fs.writeFileSync(exeTo, Buffer.from(exe.generate()))
+  console.log(`[package] exe 图标：assets/app.ico（${iconFile.icons.length} 个尺寸）`)
+} catch (e) {
+  fail(`写入 exe 图标失败：${e.message}`)
+}
+
 /* ------------------------------------------------------------------ 5. zip */
 
 // 以前用 tar -a 生成 zip：CI 的 windows-latest 上会「成功退出但产出 0 字节 zip」，

@@ -65,9 +65,9 @@ body[data-bg="soft"] .stage {
 body[data-bg="aurora"] .stage {
   border-radius: var(--radius, 18px);
   background:
-    radial-gradient(120% 150% at 12% 6%, color-mix(in srgb, var(--accent) 70%, transparent), transparent 62%),
-    radial-gradient(120% 150% at 88% 18%, color-mix(in srgb, #5eead4 48%, transparent), transparent 64%),
-    radial-gradient(140% 170% at 52% 116%, color-mix(in srgb, #f472b6 42%, transparent), transparent 66%),
+    radial-gradient(120% 150% at 12% 6%, color-mix(in srgb, var(--accent) calc(70% * var(--bg-alpha)), transparent), transparent 62%),
+    radial-gradient(120% 150% at 88% 18%, color-mix(in srgb, #5eead4 calc(48% * var(--bg-alpha)), transparent), transparent 64%),
+    radial-gradient(140% 170% at 52% 116%, color-mix(in srgb, #f472b6 calc(42% * var(--bg-alpha)), transparent), transparent 66%),
     rgba(12, 14, 20, calc(var(--bg-alpha) * 0.92));
 }
 
@@ -108,9 +108,9 @@ body[data-bg="soft"][data-dir="rot"] .row {
 
 body[data-bg="aurora"][data-dir="rot"] .row {
   background:
-    radial-gradient(120% 150% at 12% 6%, color-mix(in srgb, var(--accent) 70%, transparent), transparent 62%),
-    radial-gradient(120% 150% at 88% 18%, color-mix(in srgb, #5eead4 48%, transparent), transparent 64%),
-    radial-gradient(140% 170% at 52% 116%, color-mix(in srgb, #f472b6 42%, transparent), transparent 66%),
+    radial-gradient(120% 150% at 12% 6%, color-mix(in srgb, var(--accent) calc(70% * var(--bg-alpha)), transparent), transparent 62%),
+    radial-gradient(120% 150% at 88% 18%, color-mix(in srgb, #5eead4 calc(48% * var(--bg-alpha)), transparent), transparent 64%),
+    radial-gradient(140% 170% at 52% 116%, color-mix(in srgb, #f472b6 calc(42% * var(--bg-alpha)), transparent), transparent 66%),
     rgba(12, 14, 20, calc(var(--bg-alpha) * 0.92));
 }
 

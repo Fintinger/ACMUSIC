@@ -38,331 +38,575 @@
 
   <div class="app">
     <nav class="tabs" id="tabs">
-      <div class="group-label">外观</div>
-      <button type="button" data-tab="appearance">全局外观</button>
-      <div class="tabs-sep"></div>
-      <div class="group-label">布局</div>
-      <button type="button" data-tab="text"><i class="dot"></i>纯文字</button>
-      <button type="button" data-tab="cover"><i class="dot"></i>聊天气泡</button>
-      <button type="button" data-tab="hud"><i class="dot"></i>能量条</button>
-      <button type="button" data-tab="disc"><i class="dot"></i>播放器</button>
-      <div class="tabs-sep"></div>
-      <button type="button" data-tab="behavior" class="top">行为</button>
-      <button type="button" data-tab="conn" class="top">连接</button>
-      <button type="button" data-tab="about" class="top">关于</button>
+      <div class="overlay-toggle">
+        <button id="overlay-toggle" class="switch" type="button" role="switch" aria-checked="false" title="显示 / 隐藏桌面歌词窗">
+          <span class="switch-opt switch-off">关</span>
+          <span class="switch-opt switch-on">开</span>
+        </button>
+      </div>
+      <div class="nav-group">
+        <div class="group-label">外观</div>
+        <button type="button" data-tab="appearance" class="nav-item nav-top">全局外观</button>
+      </div>
+      <div class="nav-group">
+        <div class="group-label">布局</div>
+        <button type="button" data-tab="text" class="nav-item nav-child"><i class="dot"></i>纯文字</button>
+        <button type="button" data-tab="cover" class="nav-item nav-child"><i class="dot"></i>聊天气泡</button>
+        <button type="button" data-tab="hud" class="nav-item nav-child"><i class="dot"></i>能量条</button>
+        <button type="button" data-tab="disc" class="nav-item nav-child"><i class="dot"></i>播放器</button>
+      </div>
+      <div class="nav-group nav-group-bottom">
+        <button type="button" data-tab="behavior" class="nav-item nav-top">行为</button>
+        <button type="button" data-tab="conn" class="nav-item nav-top">连接</button>
+        <button type="button" data-tab="about" class="nav-item nav-top">关于</button>
+      </div>
     </nav>
 
     <main class="body">
       <!-- ===== 全局外观（各布局共用） ===== -->
       <h2 class="page-title" data-for="appearance">全局外观</h2>
-      <div class="group-title" data-for="appearance">字体与排版</div>
-      <section class="row" data-for="appearance">
-        <div class="label"><span>字号</span><b id="v-fontSize">1.00×</b></div>
-        <input type="number" class="num" id="fontSize" min="0.4" max="1.6" step="0.05" inputmode="decimal">
-      </section>
+      <div class="card-stack" data-for="appearance">
+        <section class="card">
+          <div class="card-head">
+            <h3>字体与排版</h3>
+            <p>字号、字体、边距和对齐</p>
+          </div>
 
-      <section class="row" data-for="appearance">
-        <div class="label">
-          <span>字体</span>
-          <button id="btn-font-default" class="mini" type="button">用默认</button>
-        </div>
-        <input id="fontFamily" class="text-input" list="font-list" placeholder="输入或从系统字体里选">
-        <datalist id="font-list"></datalist>
-      </section>
+          <div class="row range-row">
+            <div class="label"><span>字号</span><b id="v-fontSize">1.00×</b></div>
+            <input type="range" class="range" id="fontSize" min="0.4" max="1.6" step="0.05">
+          </div>
 
-      <section class="row pad-row" data-for="appearance">
-        <div class="label"><span>边距</span></div>
-        <div class="pad-group">
-          <label>上下<b id="v-padY">4</b><input type="number" class="num" id="padY" min="0" max="40" step="1" inputmode="numeric"></label>
-          <label>左右<b id="v-padX">16</b><input type="number" class="num" id="padX" min="0" max="48" step="1" inputmode="numeric"></label>
-        </div>
-      </section>
+          <div class="row wide font-row">
+            <div class="label">
+              <span>字体</span>
+              <button id="btn-font-default" class="mini" type="button">用默认</button>
+            </div>
+            <div class="field font-picker" id="font-picker">
+              <div class="font-input-row">
+                <input id="fontFamily" class="text-input" placeholder="输入或从系统字体里选" autocomplete="off">
+                <button id="btn-font-menu" class="font-toggle" type="button" title="选择系统字体" aria-label="选择系统字体">
+                  <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg>
+                </button>
+              </div>
+              <div class="font-menu" id="font-menu" hidden></div>
+            </div>
+          </div>
 
-      <section class="row" data-for="appearance">
-        <div class="label"><span>文字对齐</span></div>
-        <select class="select" data-key="align">
-          <option value="center">居中</option>
-          <option value="left">左对齐</option>
-        </select>
-      </section>
+          <div class="row range-row">
+            <div class="label"><span>边距</span></div>
+            <div class="dual-range">
+              <label class="field">
+                <span class="field-label"><span>上下</span><b id="v-padY">4</b></span>
+                <input type="range" class="range" id="padY" min="0" max="48" step="1">
+              </label>
+              <label class="field">
+                <span class="field-label"><span>左右</span><b id="v-padX">16</b></span>
+                <input type="range" class="range" id="padX" min="0" max="48" step="1">
+              </label>
+            </div>
+          </div>
 
-      <div class="group-title" data-for="appearance">窗口与背景</div>
-      <section class="row" data-for="appearance">
-        <div class="label"><span>整体宽度（含背景）</span></div>
-        <select class="select" data-key="widthMode">
-          <option value="auto">跟随歌词</option>
-          <option value="fixed">固定宽度</option>
-        </select>
-      </section>
+          <div class="row">
+            <div class="label"><span>文字对齐</span></div>
+            <div class="control-end">
+              <div class="icon-seg" id="align-group" role="group" aria-label="文字对齐">
+                <button type="button" data-align="center" title="居中" aria-label="居中" aria-pressed="false">
+                  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                    <path d="M4 5h12M6 10h8M4 15h12"/>
+                  </svg>
+                </button>
+                <button type="button" data-align="left" title="左对齐" aria-label="左对齐" aria-pressed="false">
+                  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                    <path d="M4 5h12M4 10h8M4 15h12"/>
+                  </svg>
+                </button>
+              </div>
+              <!-- 保留原来的 select 作为唯一状态入口：按钮只负责代理 change -->
+              <select class="select" data-key="align" hidden aria-hidden="true">
+                <option value="center">居中</option>
+                <option value="left">左对齐</option>
+              </select>
+            </div>
+          </div>
+        </section>
 
-      <section class="row" id="row-fixedWidth" data-for="appearance">
-        <div class="label"><span>固定整体宽度（横排=窗口宽 · 旋转=文字方向长度）</span><b id="v-fixedWidth">560px</b></div>
-        <input type="number" class="num" id="fixedWidth" min="200" max="1600" step="20" inputmode="numeric">
-      </section>
+        <section class="card">
+          <div class="card-head">
+            <h3>窗口与背景</h3>
+            <p>宽度、背景、圆角与主色</p>
+          </div>
 
-      <section class="row" data-for="appearance">
-        <div class="label"><span>背景</span></div>
-        <select class="select" data-key="background">
-          <option value="none">无</option>
-          <option value="soft">淡黑</option>
-          <option value="aurora">炫彩</option>
-        </select>
-      </section>
+          <div class="row">
+            <div class="label"><span>整体宽度（含背景）</span></div>
+            <div class="select-field" data-select>
+              <button type="button" class="select-trigger" aria-haspopup="listbox" aria-expanded="false">
+                <span class="select-value">跟随歌词</span>
+                <svg class="select-arrow" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg>
+              </button>
+              <div class="select-menu" role="listbox" hidden></div>
+              <select class="select" data-key="widthMode" hidden aria-hidden="true">
+                <option value="auto">跟随歌词</option>
+                <option value="fixed">固定宽度</option>
+              </select>
+            </div>
+          </div>
 
-      <section class="row" id="row-bgOpacity" data-for="appearance">
-        <div class="label"><span>背景浓度</span><b id="v-bgOpacity">55%</b></div>
-        <input type="number" class="num" id="bgOpacity" min="15" max="95" step="5" inputmode="numeric">
-      </section>
+          <div class="row range-row is-conditional" id="row-fixedWidth">
+            <div class="label"><span>固定整体宽度</span><b id="v-fixedWidth">560px</b></div>
+            <input type="range" class="range" id="fixedWidth" min="200" max="1600" step="20">
+            <p class="hint">横排 = 窗口宽；旋转 = 沿文字方向的长度</p>
+          </div>
 
-      <section class="row" id="row-radius" data-for="appearance">
-        <div class="label"><span>背景圆角</span><b id="v-radius">18px</b></div>
-        <input type="number" class="num" id="radius" min="0" max="32" step="1" inputmode="numeric">
-      </section>
+          <div class="row">
+            <div class="label"><span>背景</span></div>
+            <div class="select-field" data-select>
+              <button type="button" class="select-trigger" aria-haspopup="listbox" aria-expanded="false">
+                <span class="select-value">无</span>
+                <svg class="select-arrow" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg>
+              </button>
+              <div class="select-menu" role="listbox" hidden></div>
+              <select class="select" data-key="background" hidden aria-hidden="true">
+                <option value="none">无</option>
+                <option value="soft">淡黑</option>
+                <option value="aurora">炫彩</option>
+              </select>
+            </div>
+          </div>
 
-      <section class="row" data-for="appearance">
-        <div class="label"><span>主色</span></div>
-        <div class="swatches" id="swatches">
-          <button type="button" class="sw theme" data-accent="theme" title="跟随网页主题色">主题</button>
-          <button type="button" class="sw" data-accent="#8a7ef2" style="--c:#8a7ef2"></button>
-          <button type="button" class="sw" data-accent="#5eead4" style="--c:#5eead4"></button>
-          <button type="button" class="sw" data-accent="#f472b6" style="--c:#f472b6"></button>
-          <button type="button" class="sw" data-accent="#fbbf24" style="--c:#fbbf24"></button>
-          <button type="button" class="sw" data-accent="#ffffff" style="--c:#ffffff"></button>
-          <input type="color" id="accentCustom" class="color-input" title="自定义主色">
-        </div>
-      </section>
+          <div class="row range-row" id="row-bgOpacity">
+            <div class="label"><span id="lbl-bgOpacity">背景浓度</span><b id="v-bgOpacity">55%</b></div>
+            <input type="range" class="range" id="bgOpacity" min="15" max="95" step="5">
+          </div>
+
+          <div class="row range-row" id="row-radius">
+            <div class="label"><span>背景圆角</span><b id="v-radius">18px</b></div>
+            <input type="range" class="range" id="radius" min="0" max="32" step="1">
+          </div>
+
+          <div class="row wide">
+            <div class="label"><span>主色</span></div>
+            <div class="swatches" id="swatches">
+              <button type="button" class="sw theme" data-accent="theme" title="跟随网页主题色">主题</button>
+              <button type="button" class="sw" data-accent="#8a7ef2" style="--c:#8a7ef2"></button>
+              <button type="button" class="sw" data-accent="#5eead4" style="--c:#5eead4"></button>
+              <button type="button" class="sw" data-accent="#f472b6" style="--c:#f472b6"></button>
+              <button type="button" class="sw" data-accent="#fbbf24" style="--c:#fbbf24"></button>
+              <button type="button" class="sw" data-accent="#ffffff" style="--c:#ffffff"></button>
+              <span class="swatch-sep" aria-hidden="true"></span>
+              <input type="color" id="accentCustom" class="color-input" title="自定义主色">
+            </div>
+          </div>
+        </section>
+      </div>
 
       <!-- ===== 纯文字 ===== -->
       <h2 class="page-title" data-for="text">纯文字</h2>
-      <div class="group-title" data-for="text">内容</div>
-      <section class="row" data-for="text">
-        <div class="label"><span>显示行数</span><b id="v-textLines">2</b></div>
-        <input type="number" class="num" data-key="lines" min="1" max="3" step="1" inputmode="numeric">
-      </section>
+      <section class="card" data-for="text">
+        <div class="card-head">
+          <h3>内容与排布</h3>
+          <p>行数、排布方向和旋转</p>
+        </div>
 
-      <section class="row" data-for="text">
-        <div class="label"><span>文字排布</span></div>
-        <select class="select" data-key="textDir">
-          <option value="h">横排</option>
-          <option value="rot">旋转</option>
-        </select>
-      </section>
+        <div class="row">
+          <div class="label"><span>显示行数</span></div>
+          <div class="control-end">
+            <div class="stepper" data-stepper>
+              <button type="button" class="step-btn" data-step-dir="-1" aria-label="减少">−</button>
+              <b id="v-textLines">2</b>
+              <input type="number" data-key="lines" min="1" max="3" step="1" hidden>
+              <button type="button" class="step-btn" data-step-dir="1" aria-label="增加">+</button>
+            </div>
+          </div>
+        </div>
 
-      <section class="row" id="row-rot" data-for="text">
-        <div class="label"><span>旋转角度</span><b id="v-rot">0°</b></div>
-        <input type="number" class="num" id="rot" min="-180" max="180" step="5" inputmode="numeric">
-      </section>
+        <div class="row">
+          <div class="label"><span>文字排布</span></div>
+          <div class="select-field" data-select>
+            <button type="button" class="select-trigger" aria-haspopup="listbox" aria-expanded="false">
+              <span class="select-value">横排</span>
+              <svg class="select-arrow" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg>
+            </button>
+            <div class="select-menu" role="listbox" hidden></div>
+            <select class="select" data-key="textDir" hidden aria-hidden="true">
+              <option value="h">横排</option>
+              <option value="rot">旋转</option>
+            </select>
+          </div>
+        </div>
 
-      <section class="row" id="row-vertCJK" data-for="text">
-        <label class="check">
-          <input type="checkbox" id="vertCJK">
-          <span>中文竖排</span>
-        </label>
+        <div class="row" id="row-rot">
+          <div class="label"><span>旋转角度</span></div>
+          <div class="control-end">
+            <div class="stepper" data-stepper>
+              <button type="button" class="step-btn" data-step-dir="-1" aria-label="减少">−</button>
+              <b id="v-rot">0°</b>
+              <input type="number" id="rot" min="-180" max="180" step="5" hidden>
+              <button type="button" class="step-btn" data-step-dir="1" aria-label="增加">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="row" id="row-vertCJK">
+          <label class="check">
+            <input type="checkbox" id="vertCJK">
+            <span>中文竖排</span>
+          </label>
+        </div>
       </section>
 
       <!-- ===== 聊天气泡 ===== -->
       <h2 class="page-title" data-for="cover">聊天气泡</h2>
-      <div class="group-title" data-for="cover">消息</div>
-      <section class="row" data-for="cover">
-        <div class="label"><span>显示条数（最新一句 + 已播放历史）</span><b id="v-coverLines">3</b></div>
-        <input type="number" class="num" data-key="coverLines" min="1" max="5" step="1" inputmode="numeric">
-      </section>
+      <section class="card" data-for="cover">
+        <div class="card-head">
+          <h3>消息</h3>
+          <p>条数、头像和气泡宽度</p>
+        </div>
 
-      <section class="row" data-for="cover">
-        <div class="label"><span>头像大小</span><b id="v-avatarSize">56px</b></div>
-        <input type="number" class="num" id="avatarSize" min="40" max="72" step="2" inputmode="numeric">
-      </section>
+        <div class="row two-col">
+          <div class="field">
+            <span class="field-label"><span>显示条数</span></span>
+            <div class="stepper" data-stepper>
+              <button type="button" class="step-btn" data-step-dir="-1" aria-label="减少">−</button>
+              <b id="v-coverLines">3</b>
+              <input type="number" data-key="coverLines" min="1" max="5" step="1" hidden>
+              <button type="button" class="step-btn" data-step-dir="1" aria-label="增加">+</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label"><span>头像大小</span></span>
+            <div class="stepper" data-stepper>
+              <button type="button" class="step-btn" data-step-dir="-1" aria-label="减少">−</button>
+              <b id="v-avatarSize">56px</b>
+              <input type="number" id="avatarSize" min="40" max="72" step="2" hidden>
+              <button type="button" class="step-btn" data-step-dir="1" aria-label="增加">+</button>
+            </div>
+          </div>
+        </div>
 
-      <section class="row" data-for="cover">
-        <div class="label"><span>气泡宽度</span></div>
-        <select class="select" data-key="bubbleMode">
-          <option value="auto">适应歌词</option>
-          <option value="fixed">固定宽度</option>
-        </select>
-      </section>
+        <div class="row">
+          <div class="label"><span>气泡宽度</span></div>
+          <div class="select-field" data-select>
+            <button type="button" class="select-trigger" aria-haspopup="listbox" aria-expanded="false">
+              <span class="select-value">适应歌词</span>
+              <svg class="select-arrow" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg>
+            </button>
+            <div class="select-menu" role="listbox" hidden></div>
+            <select class="select" data-key="bubbleMode" hidden aria-hidden="true">
+              <option value="auto">适应歌词</option>
+              <option value="fixed">固定宽度</option>
+            </select>
+          </div>
+        </div>
 
-      <section class="row" data-for="cover">
-        <div class="label"><span id="lbl-bubbleWidth">气泡宽度上限</span><b id="v-maxWidth">560px</b></div>
-        <input type="number" class="num" id="maxWidth" min="240" max="1200" step="20" inputmode="numeric">
-      </section>
-
-      <section class="row" data-for="cover">
-        <div class="label"><span>气泡间距</span><b id="v-bubbleGap">10px</b></div>
-        <input type="number" class="num" id="bubbleGap" min="0" max="32" step="1" inputmode="numeric">
+        <div class="row two-col">
+          <div class="field">
+            <span class="field-label"><span id="lbl-bubbleWidth">气泡宽度上限</span></span>
+            <div class="stepper" data-stepper>
+              <button type="button" class="step-btn" data-step-dir="-1" aria-label="减少">−</button>
+              <b id="v-maxWidth">560px</b>
+              <input type="number" id="maxWidth" min="240" max="1200" step="20" hidden>
+              <button type="button" class="step-btn" data-step-dir="1" aria-label="增加">+</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label"><span>气泡间距</span></span>
+            <div class="stepper" data-stepper>
+              <button type="button" class="step-btn" data-step-dir="-1" aria-label="减少">−</button>
+              <b id="v-bubbleGap">10px</b>
+              <input type="number" id="bubbleGap" min="0" max="32" step="1" hidden>
+              <button type="button" class="step-btn" data-step-dir="1" aria-label="增加">+</button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- ===== 能量条 ===== -->
       <h2 class="page-title" data-for="hud">能量条</h2>
-      <div class="group-title" data-for="hud">内容</div>
-      <section class="row" data-for="hud">
-        <div class="label"><span>显示行数</span><b id="v-hudLines">2</b></div>
-        <input type="number" class="num" data-key="lines" min="1" max="3" step="1" inputmode="numeric">
-      </section>
+      <section class="card" data-for="hud">
+        <div class="card-head">
+          <h3>内容</h3>
+          <p>行数和能量条密度</p>
+        </div>
 
-      <section class="row" data-for="hud">
-        <div class="label"><span>能量条数量</span><b id="v-barCount">56</b></div>
-        <input type="number" class="num" id="barCount" min="32" max="72" step="4" inputmode="numeric">
+        <div class="row">
+          <div class="label"><span>显示行数</span></div>
+          <div class="control-end">
+            <div class="stepper" data-stepper>
+              <button type="button" class="step-btn" data-step-dir="-1" aria-label="减少">−</button>
+              <b id="v-hudLines">2</b>
+              <input type="number" data-key="lines" min="1" max="3" step="1" hidden>
+              <button type="button" class="step-btn" data-step-dir="1" aria-label="增加">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="label"><span>能量条数量</span></div>
+          <div class="control-end">
+            <div class="stepper" data-stepper>
+              <button type="button" class="step-btn" data-step-dir="-1" aria-label="减少">−</button>
+              <b id="v-barCount">56</b>
+              <input type="number" id="barCount" min="32" max="72" step="4" hidden>
+              <button type="button" class="step-btn" data-step-dir="1" aria-label="增加">+</button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- ===== 播放器 ===== -->
       <h2 class="page-title" data-for="disc">播放器</h2>
-      <div class="group-title" data-for="disc">尺寸</div>
-      <section class="row" data-for="disc">
-        <div class="label"><span>整体大小</span><b id="v-scale">100%</b></div>
-        <input type="number" class="num" id="scale" min="60" max="160" step="5" inputmode="numeric">
+      <section class="card" data-for="disc">
+        <div class="card-head">
+          <h3>尺寸</h3>
+          <p>整体缩放和唱片大小</p>
+        </div>
+
+        <div class="row">
+          <div class="label"><span>整体大小</span></div>
+          <div class="control-end">
+            <div class="stepper" data-stepper>
+              <button type="button" class="step-btn" data-step-dir="-1" aria-label="减少">−</button>
+              <b id="v-scale">100%</b>
+              <input type="number" id="scale" min="60" max="160" step="5" hidden>
+              <button type="button" class="step-btn" data-step-dir="1" aria-label="增加">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="label"><span>播放器大小</span></div>
+          <div class="control-end">
+            <div class="stepper" data-stepper>
+              <button type="button" class="step-btn" data-step-dir="-1" aria-label="减少">−</button>
+              <b id="v-discSize">64px</b>
+              <input type="number" id="discSize" min="56" max="64" step="2" hidden>
+              <button type="button" class="step-btn" data-step-dir="1" aria-label="增加">+</button>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <section class="row" data-for="disc">
-        <div class="label"><span>播放器大小</span><b id="v-discSize">64px</b></div>
-        <input type="number" class="num" id="discSize" min="56" max="64" step="2" inputmode="numeric">
+      <section class="card" data-for="disc">
+        <div class="card-head">
+          <h3>外观与旋转</h3>
+          <p>预设、转速和 BPM 模式</p>
+        </div>
+
+        <div class="row wide">
+          <div class="label"><span>播放器样式</span></div>
+          <div class="seg-tabs" data-seg>
+            <button type="button" data-value="classic">经典</button>
+            <button type="button" data-value="glass">毛玻璃</button>
+            <button type="button" data-value="vinyl">黑胶</button>
+            <button type="button" data-value="mono">黑白</button>
+            <select class="select" data-key="discPreset" hidden aria-hidden="true">
+              <option value="classic">经典</option>
+              <option value="glass">毛玻璃</option>
+              <option value="vinyl">黑胶</option>
+              <option value="mono">黑白</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row wide">
+          <div class="label"><span>转速模式</span></div>
+          <div class="seg-tabs" data-seg>
+            <button type="button" data-value="manual">固定</button>
+            <button type="button" data-value="bpm">按 BPM</button>
+            <select class="select" data-key="discSpeedMode" hidden aria-hidden="true">
+              <option value="manual">固定</option>
+              <option value="bpm">按 BPM</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row" id="row-discSpeed">
+          <div class="label"><span>固定转速</span></div>
+          <div class="control-end">
+            <div class="stepper" data-stepper>
+              <button type="button" class="step-btn" data-step-dir="-1" aria-label="减少">−</button>
+              <b id="v-discSpeed">4s / 圈</b>
+              <input type="number" id="discSpeed" min="2" max="12" step="1" hidden>
+              <button type="button" class="step-btn" data-step-dir="1" aria-label="增加">+</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="sub" id="discBpmHint">按 BPM 动态旋转：一圈 ≈ 8 拍（2.4–8s）；没有 BPM 数据时按 100 计算。</p>
       </section>
 
-      <div class="group-title" data-for="disc">外观与旋转</div>
-      <section class="row" data-for="disc">
-        <div class="label"><span>播放器样式</span></div>
-        <select class="select" data-key="discPreset">
-          <option value="classic">经典</option>
-          <option value="glass">毛玻璃</option>
-          <option value="vinyl">黑胶</option>
-          <option value="mono">黑白</option>
-        </select>
-      </section>
+      <!-- ===== 歌词样式（跟随所在布局） ===== -->
+      <section class="card" data-for="text cover hud disc">
+        <div class="card-head">
+          <h3>歌词样式</h3>
+          <p>风格和逐字填充</p>
+        </div>
 
-      <section class="row" data-for="disc">
-        <div class="label"><span>转速模式</span></div>
-        <select class="select" data-key="discSpeedMode">
-          <option value="manual">固定</option>
-          <option value="bpm">按 BPM</option>
-        </select>
-      </section>
+        <div class="row" data-for="text hud">
+          <div class="label"><span>风格</span></div>
+          <div class="select-field" data-select>
+            <button type="button" class="select-trigger" aria-haspopup="listbox" aria-expanded="false">
+              <span class="select-value">经典</span>
+              <svg class="select-arrow" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg>
+            </button>
+            <div class="select-menu" role="listbox" hidden></div>
+            <select class="select" data-key="theme" hidden aria-hidden="true">
+              <option value="classic">经典</option>
+              <option value="outline">描边</option>
+              <option value="soft">柔焦</option>
+              <option value="minimal">极简</option>
+            </select>
+          </div>
+        </div>
 
-      <section class="row" id="row-discSpeed" data-for="disc">
-        <div class="label"><span>固定转速</span><b id="v-discSpeed">4s / 圈</b></div>
-        <input type="number" class="num" id="discSpeed" min="2" max="12" step="1" inputmode="numeric">
-      </section>
-
-      <p class="sub" id="discBpmHint" data-for="disc">按 BPM 动态旋转：一圈 ≈ 8 拍（2.4–8s）；没有 BPM 数据时按 100 计算。</p>
-
-      <!-- ===== 布局风格（跟随所在布局） ===== -->
-      <div class="group-title" data-for="text cover hud">样式</div>
-      <div class="group-title" data-for="disc">文字</div>
-      <section class="row" data-for="text hud">
-        <div class="label"><span>风格</span></div>
-        <select class="select" data-key="theme">
-          <option value="classic">经典</option>
-          <option value="outline">描边</option>
-          <option value="soft">柔焦</option>
-          <option value="minimal">极简</option>
-        </select>
-      </section>
-
-      <section class="row" data-for="text cover hud disc">
-        <label class="check">
-          <input type="checkbox" id="fill">
-          <span>逐字填充（唱到哪个字亮哪个字）</span>
-        </label>
+        <div class="row check-row">
+          <label class="check">
+            <input type="checkbox" id="fill">
+            <span>逐字填充（唱到哪个字亮哪个字）</span>
+          </label>
+        </div>
       </section>
 
       <!-- ===== 行为 ===== -->
       <h2 class="page-title" data-for="behavior">行为</h2>
-      <div class="group-title" data-for="behavior">窗口</div>
-      <section class="row" data-for="behavior">
-        <div class="label"><span>窗口置顶</span></div>
-        <select class="select" id="zorder">
-          <option value="off">普通</option>
-          <option value="top">置顶</option>
-          <option value="taskbar">盖住任务栏</option>
-        </select>
-      </section>
-
-      <div class="group-title" data-for="behavior">启动与同步</div>
-      <section class="row check-row" data-for="behavior">
-        <label class="check">
-          <input type="checkbox" id="autoStart">
-          <span>开机自启</span>
-        </label>
-        <label class="check">
-          <input type="checkbox" id="showTranslation">
-          <span>显示翻译</span>
-        </label>
-      </section>
-
-      <p class="sub" id="autostart-hint" data-for="behavior"></p>
-
-      <section class="row" data-for="behavior">
-        <div class="label">
-          <span>歌词偏移</span>
-          <b id="v-offset">0 ms</b>
+      <section class="card" data-for="behavior">
+        <div class="card-head">
+          <h3>窗口</h3>
+          <p>歌词窗的显示层级</p>
         </div>
-        <input type="number" class="num" id="lyricOffset" min="-1000" max="1000" step="50" inputmode="numeric">
+        <div class="row">
+          <div class="label"><span>窗口置顶</span></div>
+          <div class="select-field" data-select>
+            <button type="button" class="select-trigger" aria-haspopup="listbox" aria-expanded="false">
+              <span class="select-value">普通</span>
+              <svg class="select-arrow" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg>
+            </button>
+            <div class="select-menu" role="listbox" hidden></div>
+            <select class="select" id="zorder" hidden aria-hidden="true">
+              <option value="off">普通</option>
+              <option value="top">置顶</option>
+              <option value="taskbar">盖住任务栏</option>
+            </select>
+          </div>
+        </div>
       </section>
 
-      <div class="group-title" data-for="behavior">快捷操作</div>
-      <p class="sub" id="behavior-shortcuts" data-for="behavior"></p>
+      <section class="card" data-for="behavior">
+        <div class="card-head">
+          <h3>启动与同步</h3>
+          <p>开机自启、翻译和时间轴</p>
+        </div>
 
-      <section class="row actions" data-for="behavior">
-        <button id="btn-reset" class="ghost" type="button">恢复默认样式</button>
-        <button id="btn-lock" class="primary" type="button">锁定歌词</button>
+        <div class="row check-row">
+          <label class="check">
+            <input type="checkbox" id="autoStart">
+            <span>开机自启</span>
+          </label>
+          <label class="check">
+            <input type="checkbox" id="showTranslation">
+            <span>显示翻译</span>
+          </label>
+        </div>
+
+        <p class="sub" id="autostart-hint"></p>
+
+        <div class="row">
+          <div class="label"><span>歌词偏移</span></div>
+          <div class="control-end">
+            <div class="stepper" data-stepper>
+              <button type="button" class="step-btn" data-step-dir="-1" aria-label="减少">−</button>
+              <b id="v-offset">0 ms</b>
+              <input type="number" id="lyricOffset" min="-1000" max="1000" step="50" hidden>
+              <button type="button" class="step-btn" data-step-dir="1" aria-label="增加">+</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" data-for="behavior">
+        <div class="card-head">
+          <h3>快捷操作</h3>
+          <p>快捷键与常用动作</p>
+        </div>
+        <p class="sub" id="behavior-shortcuts"></p>
+        <div class="row actions">
+          <button id="btn-reset" class="ghost" type="button">恢复默认样式</button>
+          <button id="btn-lock" class="primary" type="button">锁定歌词</button>
+        </div>
       </section>
 
       <!-- ===== 连接 ===== -->
       <h2 class="page-title" data-for="conn">连接</h2>
-      <div class="group-title" data-for="conn">网页连接</div>
-      <section class="row" data-for="conn">
-        <div class="label"><span>网页连接</span><b id="v-conn">检查中…</b></div>
-      </section>
+      <section class="card" data-for="conn">
+        <div class="card-head">
+          <h3>网页连接</h3>
+          <p>配对码与本机端口</p>
+        </div>
 
-      <p class="sub" id="conn-hint" data-for="conn">网页端打开 ACMUSIC 后会自动连到桌面歌词。</p>
+        <div class="row">
+          <div class="label"><span>网页连接</span><b id="v-conn">检查中…</b></div>
+        </div>
 
-      <section class="row" data-for="conn">
-        <div class="label"><span>本机端口</span><b id="v-port">3721</b></div>
-        <button id="btn-copy-port" class="mini" type="button">复制</button>
-      </section>
+        <p class="sub" id="conn-hint">网页端打开 ACMUSIC 后会自动连到桌面歌词。</p>
 
-      <section class="row" data-for="conn">
-        <div class="label"><span>配对码</span><b id="v-pairCode">------</b></div>
-        <div class="row-inline">
-          <button id="btn-copy-pair" class="mini" type="button">复制</button>
-          <button id="btn-refresh-pair" class="mini" type="button">换一个</button>
+        <div class="row">
+          <div class="label"><span>本机端口</span><b id="v-port">3721</b></div>
+          <button id="btn-copy-port" class="mini" type="button">复制</button>
+        </div>
+
+        <div class="row">
+          <div class="label"><span>配对码</span><b id="v-pairCode">------</b></div>
+          <div class="row-inline">
+            <button id="btn-copy-pair" class="mini" type="button">复制</button>
+            <button id="btn-refresh-pair" class="mini" type="button">换一个</button>
+          </div>
+        </div>
+
+        <p class="sub">网页端第一次连接时输入这个 6 位码；每次启动会换新码，已配对的网页不用重配。</p>
+
+        <div class="row">
+          <div class="label"><span>已配对网页</span><b id="v-pairedCount">0</b></div>
+          <button id="btn-clear-pairings" class="mini" type="button">全部解除</button>
         </div>
       </section>
 
-      <p class="sub" data-for="conn">网页端第一次连接时输入这个 6 位码；每次启动会换新码，已配对的网页不用重配。</p>
-
-      <section class="row" data-for="conn">
-        <div class="label"><span>已配对网页</span><b id="v-pairedCount">0</b></div>
-        <button id="btn-clear-pairings" class="mini" type="button">全部解除</button>
-      </section>
-
-      <div class="group-title" data-for="conn">诊断</div>
-      <section class="row" data-for="conn">
-        <div class="label"><span>运行日志</span></div>
-        <button id="btn-open-log" class="ghost" type="button">打开 app.log</button>
+      <section class="card" data-for="conn">
+        <div class="card-head">
+          <h3>诊断</h3>
+          <p>排查连接问题时看这里</p>
+        </div>
+        <div class="row">
+          <div class="label"><span>运行日志</span></div>
+          <button id="btn-open-log" class="ghost" type="button">打开 app.log</button>
+        </div>
       </section>
 
       <!-- ===== 关于 ===== -->
       <h2 class="page-title" data-for="about">关于</h2>
-      <section class="about" data-for="about">
-        <div class="about-title">ACMUSIC 桌面歌词</div>
-        <div class="about-version">v<span id="v-version">0.0.0</span></div>
-        <div class="update">
-          <div class="update-head">
-            <span id="v-update-status">尚未检查</span>
-            <button id="btn-check-update" class="ghost" type="button">检查更新</button>
+      <section class="card about-card" data-for="about">
+        <div class="about">
+          <div class="about-title">ACMUSIC 桌面歌词</div>
+          <div class="about-version">v<span id="v-version">0.0.0</span></div>
+          <div class="update">
+            <div class="update-head">
+              <span id="v-update-status">尚未检查</span>
+              <button id="btn-check-update" class="ghost" type="button">检查更新</button>
+            </div>
+            <div class="update-progress" id="update-progress" hidden>
+              <div class="update-bar"><i id="update-bar"></i></div>
+              <span id="update-percent">0%</span>
+            </div>
+            <pre class="update-notes" id="update-notes" hidden></pre>
+            <div class="update-actions">
+              <button id="btn-install-update" class="primary" type="button" hidden>下载并安装</button>
+              <button id="btn-open-release" class="ghost" type="button" hidden>打开发布页</button>
+            </div>
+            <p class="sub" id="update-hint"></p>
           </div>
-          <div class="update-progress" id="update-progress" hidden>
-            <div class="update-bar"><i id="update-bar"></i></div>
-            <span id="update-percent">0%</span>
-          </div>
-          <pre class="update-notes" id="update-notes" hidden></pre>
-          <div class="update-actions">
-            <button id="btn-install-update" class="primary" type="button" hidden>下载并安装</button>
-            <button id="btn-open-release" class="ghost" type="button" hidden>打开发布页</button>
-          </div>
-          <p class="sub" id="update-hint"></p>
+          <p class="sub">网易云音乐第三方客户端的桌面歌词组件。</p>
+          <button id="btn-open-readme" class="ghost" type="button">打开项目说明</button>
         </div>
-        <p class="sub">网易云音乐第三方客户端的桌面歌词组件。</p>
-        <button id="btn-open-readme" class="ghost" type="button">打开项目说明</button>
       </section>
     </main>
   </div>

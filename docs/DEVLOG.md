@@ -282,6 +282,7 @@ this.sel.addEventListener('canplay', this._durationTime)
 |---|---|---|
 | 0.1.0 | 2026-11-30 | 首个版本：透明置顶窗、四种布局、样式面板、配对连接 |
 | 0.2.0 | 2026-12-01 | Inno Setup 安装器 + 自动更新 + CHANGELOG 驱动的更新日志 |
+| 0.3.0 | 2026-12-01 | 设置窗控件统一重做 + 网站 LOGO 程序图标，发布桌面歌词 0.3.0 |
 
 ### 阶段标记（stage tag）
 

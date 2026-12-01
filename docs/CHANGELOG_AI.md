@@ -4644,3 +4644,33 @@ etease-music-assistant SKILL.md，挑出三条可用做法：结构化画像、�
 
 
 
+
+### 2026-12-01 — 桌面歌词设置窗控件统一 + 网站 LOGO 图标（desktop-lyric 0.3.0）
+
+### 修改内容
+- 设置窗整体重做：卡片分组 + 侧栏导航；下拉框全部改自绘菜单，滑块、复选框、步进器、分段 tab 统一为简约样式。
+- 新增侧栏歌词窗开关，与托盘、歌词窗关闭按钮实时同步；修复原生下拉白底蓝条、主题色块椭圆等问题。
+- 能量条 / 播放器尺寸改为 +/− 调节，炫彩背景透明度改为整层 alpha。
+- 程序 exe、安装器 Setup、开始菜单 / 桌面快捷方式图标换成网站 LOGO（多尺寸 `assets/app.ico`，打包时用 `resedit` 写入 PE）。
+- 版本 0.2.0 → 0.3.0。
+
+### 修改文件
+- `desktop-lyric/settings.html` / `settings.css` / `settings.js`
+- `desktop-lyric/main.js` / `preload.js` / `overlay.css`
+- `desktop-lyric/scripts/package-win.mjs`
+- `desktop-lyric/installer/ACMusicDesktopLyric.iss`
+- `desktop-lyric/assets/app.ico`
+- `desktop-lyric/package.json` / `package-lock.json`
+- `desktop-lyric/CHANGELOG.md`
+
+### 修改原因
+- 设置窗旧版仍混有原生 select 弹层和默认控件样式，与既定简约控件规范不一致；同时安装后的 exe 仍是 Electron 默认图标。
+
+### 测试结果
+- 四套布局默认值 / 老配置迁移 / 按布局隔离三项回归 PASS。
+- 自绘下拉、开关同步、炫彩 alpha、主题圆角、播放器尺寸步进本地实测通过。
+- `npm run package` 与 `npm run installer` 通过；打包 exe、Setup 图标均为网站 LOGO，已安装 exe 补写后启动正常。
+
+### 注意事项
+- 仅样式与布局改动，`settings.json` 字段和 `byLayout` 迁移逻辑未变。
+- 旧安装需要覆盖新 exe 或重新安装才能看到新图标；当前机器已就地补写。

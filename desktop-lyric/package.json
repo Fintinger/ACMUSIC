@@ -1,6 +1,6 @@
 {
   "name": "acmusic-desktop-lyric",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "ACMUSIC 桌面歌词伴生小窗：透明 / 置顶 / 可锁定点透，通过本地 WebSocket 接收网页推送",
   "main": "main.js",
@@ -15,7 +15,8 @@
   },
   "devDependencies": {
     "@electron/asar": "^4.3.4",
-    "electron": "^31.7.7"
+    "electron": "^31.7.7",
+    "resedit": "^3.1.1"
   },
   "dependencies": {
     "ws": "^8.18.3"

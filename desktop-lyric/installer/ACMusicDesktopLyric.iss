@@ -1,4 +1,4 @@
-﻿; ACMUSIC 桌面歌词 · Inno Setup 6 安装脚本
+; ACMUSIC 桌面歌词 · Inno Setup 6 安装脚本
 ;
 ; 构建：node scripts/build-installer.mjs
 ;   ISCC 会传入 /DMyVersion=<package.json version>
@@ -26,7 +26,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\release
 OutputBaseFilename=ACMUSIC-DesktopLyric-Setup
-SetupIconFile=..\assets\tray.ico
+SetupIconFile=..\assets\app.ico
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern

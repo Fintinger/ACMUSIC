@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('acdl', {
 
   // 样式面板
   openSettings: () => ipcRenderer.send('open-settings'),
+  setOverlayVisible: (visible) => ipcRenderer.send('set-overlay-visible', !!visible),
   closeSettings: () => ipcRenderer.send('close-settings'),
   openLog: () => ipcRenderer.send('open-log'),
   openReadme: () => ipcRenderer.send('open-readme'),

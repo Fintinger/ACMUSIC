@@ -20,6 +20,7 @@ let locked = false
 let lockKey = ''
 let settingsKey = ''
 let connected = false
+let overlayVisible = false
 let port = 3721
 let appVersion = ''
 let pairCode = ''
@@ -62,6 +63,13 @@ function syncConn() {
   applyGate()
 }
 
+/** 侧栏顶部的歌词窗开关：状态以主进程回推的 overlayVisible 为准 */
+function syncOverlay() {
+  const btn = $('overlay-toggle')
+  if (!btn) return
+  btn.setAttribute('aria-checked', overlayVisible ? 'true' : 'false')
+}
+
 function syncPair() {
   if ($('v-pairCode')) $('v-pairCode').textContent = pairCode || '------'
   if ($('pairingCode')) $('pairingCode').textContent = pairCode || '------'
@@ -79,6 +87,7 @@ function escapeHtml(s) {
 function syncZOrder() {
   const sel = $('zorder')
   if (sel) sel.value = zOrder
+  syncCustomSelects()
 }
 
 function renderOffset() {
@@ -93,6 +102,29 @@ function syncSelects() {
     const key = el.dataset.key
     if (style[key] == null) return
     el.value = String(style[key])
+  })
+}
+
+/** 给滑块铺「已选进度」：自定义轨道靠 --fill 渲染 */
+function syncRanges() {
+  document.querySelectorAll('input[type="range"]').forEach((r) => {
+    const min = Number(r.min)
+    const max = Number(r.max)
+    const pct = max > min ? ((Number(r.value) - min) / (max - min)) * 100 : 0
+    r.style.setProperty('--fill', Math.max(0, Math.min(100, pct)).toFixed(2) + '%')
+  })
+}
+
+/** 分段 tab 只是隐藏 select 的视觉代理 */
+function syncSegTabs() {
+  document.querySelectorAll('[data-seg]').forEach((group) => {
+    const select = group.querySelector('select[data-key]')
+    if (!select) return
+    group.querySelectorAll('button[data-value]').forEach((btn) => {
+      const on = btn.dataset.value === select.value
+      btn.classList.toggle('is-on', on)
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false')
+    })
   })
 }
 
@@ -115,6 +147,110 @@ function syncSwatches() {
       : style.accentMode === 'custom' && style.accentColor.toLowerCase() === btn.dataset.accent.toLowerCase()
     btn.classList.toggle('is-on', on)
   })
+}
+
+/** 对齐图标按钮组：只做现有 select 的视觉代理，状态仍以 style.align 为准 */
+function syncAlignButtons() {
+  const group = $('align-group')
+  if (!group || !style) return
+  const align = style.align === 'left' ? 'left' : 'center'
+  group.querySelectorAll('button[data-align]').forEach((btn) => {
+    const on = btn.dataset.align === align
+    btn.classList.toggle('is-on', on)
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false')
+  })
+  const leftBtn = group.querySelector('button[data-align="left"]')
+  if (leftBtn) {
+    const vertical = (style.textDir || 'h') === 'rot' && style.cjkVertical === true
+    leftBtn.title = vertical ? '顶部对齐' : '左对齐'
+    leftBtn.setAttribute('aria-label', leftBtn.title)
+  }
+}
+
+/* 字体菜单：原生 datalist 无法限高，这里用自定义列表（输入即筛选，最大 220px 滚动） */
+let allFonts = []
+
+function renderFontMenu(filter) {
+  const menu = $('font-menu')
+  if (!menu) return
+  const q = String(filter || '').trim().toLowerCase()
+  const list = (q ? allFonts.filter((n) => String(n).toLowerCase().indexOf(q) >= 0) : allFonts).slice(0, 1000)
+  menu.innerHTML = list.length
+    ? list.map((n) => '<button type="button" data-font="' + escapeHtml(n) + '">' + escapeHtml(n) + '</button>').join('')
+    : '<div class="font-empty">没有匹配的字体</div>'
+}
+
+function toggleFontMenu(force) {
+  const menu = $('font-menu')
+  if (!menu) return
+  const next = force === undefined ? menu.hidden : !!force
+  if (next) renderFontMenu($('fontFamily').value)
+  menu.hidden = !next
+}
+
+/* 自绘下拉：视觉是按钮 + 菜单，状态仍由隐藏的原生 select 持有 */
+function closeSelectMenus() {
+  document.querySelectorAll('[data-select]').forEach((wrap) => {
+    wrap.classList.remove('is-open')
+    const menu = wrap.querySelector('.select-menu')
+    if (menu) menu.hidden = true
+    const trigger = wrap.querySelector('.select-trigger')
+    if (trigger) trigger.setAttribute('aria-expanded', 'false')
+  })
+}
+
+function updateCustomSelect(wrap) {
+  const sel = wrap.querySelector('select')
+  const value = wrap.querySelector('.select-value')
+  if (!sel || !value) return
+  const opt = sel.options[sel.selectedIndex]
+  value.textContent = opt ? opt.textContent : ''
+  wrap.querySelectorAll('.select-menu button[data-value]').forEach((btn) => {
+    const on = btn.dataset.value === sel.value
+    btn.classList.toggle('is-on', on)
+    btn.setAttribute('aria-selected', on ? 'true' : 'false')
+  })
+}
+
+function syncCustomSelects() {
+  document.querySelectorAll('[data-select]').forEach(updateCustomSelect)
+}
+
+function initCustomSelects() {
+  document.querySelectorAll('[data-select]').forEach((wrap) => {
+    const sel = wrap.querySelector('select')
+    const trigger = wrap.querySelector('.select-trigger')
+    const menu = wrap.querySelector('.select-menu')
+    if (!sel || !trigger || !menu) return
+    menu.innerHTML = [...sel.options]
+      .map((o) => '<button type="button" role="option" data-value="' + escapeHtml(o.value) + '">' + escapeHtml(o.textContent) + '</button>')
+      .join('')
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation()
+      const shouldOpen = menu.hidden
+      closeSelectMenus()
+      if (!shouldOpen) return
+      updateCustomSelect(wrap)
+      menu.hidden = false
+      wrap.classList.add('is-open')
+      trigger.setAttribute('aria-expanded', 'true')
+    })
+    menu.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-value]')
+      if (!btn) return
+      sel.value = btn.dataset.value
+      sel.dispatchEvent(new Event('change'))
+      closeSelectMenus()
+      updateCustomSelect(wrap)
+    })
+  })
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-select]')) closeSelectMenus()
+  })
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeSelectMenus()
+  })
+  syncCustomSelects()
 }
 
 /* ---------------- 左侧 tab：切布局 + 只显示该布局相关的行 ---------------- */
@@ -193,8 +329,22 @@ function render() {
   $('accentCustom').value = style.accentColor || '#8a7ef2'
   $('accentCustom').classList.toggle('is-on', style.accentMode === 'custom')
 
-  $('bgOpacity').value = Math.round(style.bgOpacity * 100)
-  $('v-bgOpacity').textContent = pct(style.bgOpacity, 1)
+  const opacityPct = Math.round(style.bgOpacity * 100)
+  const bgRange = $('bgOpacity')
+  if (style.background === 'aurora') {
+    // 炫彩背景：对外显示「透明度」，内部仍存 opacity，配色不变
+    bgRange.min = 5
+    bgRange.max = 85
+    bgRange.value = 100 - opacityPct
+    $('v-bgOpacity').textContent = (100 - opacityPct) + '%'
+    $('lbl-bgOpacity').textContent = '背景透明度'
+  } else {
+    bgRange.min = 15
+    bgRange.max = 95
+    bgRange.value = opacityPct
+    $('v-bgOpacity').textContent = opacityPct + '%'
+    $('lbl-bgOpacity').textContent = '背景浓度'
+  }
   $('row-bgOpacity').classList.toggle('is-disabled', style.background === 'none')
 
   $('radius').value = style.radius == null ? 18 : style.radius
@@ -214,8 +364,13 @@ function render() {
   $('fill').checked = style.fill !== false
 
   syncSelects()
+  syncCustomSelects()
   syncNumberFields()
   syncSwatches()
+  syncAlignButtons()
+  syncSegTabs()
+  syncRanges()
+  syncOverlay()
 }
 
 function push(patch) {
@@ -313,6 +468,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   lockKey = saved.lockKey || ''
   settingsKey = saved.settingsKey || ''
   connected = !!saved.connected
+  overlayVisible = !!saved.overlayVisible
   port = Number(saved.port) || 3721
   appVersion = saved.version || ''
   pairCode = saved.pairCode || ''
@@ -331,9 +487,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   syncShortcuts()
   syncConn()
   syncPair()
+  syncOverlay()
   const versionEl = $('v-version')
   if (versionEl) versionEl.textContent = appVersion || 'dev'
   bindTabs()
+  initCustomSelects()
 
   // 自动更新：初始状态 + 主进程推送 + 托盘「打开更新页」的跳转
   try { renderUpdate(await window.acdl.getUpdateState()) } catch (e) { renderUpdate(null) }
@@ -356,13 +514,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const openBtn = $('btn-open-release')
   if (openBtn) openBtn.addEventListener('click', () => { if (window.acdl) window.acdl.openReleasePage() })
 
-  // 系统字体：主进程枚举一次并缓存，这里只负责填 datalist（可搜索 + 可手打）
+  // 系统字体：主进程枚举一次并缓存，这里填自定义菜单（输入筛选 + 限高滚动）
   try {
-    const fonts = await window.acdl.listFonts()
-    $('font-list').innerHTML = (fonts || [])
-      .map((name) => '<option value="' + escapeHtml(name) + '"></option>')
-      .join('')
-  } catch (e) { /* 拿不到就只留手输 */ }
+    allFonts = (await window.acdl.listFonts()) || []
+    renderFontMenu('')
+  } catch (e) { allFonts = [] }
 
   // 主进程回推（恢复默认、托盘改了什么）时以它为准
   window.acdl.onStyle((st) => {
@@ -388,17 +544,45 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (typeof s.lockKey === 'string') lockKey = s.lockKey
     if (typeof s.settingsKey === 'string') settingsKey = s.settingsKey
     if (typeof s.connected === 'boolean') connected = s.connected
+    if (typeof s.overlayVisible === 'boolean') overlayVisible = s.overlayVisible
     if (typeof s.pairCode === 'string') pairCode = s.pairCode
     if (typeof s.pairedCount === 'number') pairedCount = s.pairedCount
     syncLockBtn()
     syncShortcuts()
     syncConn()
     syncPair()
+    syncOverlay()
   })
 
-  $('fontFamily').addEventListener('change', (e) => push({ fontFamily: e.target.value.trim() }))
+  $('fontFamily').addEventListener('change', (e) => {
+    toggleFontMenu(false)
+    push({ fontFamily: e.target.value.trim() })
+  })
+  $('fontFamily').addEventListener('input', () => {
+    renderFontMenu($('fontFamily').value)
+    toggleFontMenu(true)
+  })
+  $('fontFamily').addEventListener('focus', () => toggleFontMenu(true))
+  $('fontFamily').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') toggleFontMenu(false)
+  })
+  $('btn-font-menu').addEventListener('click', (e) => {
+    e.stopPropagation()
+    toggleFontMenu()
+  })
+  $('font-menu').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-font]')
+    if (!btn) return
+    $('fontFamily').value = btn.dataset.font
+    toggleFontMenu(false)
+    $('fontFamily').dispatchEvent(new Event('change'))
+  })
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#font-picker')) toggleFontMenu(false)
+  })
   $('btn-font-default').addEventListener('click', () => {
     $('fontFamily').value = ''
+    toggleFontMenu(false)
     push({ fontFamily: '' })
   })
 
@@ -414,7 +598,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('autoStart').addEventListener('change', (e) => window.acdl.setAutoStart(e.target.checked))
 
   $('fontSize').addEventListener('input', (e) => push({ fontSize: Number(e.target.value) }))
-  $('bgOpacity').addEventListener('input', (e) => push({ bgOpacity: Number(e.target.value) / 100 }))
+  $('bgOpacity').addEventListener('input', (e) => {
+    const v = Number(e.target.value)
+    // 炫彩背景的滑块显示「透明度」，存储仍是 opacity
+    push({ bgOpacity: style.background === 'aurora' ? (100 - v) / 100 : v / 100 })
+  })
   $('radius').addEventListener('input', (e) => push({ radius: Number(e.target.value) }))
 $('scale').addEventListener('input', (e) => push({ scale: Number(e.target.value) / 100 }))
 $('maxWidth').addEventListener('input', (e) => push({ maxWidth: Number(e.target.value) }))
@@ -445,6 +633,36 @@ $('vertCJK').addEventListener('change', (e) => push({ cjkVertical: e.target.chec
     })
   })
 
+  // 分段 tab：点按钮改隐藏 select 的值并触发原有 change 逻辑
+  document.querySelectorAll('[data-seg]').forEach((group) => {
+    const select = group.querySelector('select[data-key]')
+    if (!select) return
+    group.querySelectorAll('button[data-value]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        select.value = btn.dataset.value
+        select.dispatchEvent(new Event('change'))
+      })
+    })
+  })
+
+  // 数字步进：− / + 按控件自身 step 调整，再触发原有 input 逻辑
+  document.querySelectorAll('[data-stepper]').forEach((group) => {
+    const input = group.querySelector('input[type="number"], input[type="range"]')
+    if (!input) return
+    group.querySelectorAll('[data-step-dir]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dir = Number(btn.dataset.stepDir) || 0
+        const step = Number(input.step) || 1
+        const min = input.min === '' ? -Infinity : Number(input.min)
+        const max = input.max === '' ? Infinity : Number(input.max)
+        let next = (Number(input.value) || 0) + dir * step
+        next = Math.min(max, Math.max(min, next))
+        input.value = next
+        input.dispatchEvent(new Event('input'))
+      })
+    })
+  })
+
   document.querySelectorAll('input[data-key]').forEach((input) => {
     const key = input.dataset.key
     input.addEventListener('input', () => {
@@ -460,6 +678,28 @@ $('vertCJK').addEventListener('change', (e) => push({ cjkVertical: e.target.chec
       else push({ accentMode: 'custom', accentColor: btn.dataset.accent })
     })
   })
+
+  // 文字对齐：图标按钮只代理隐藏的 select，存储/联动逻辑保持不变
+  const alignGroup = $('align-group')
+  const alignSelect = document.querySelector('select[data-key="align"]')
+  if (alignGroup && alignSelect) {
+    alignGroup.querySelectorAll('button[data-align]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        alignSelect.value = btn.dataset.align
+        alignSelect.dispatchEvent(new Event('change'))
+      })
+    })
+  }
+
+  // 侧栏顶部：显示 / 隐藏桌面歌词窗
+  const overlayToggle = $('overlay-toggle')
+  if (overlayToggle) {
+    overlayToggle.addEventListener('click', () => {
+      overlayVisible = !overlayVisible
+      syncOverlay()
+      window.acdl.setOverlayVisible(overlayVisible)
+    })
+  }
 
   $('btn-reset').addEventListener('click', () => window.acdl.resetStyle())
   $('btn-lock').addEventListener('click', () => {
