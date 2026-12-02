@@ -9,9 +9,16 @@
   >
     <div class="dlg-body">
       <p class="dlg-lead">
-        优先推荐<b>本机组件</b>：透明、置顶、鼠标穿透，功能完整。不想安装的话，
-        也可以用<b>浏览器置顶窗</b>，免安装但只有基础置顶。组件需要先配对，配对码在组件设置里。
+        桌面歌词由两部分组成：装在本机的<b>组件</b>负责把歌词画在桌面上，网页端负责推送。安装包、
+        版本说明和截图都在介绍页，这里只负责把两边连起来。
       </p>
+
+      <div class="dlg-entry">
+        <a class="dlg-entry-btn" :href="introUrl" target="_blank" rel="noopener noreferrer">
+          <BaseIcon name="download" :size="15"/> 打开安装与下载页
+        </a>
+        <span class="dlg-entry-tip">安装版 · 绿色版 · 蓝奏云镜像都在那里</span>
+      </div>
 
       <div class="dlg-status" :class="'is-' + state">
         <span class="dot"></span>
@@ -19,38 +26,12 @@
         <button type="button" class="retry" @click="probe">重新检测</button>
       </div>
 
-      <div class="dlg-methods">
-        <section class="method is-recommended">
-          <header>
-            <span class="badge">推荐 · 完整功能</span>
-            <h3>本机组件</h3>
-          </header>
-          <p class="method-desc">透明、置顶、鼠标穿透、锁定、托盘、播放器样式；只支持 Windows 10 1809+。</p>
-          <p class="method-note">安装版支持自动更新；也可用绿色 zip，解压即用</p>
-          <a class="method-btn is-primary" :href="installerUrl" target="_blank" rel="noopener noreferrer">
-            <BaseIcon name="download" :size="15"/> 下载安装版
-          </a>
-          <a class="method-zip" :href="downloadUrl" target="_blank" rel="noopener noreferrer">绿色版 zip</a>
-          <a class="method-zip" :href="lanzouUrl" target="_blank" rel="noopener noreferrer">{{ lanzouText }}</a>
-        </section>
-
-        <section class="method">
-          <header>
-            <span class="badge is-soft">免安装</span>
-            <h3>浏览器置顶窗</h3>
-          </header>
-          <p class="method-desc">不装任何东西，浏览器给一个系统级置顶的独立窗，支持逐字高亮和翻译。</p>
-          <p class="method-note">Chrome / Edge 116+，Firefox 151+</p>
-          <button type="button" class="method-btn" @click="usePip">用置顶窗</button>
-        </section>
-      </div>
-
       <div class="dlg-sec">
-        <h4 class="sec-title">组件装好后，三步</h4>
+        <h4 class="sec-title">装好之后，三步连上</h4>
         <ol class="dlg-steps">
           <li>
-            <b>安装并运行</b>
-            <span>安装版双击按提示装完自动启动；绿色版解压到任意目录，双击 <code>ACMUSIC桌面歌词.exe</code>，托盘出现图标。</span>
+            <b>装好并运行</b>
+            <span>从介绍页下载安装，装完会自动启动；托盘出现图标，就说明它在等网页了。</span>
           </li>
           <li>
             <b>配对</b>
@@ -83,19 +64,10 @@
       </p>
 
       <p class="dlg-note">
-        已配对过的网页不用再输配对码。组件每次启动会换新码，旧 token 仍然有效。<a class="dlg-more" href="/desktop-lyric/" target="_blank" rel="noopener noreferrer">看截图和说明 →</a>
+        已配对过的网页不用再输配对码；组件每次启动会换新码，旧 token 仍然有效。
+        <button type="button" class="dlg-pip" @click="usePip">不想装？先用浏览器置顶窗</button>
       </p>
     </div>
-
-    <span slot="footer" class="dlg-footer">
-      <button type="button" class="dlg-pip" @click="usePip">不想装？用浏览器置顶窗</button>
-      <span class="dlg-tip">也可以在 <a :href="repoUrl" target="_blank" rel="noopener noreferrer">仓库</a> 里自己打包</span>
-      <a class="dlg-zip" :href="downloadUrl" target="_blank" rel="noopener noreferrer">绿色版 zip</a>
-      <a class="dlg-zip" :href="lanzouUrl" target="_blank" rel="noopener noreferrer">{{ lanzouText }}</a>
-      <a class="dlg-download" :href="installerUrl" target="_blank" rel="noopener noreferrer">
-        <BaseIcon name="download" :size="16"/> 下载安装版
-      </a>
-    </span>
   </el-dialog>
 </template>
 
@@ -129,21 +101,9 @@ export default {
     }
   },
   computed: {
-    downloadUrl() {
-      return (config.desktopLyric && config.desktopLyric.downloadUrl) || ''
-    },
-    installerUrl() {
-      return (config.desktopLyric && config.desktopLyric.installerUrl) || ''
-    },
-    lanzouUrl() {
-      return (config.desktopLyric && config.desktopLyric.lanzou && config.desktopLyric.lanzou.url) || ''
-    },
-    lanzouText() {
-      const pwd = config.desktopLyric && config.desktopLyric.lanzou && config.desktopLyric.lanzou.password
-      return pwd ? `蓝奏云（密码 ${pwd}）` : '蓝奏云'
-    },
-    repoUrl() {
-      return (config.site && config.site.repo) || ''
+    /** 安装包、版本说明、截图都在介绍页；弹窗这边不直接给下载链接 */
+    introUrl() {
+      return (config.desktopLyric && config.desktopLyric.introUrl) || '/desktop-lyric/'
     },
     statusText() {
       if (this.state === 'checking') return '正在检测本机组件…'
@@ -275,99 +235,38 @@ export default {
   50% { opacity: 0.3; }
 }
 
-/* 两条路径：并列卡片，先让人选，不先铺安装步骤 */
-.dlg-methods {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-bottom: 20px;
+/* 主入口：整个弹窗只有这一个下载去向，指向介绍页 */
+.dlg-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  padding: 12px 13px;
+  border: 1px solid var(--c-accent, #8685ef);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c-accent, #8685ef) 8%, transparent);
 }
 
-.method {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 12px 13px;
-  border: 1px solid var(--c-border, rgba(127, 127, 127, 0.2));
-  border-radius: 10px;
-  background: var(--c-bg-sunken, rgba(127, 127, 127, 0.08));
+.dlg-entry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--c-accent, #8685ef);
+  color: #fff;
+  font-size: 13px;
+  text-decoration: none;
+  transition: filter 140ms ease;
 
-  &.is-recommended {
-    border-color: var(--c-accent, #8685ef);
-    background: color-mix(in srgb, var(--c-accent, #8685ef) 8%, transparent);
-  }
+  &:hover { filter: brightness(1.08); color: #fff; }
+}
 
-  header { margin-bottom: 6px; }
-
-  h3 {
-    margin: 4px 0 0;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--c-text-primary, inherit);
-  }
-
-  .method-desc {
-    margin: 0 0 6px;
-    font-size: 12px;
-    line-height: 1.6;
-    color: var(--c-text-secondary, rgba(128, 128, 128, 0.9));
-  }
-
-  .method-note {
-    margin: 0 0 10px;
-    font-size: 11px;
-    color: var(--c-text-tertiary, rgba(128, 128, 128, 0.8));
-  }
-
-  .method-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    height: 30px;
-    margin-top: auto;
-    padding: 0 10px;
-    border: 1px solid var(--c-border-strong, rgba(127, 127, 127, 0.28));
-    border-radius: 7px;
-    background: transparent;
-    color: var(--c-text-primary, inherit);
-    font: inherit;
-    font-size: 12px;
-    text-decoration: none;
-    cursor: pointer;
-
-    &.is-primary {
-      border-color: var(--c-accent, #8685ef);
-      background: var(--c-accent, #8685ef);
-      color: #fff;
-    }
-  }
-
-  .method-zip {
-    display: block;
-    margin-top: 8px;
-    text-align: center;
-    font-size: 11px;
-    color: var(--c-accent-text, var(--c-accent, #8685ef));
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-
-  .badge {
-    display: inline-block;
-    padding: 1px 6px;
-    border-radius: 4px;
-    background: var(--c-accent, #8685ef);
-    color: #fff;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.2px;
-
-    &.is-soft {
-      background: var(--c-bg-hover, rgba(127, 127, 127, 0.16));
-      color: var(--c-text-secondary, inherit);
-    }
-  }
+.dlg-entry-tip {
+  font-size: 11px;
+  color: var(--c-text-tertiary, rgba(128, 128, 128, 0.85));
 }
 
 .dlg-sec { margin-bottom: 14px; }
@@ -491,70 +390,18 @@ export default {
   color: var(--c-text-tertiary, rgba(128, 128, 128, 0.8));
 }
 
-/* 指向 /desktop-lyric/ 介绍页（构建期注入版本的静态页，不是 SPA 路由，所以会用整页跳转） */
-.dlg-more {
-  margin-left: 4px;
-  color: var(--c-accent, #8685ef);
-
-  &:hover { text-decoration: underline; }
-}
-
-.dlg-footer {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-/* 降级入口：做成文字链，别和主按钮抢视觉 */
+/* 降级入口：做成行内文字链，不抢主入口的视觉 */
 .dlg-pip {
+  margin-left: 4px;
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--c-accent, #8685ef);
+  color: var(--c-accent-text, var(--c-accent, #8685ef));
   font: inherit;
-  font-size: 12px;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 3px;
 
   &:hover { filter: brightness(1.1); }
-}
-
-.dlg-tip {
-  margin-right: auto;
-  font-size: 12px;
-  color: var(--c-text-tertiary, rgba(128, 128, 128, 0.85));
-
-  a { color: var(--c-accent-text, var(--c-accent, #8685ef)); }
-}
-
-.dlg-download {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 16px;
-  border-radius: 8px;
-  background: var(--c-accent, #8685ef);
-  color: #fff;
-  font-size: 13px;
-  text-decoration: none;
-  transition: filter 140ms ease;
-
-  &:hover { filter: brightness(1.08); color: #fff; }
-}
-
-.dlg-zip {
-  font-size: 12px;
-  color: var(--c-accent-text, var(--c-accent, #8685ef));
-  text-decoration: underline;
-  text-underline-offset: 3px;
-
-  &:hover { filter: brightness(1.1); }
-}
-
-@media (max-width: 560px) {
-  .dlg-methods { grid-template-columns: 1fr; }
 }
 </style>
