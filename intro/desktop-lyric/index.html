@@ -383,10 +383,24 @@
       </p>
 
       <div class="actions">
-        <a class="btn btn-primary" href="https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric-Setup.exe">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
-          下载安装版
-        </a>
+        <details class="dl-drop">
+          <summary class="btn btn-primary dl-trigger">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+            下载安装版
+            <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <div class="dl-panel">
+            <a class="dl-item" href="https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric-Setup.exe">
+              <b>安装版 v{{DL_VERSION}}</b>
+              <span class="hint">推荐 · 按用户安装，支持自动更新</span>
+            </a>
+            <!-- 蓝奏云镜像：GitHub 直连慢时的备选，链接与密码随发布说明维护 -->
+            <a class="dl-item is-mirror" href="https://wwazh.lanzouu.com/b0heey0te" target="_blank" rel="noopener noreferrer">
+              <b>蓝奏云</b>
+              <span class="hint">国内直连更快 · <span class="pwd">密码 4glc</span></span>
+            </a>
+          </div>
+        </details>
         <a class="btn btn-ghost" href="https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric.zip">绿色版（免安装）</a>
       </div>
 

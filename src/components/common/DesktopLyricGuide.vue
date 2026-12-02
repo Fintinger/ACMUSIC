@@ -31,6 +31,7 @@
             <BaseIcon name="download" :size="15"/> 下载安装版
           </a>
           <a class="method-zip" :href="downloadUrl" target="_blank" rel="noopener noreferrer">绿色版 zip</a>
+          <a class="method-zip" :href="lanzouUrl" target="_blank" rel="noopener noreferrer">{{ lanzouText }}</a>
         </section>
 
         <section class="method">
@@ -90,6 +91,7 @@
       <button type="button" class="dlg-pip" @click="usePip">不想装？用浏览器置顶窗</button>
       <span class="dlg-tip">也可以在 <a :href="repoUrl" target="_blank" rel="noopener noreferrer">仓库</a> 里自己打包</span>
       <a class="dlg-zip" :href="downloadUrl" target="_blank" rel="noopener noreferrer">绿色版 zip</a>
+      <a class="dlg-zip" :href="lanzouUrl" target="_blank" rel="noopener noreferrer">{{ lanzouText }}</a>
       <a class="dlg-download" :href="installerUrl" target="_blank" rel="noopener noreferrer">
         <BaseIcon name="download" :size="16"/> 下载安装版
       </a>
@@ -132,6 +134,13 @@ export default {
     },
     installerUrl() {
       return (config.desktopLyric && config.desktopLyric.installerUrl) || ''
+    },
+    lanzouUrl() {
+      return (config.desktopLyric && config.desktopLyric.lanzou && config.desktopLyric.lanzou.url) || ''
+    },
+    lanzouText() {
+      const pwd = config.desktopLyric && config.desktopLyric.lanzou && config.desktopLyric.lanzou.password
+      return pwd ? `蓝奏云（密码 ${pwd}）` : '蓝奏云'
     },
     repoUrl() {
       return (config.site && config.site.repo) || ''

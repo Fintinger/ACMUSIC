@@ -26,6 +26,11 @@ export default {
         downloadUrl: 'https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric.zip',
         // 安装版（Inno Setup，支持自动更新）；0.2.0 起随 Release 一起挂
         installerUrl: 'https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric-Setup.exe',
+        // 蓝奏云镜像：国内直连 GitHub 偏慢时的备选（密码随分享链接固定）
+        lanzou: {
+            url: 'https://wwazh.lanzouu.com/b0heey0te',
+            password: '4glc'
+        },
         // 本地 WebSocket 端口，必须和 desktop-lyric/main.js 的 PORT 一致
         port: 3721
     },
