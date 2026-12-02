@@ -1,6 +1,6 @@
 {
   "name": "cloudmusic",
-  "version": "1.11.2",
+  "version": "1.12.0",
   "private": true,
   "scripts": {
     "changelog": "node scripts/build-changelog.mjs",
@@ -11,9 +11,13 @@
     "ai": "node api/ai-recommend.mjs",
     "prebuild": "node scripts/build-changelog.mjs",
     "build": "vue-cli-service build",
+    "postbuild": "node scripts/build-intro.mjs",
     "lint": "vue-cli-service lint",
     "devlog": "node scripts/build-devlog.mjs",
-    "shot:readme": "node scripts/shot-readme.mjs"
+    "shot:readme": "node scripts/shot-readme.mjs",
+    "shot:lyric": "node scripts/record-desktop-lyric.mjs",
+    "intro": "node scripts/build-intro.mjs",
+    "preview:intro": "node scripts/build-intro.mjs && node scripts/serve-intro.mjs"
   },
   "dependencies": {
     "animate.css": "^4.1.1",

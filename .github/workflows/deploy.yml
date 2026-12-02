@@ -7,6 +7,11 @@ on:
     paths:
       - 'src/**'
       - 'public/**'
+      # 桌面歌词介绍页：走构建期注入，源在 intro/，产物由 postbuild 写进 dist
+      - 'intro/**'
+      - 'scripts/build-intro.mjs'
+      - 'desktop-lyric/CHANGELOG.md'
+      - 'desktop-lyric/package.json'
       - 'package.json'
       - 'package-lock.json'
       - 'vue.config.js'

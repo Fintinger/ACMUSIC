@@ -4683,6 +4683,66 @@ etease-music-assistant SKILL.md，挑出三条可用做法：结构化画像、�
 - 替换 helper 由 Explorer 启动 VBS，再隐藏运行 PowerShell，绕过 Electron Windows Job 清理；PowerShell 5.1 读配置强制 UTF-8。
 - 设置「关于」页显示增量更新大小；完整包/绿色包仍保留。
 
+### 2026-12-02 — 桌面歌词介绍页（v1.12.0）
+
+### 修改内容
+- 新增 `music.archai.space/desktop-lyric` 介绍页：Hero + 一块“屏幕”展示、四种布局实拍、三步用法、能力清单、下载与更新日志、边界说明；深浅色跟随站点 `acmusic_theme`。
+- **只做展示**：页面不连本机、不做检测、不配对——连接与配对都留在网页端的引导弹窗里，避免同一件事两处入口两套说法。
+- 视觉走「纯色面 + 发丝线 + 大字号节奏」，**不用任何渐变**：页面底色是中性近黑，承载截图的“屏幕”是纯色深底 + 1px 描边；主色只出现在字、按钮和那条进度条上。
+- 动效按 `ui-motion` 的门槛挑了三件，全部有明确用途：
+  - 进入视口揭示一次（`IntersectionObserver`，透明度 + 16px 位移，460ms，`cubic-bezier(.16,1,.3,1)`；同一行内按 `--i` 错开 55ms，模拟歌词一行行刷出）；
+  - 屏幕底边那条 2px 播放进度缓慢律动（17s 一循环，模拟“正在播”的呼吸感，是整页唯一持续运动的元素）；
+  - 眉标与状态点 2.6s 呼吸；按钮 / 布局行只做 180–220ms 的颜色与位移反馈。
+  - 全部在 `prefers-reduced-motion: reduce` 下关掉位移与循环动画，内容一次性可见；脚本挂了或被拦也不隐藏内容（初始隐藏只挂在 `.js` 上）。
+- 版本号与更新日志仍走**构建期注入**：模板在 `intro/desktop-lyric/`，`scripts/build-intro.mjs` 读 `desktop-lyric/package.json` 与 `desktop-lyric/CHANGELOG.md` 渲染进 `dist/desktop-lyric/`，由 npm 的 `postbuild` 自动调起，不需要改 nginx、不需要动服务器。
+- 新增四种布局的**动图**录制：`scripts/record-desktop-lyric.mjs` 用 CDP 驱动真实的 `desktop-lyric/overlay.html`（注入假 `window.acdl` 桥）连拍 52 帧（12fps，跨一次换句），用 Pillow 合成 `mode-*.gif` + 首帧 `mode-*.webp`。外观预设取自作者本机 `settings.json` 的 `style.byLayout`（导出为 `intro/desktop-lyric/preset.json`，不含 pairCode/token）。
+  - 唱片布局在页面上按**毛玻璃**呈现（录制时 `discPreset` 覆盖为 `glass`，作者本机存的是 vinyl）。
+  - 裁剪用**像素并集**：整屏录完，扫所有帧的 alpha 求并集再裁。DOM 那套「只收叶子节点」的启发式会漏掉气泡内边距和卡片，唱片的信息卡就是这样被切掉右下角的。
+  - 裁完合成到 `#0f0f0f`（与页面 `--plate` 同一个值），GIF 不留 alpha，避免 1-bit 透明边缘的锯齿；容器底色一致，看不出接缝。
+- 视觉再调整：整套配色改为**由点缀色 #8685EF 派生**——色相 H≈241，中性面（底色 `#17171e`、面板 `#1e1e28`、发丝线、文字色）都按同一色相低饱和染过；强调色只出现在字、按钮、编号、边框上，仍然无渐变无光晕。承载动图的“屏幕”保持 `#0f0f0f` 不染（动图是合成在这个色上的，改了会出现接缝）。
+- 页面交互：默认显示首帧静图，**鼠标悬停**才换成 GIF（换 `src` 带时间戳参数，保证每次从头播），移开换回静图；触屏与 `prefers-reduced-motion` 用户永远只看静图。GIF 在距离视口 300px 时才预取，首屏只付静图的钱（约 50KB）。
+- 播放器那张的动图录了完整的**播放 → 暂停 → 继续播放**：84 帧里第 40–60 帧按暂停（信息卡滑下去、播放键变 ▶、时间冻结），60 帧之后恢复。布局名称按作者要求改为「纯文字 / 聊天气泡 / 能量条 / 播放器」（内部 key 仍是 text/cover/hud/disc）；删掉两处说明性文案（下载区「两个包是同一个程序」、三步区「配对与连接都在网页端完成」）。
+- 版本号与更新日志仍走**构建期注入**：模板在 `intro/desktop-lyric/`，`scripts/build-intro.mjs` 读 `desktop-lyric/package.json` 与 `desktop-lyric/CHANGELOG.md` 渲染进 `dist/desktop-lyric/`，由 npm 的 `postbuild` 自动调起，不需要改 nginx、不需要动服务器。
+- 新增 `scripts/make-demo-cover.py`（占位封面）、`scripts/make-intro-og.py`（og:image，同样是纯色面）、`scripts/serve-intro.mjs`（本地预览）。
+- `DesktopLyricGuide.vue` 底部提示加「看截图和说明 →」入口（`target=_blank`，跳整页，不打断播放）。
+- `deploy.yml` 触发路径补 `intro/**`、`scripts/build-intro.mjs`、`desktop-lyric/CHANGELOG.md`、`desktop-lyric/package.json`。
+- 版本 1.11.2 → 1.12.0。
+
+### 修改文件
+- `intro/desktop-lyric/index.html`（新增模板）
+- `intro/desktop-lyric/preset.json`（新增，四种布局外观快照）
+- `intro/desktop-lyric/assets/`（新增：`mode-{text,cover,hud,disc}.{gif,webp}`、`og.png`；`assets/` 只放要发布的文件，`build-intro.mjs` 会先清空再镜像过去）
+- `intro/desktop-lyric/demo-cover.png`（新增，录制用的占位封面，不发布）
+- `scripts/record-desktop-lyric.mjs` / `scripts/build-intro.mjs` / `scripts/serve-intro.mjs`（新增）
+- `scripts/make-demo-cover.py` / `scripts/make-intro-og.py`（新增，一次性素材脚本）
+- `scripts/shot-intro.mjs`（新增，页面自查截图，不参与构建）
+- `src/components/common/DesktopLyricGuide.vue`
+- `package.json`（`postbuild` / `intro` / `preview:intro` / `shot:lyric`，版本 1.12.0）
+- `.github/workflows/deploy.yml`
+- `CHANGELOG.md` / `docs/CHANGELOG_AI.md` / `docs/DEVLOG.md`
+
+### 修改原因
+- 桌面歌词此前只有弹窗里的三步引导，没有一处能"先看看它长什么样"。放主域会拉长「看到 → 下载 → 回网页配对」的链路；放 `music.archai.space/desktop-lyric` 子路径则天然继承 `music.conf` 的 `try_files` 静态回退，部署零改动。
+- 用静态页而不是 Vue Router 路由：SPA 无 SSR、搜索引擎看到空壳；营销页塞进 `App.vue` 还得背 AiAssistant / MobileNotice / 页脚等全局件。
+- 版本号构建期注入而不是硬编码：桌面歌词有自己的版本线（`desktop-lyric/CHANGELOG.md`），硬编码必然和主站版本漂移。
+- 第一版用了紫黑渐变做“模拟桌面”，截图上主色铺得太多、也不像真实的桌面；改成纯色面 + 描边后，截图本身成了唯一的视觉主体。连接检测那部分被撤掉，是因为主站弹窗已经在做同一件事。
+
+### 测试结果
+- `yarn lint`（DesktopLyricGuide.vue）✅
+- `yarn build` ✅，`postbuild` 产出 `dist/desktop-lyric/index.html` 与 4 张 webp + og.png；注入 v0.4.0 / 2026-12-01 / 4 条更新日志 / 本地时间构建戳
+- 页面自查截图：1280×900 深色、1280×900 浅色、390×844 移动端，逐屏看过；`prefers-reduced-motion: reduce` 下内容一次性可见、循环动画停止
+- 揭示状态在自查脚本里断言：21/21 个 `[data-reveal]` 全部触发
+- 截图 alpha 通道验证：四张 webp 均保留透明（`alpha=(0,255)`）
+
+### 注意事项
+- 页面**不**访问 `127.0.0.1:3721`，所以对 Origin 没有要求；本地预览端口只是为了看效果。
+- 动图合计约 1.2MB，但只在**接近视口时预取、首次悬停才切过去**；首屏只加载 4 张静图（约 50KB）。触屏设备不下载 GIF。
+- GIF 合成必须 `optimize=False`：Pillow 的帧优化只写变化区域，实测会把「暂停时播放键变 ▶」这一步丢掉（源帧对、GIF 里还是 ⏸）。全帧写入体积大一些，但每帧都是完整画面。
+- 下载地址仍是 GitHub `releases/latest/download/*`。这套写法依赖「GitHub 上最晚创建的 Release 是桌面歌词那条」——目前成立（网页部署不建 Release），但一旦为网页版本手动建 Release，两个下载地址会立刻 404。
+- 录制脚本依赖本机 Edge + Python Pillow；换机器重拍前先确认 `EDGE_PATH` / `PYTHON`。
+- 无头 Edge 的两个坑已写在脚本注释里：`--default-background-color=00000000` 有时会让浏览器不创建初始 page 标签；`Page.enable` 不发的话 `addScriptToEvaluateOnNewDocument` 静默不生效。另外 `file://` 会被拦，overlay 走本地 http 服务。
+- 页面里**不能**客户端 fetch `api.github.com` 取最新版本：`music.conf` 的 CSP `connect-src` 只放行 self 和本机 3721。
+
 ### 修改文件
 - `desktop-lyric/updater.js`
 - `desktop-lyric/main.js`

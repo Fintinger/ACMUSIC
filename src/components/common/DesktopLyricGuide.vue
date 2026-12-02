@@ -82,7 +82,7 @@
       </p>
 
       <p class="dlg-note">
-        已配对过的网页不用再输配对码。组件每次启动会换新码，旧 token 仍然有效。
+        已配对过的网页不用再输配对码。组件每次启动会换新码，旧 token 仍然有效。<a class="dlg-more" href="/desktop-lyric/" target="_blank" rel="noopener noreferrer">看截图和说明 →</a>
       </p>
     </div>
 
@@ -480,6 +480,14 @@ export default {
   margin: 0;
   font-size: 11px;
   color: var(--c-text-tertiary, rgba(128, 128, 128, 0.8));
+}
+
+/* 指向 /desktop-lyric/ 介绍页（构建期注入版本的静态页，不是 SPA 路由，所以会用整页跳转） */
+.dlg-more {
+  margin-left: 4px;
+  color: var(--c-accent, #8685ef);
+
+  &:hover { text-decoration: underline; }
 }
 
 .dlg-footer {

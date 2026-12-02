@@ -2,6 +2,18 @@
 // 改内容请编辑仓库根目录的 CHANGELOG.md，然后跑 yarn changelog（build/serve 会自动跑）。
 export default [
     {
+        "version": "1.12.0",
+        "date": "2026-12-02",
+        "sections": [
+            {
+                "title": "新增",
+                "items": [
+                    "桌面歌词介绍页上线（`music.archai.space/desktop-lyric`）：四种布局的实际渲染、三步用法、能力清单与下载入口；引导弹窗里也加了入口"
+                ]
+            }
+        ]
+    },
+    {
         "version": "1.11.2",
         "date": "2026-12-01",
         "sections": [

@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>桌面歌词 · ACMUSIC</title>
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="description" content="ACMUSIC 桌面歌词：把网易云歌词以透明置顶小窗浮在桌面上，逐字高亮、可锁定点透、四种布局。Windows 安装版，支持自动更新。">
+<meta name="theme-color" content="#8685EF">
+<link rel="icon" href="/favicon.ico">
+<meta property="og:type" content="website">
+<meta property="og:title" content="桌面歌词 · ACMUSIC">
+<meta property="og:description" content="歌词浮在桌面上，跟着网页一起唱。透明置顶、逐字高亮、四种布局。">
+<meta property="og:image" content="https://music.archai.space/desktop-lyric/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://music.archai.space/desktop-lyric/">
+<script>
+  /* 深浅色跟随站点；同时先挂 .js —— 滚动揭示的初始隐藏只对 .js 生效，
+     脚本挂了或被拦，内容也必须完整可见。 */
+  (function () {
+    document.documentElement.classList.add('js');
+    var mode = 'dark';
+    try { mode = localStorage.getItem('acmusic_theme') || 'dark' } catch (e) { /* 存储受限 */ }
+    var dark = mode === 'dark' || (mode !== 'dark' && mode !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  }());
+</script>
+<style>
+  /* ------------------------------------------------------------------
+     一版“不靠渐变”的排版：纯色面 + 发丝线 + 大字号节奏。
+     呼吸感由三件事给：发丝线的疏密、播放进度条的缓慢律动、
+     以及只在进入视口时发生一次的位移揭示。
+     ------------------------------------------------------------------ */
+  :root {
+    /* 整套配色从点缀色 #8685EF 派生：色相 H≈241，中性面按同一色相低饱和染过，
+       所以底色不是冷灰也不是纯黑，而是带一点紫的深炭。仍无渐变、无光晕。 */
+    --accent: #8685EF;
+    --accent-rgb: 134, 133, 239;
+    --accent-06: rgba(var(--accent-rgb), 0.06);
+    --accent-12: rgba(var(--accent-rgb), 0.12);
+    --accent-24: rgba(var(--accent-rgb), 0.24);
+    --accent-45: rgba(var(--accent-rgb), 0.45);
+
+    --bg: #17171e;
+    --surface: #1e1e28;
+    /* 动图是合成在这个色上的，改了就会出现色块接缝，别动 */
+    --plate: #0f0f0f;
+    --line: rgba(170, 168, 255, 0.14);
+    --line-soft: rgba(170, 168, 255, 0.075);
+
+    --text: #f0f0f7;
+    --text-dim: #a4a4b8;
+    --text-faint: #76768c;
+
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  }
+  html[data-theme="light"] {
+    --bg: #f4f4fb;
+    --surface: #ffffff;
+    --plate: #0f0f0f;
+    --line: rgba(52, 50, 110, 0.14);
+    --line-soft: rgba(52, 50, 110, 0.07);
+    --text: #191922;
+    --text-dim: #55556f;
+    --text-faint: #84849c;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; height: auto; }
+  ::selection { background: rgba(var(--accent-rgb), 0.28); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+  .shell { width: min(1080px, calc(100% - 48px)); margin: 0 auto; }
+
+  /* ---------------- 顶栏 ---------------- */
+  .site-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    height: 66px; border-bottom: 1px solid var(--line-soft);
+  }
+  .brand { display: inline-flex; align-items: baseline; gap: 9px; font-weight: 700; letter-spacing: -0.01em; }
+  .brand em { font-style: normal; font-weight: 400; font-size: 12.5px; color: var(--text-faint); }
+  .site-head nav { display: flex; gap: 22px; font-size: 13.5px; color: var(--text-dim); }
+  .site-head nav a { transition: color .18s var(--ease-out); }
+  .site-head nav a:hover { color: var(--text); }
+
+  /* ---------------- Hero ---------------- */
+  .hero { padding: 78px 0 0; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 9px;
+    font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--text-faint);
+  }
+  .eyebrow i {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+    animation: breathe 2.6s ease-in-out infinite;
+  }
+  @keyframes breathe {
+    0%, 100% { opacity: .35; transform: scale(.85); }
+    50% { opacity: 1; transform: scale(1); }
+  }
+
+  .hero h1 {
+    margin: 26px 0 0;
+    font-size: clamp(38px, 7.2vw, 76px);
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    font-weight: 700;
+    text-wrap: balance;
+  }
+  .hero h1 span { display: block; }
+  .hero h1 span:last-child { color: var(--accent); }
+
+  .hero .lead {
+    margin: 26px 0 0; max-width: 30em;
+    font-size: clamp(15px, 1.5vw, 17px); color: var(--text-dim);
+  }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 34px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 9px;
+    height: 48px; padding: 0 24px; border-radius: 10px;
+    font-size: 15px; font-weight: 600;
+    border: 1px solid transparent;
+    transition: transform .18s var(--ease-out), background .18s, border-color .18s, color .18s, box-shadow .18s;
+  }
+  .btn svg { width: 17px; height: 17px; }
+  .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 10px 24px -16px rgba(0, 0, 0, .7); }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 16px 30px -16px rgba(0, 0, 0, .8); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-ghost { border-color: var(--line); color: var(--text-dim); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--accent-45); }
+
+  .hero .meta {
+    margin: 18px 0 0; font-size: 12.5px; color: var(--text-faint);
+    display: flex; flex-wrap: wrap; gap: 4px 22px;
+  }
+
+  /* ---------------- 那块“屏幕” ---------------- */
+  .screen {
+    margin: 56px 0 0;
+    border: 1px solid var(--accent-24);
+    border-radius: 12px;
+    background: var(--plate);
+    overflow: hidden;
+  }
+  .screen-body {
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    min-height: clamp(180px, 26vw, 280px);
+    padding: 32px clamp(20px, 6vw, 72px);
+  }
+  /* 静图/动图都是按内容裁紧的，铺满会显得字特别大；这里压一下宽度换呼吸感 */
+  .screen-body img { width: 100%; max-width: 560px; }
+  /* 底边这条极细的播放进度：整页唯一持续运动的东西 */
+  .rail { position: relative; height: 2px; background: var(--line-soft); }
+  .rail i {
+    position: absolute; inset: 0;
+    background: var(--accent);
+    transform-origin: left center;
+    animation: railBreath 17s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+  @keyframes railBreath {
+    0%   { transform: scaleX(0.06); opacity: .55; }
+    34%  { transform: scaleX(0.62); opacity: 1; }
+    56%  { transform: scaleX(0.72); opacity: 1; }
+    100% { transform: scaleX(0.06); opacity: .55; }
+  }
+  .screen-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 12px 16px; border-top: 1px solid var(--line-soft);
+    font-size: 11.5px; letter-spacing: .05em; color: var(--text-faint);
+  }
+  .screen-foot .live { display: inline-flex; align-items: center; gap: 8px; }
+  .screen-foot .live i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: breathe 2.6s ease-in-out infinite; }
+
+  /* ---------------- 区块骨架 ---------------- */
+  section { padding: 104px 0 0; }
+  .sec-head {
+    display: flex; align-items: baseline; gap: 18px;
+    padding-bottom: 18px; border-bottom: 1px solid var(--line-soft);
+  }
+  .sec-num { font-family: var(--mono); font-size: 12px; color: var(--accent); letter-spacing: .06em; }
+  .sec-head h2 { margin: 0; font-size: clamp(20px, 2.6vw, 26px); font-weight: 650; letter-spacing: -0.015em; }
+  .sec-head p { margin: 0 0 0 auto; max-width: 34em; font-size: 13.5px; color: var(--text-dim); text-align: right; }
+
+  /* ---------------- 布局行 ---------------- */
+  .modes { margin-top: 8px; }
+  .mode {
+    display: grid; grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 44px; align-items: center;
+    padding: 30px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .mode:last-child { border-bottom: 0; }
+  .mode-screen {
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px clamp(16px, 4vw, 44px);
+    border: 1px solid var(--accent-12);
+    border-radius: 10px;
+    background: var(--plate);
+    transition: border-color .22s var(--ease-out);
+  }
+  .mode:hover .mode-screen { border-color: var(--accent-45); }
+  /* 四张图的长宽比差很多（4:1 到 1.6:1）。按“高度上限 + 原始比例”排，
+     既不会被裁，也不会让纯文字那张铺满整行显得字特别大。 */
+  .mode-screen img { width: auto; max-width: 100%; max-height: 160px; }
+  .mode-name { display: flex; align-items: center; gap: 10px; }
+  .mode-name b { font-size: 16.5px; font-weight: 650; transition: color .22s var(--ease-out); }
+  .mode:hover .mode-name b { color: var(--accent); }
+  .mode-name code {
+    font-family: var(--mono); font-size: 11px; color: var(--accent);
+    border: 1px solid var(--accent-24); border-radius: 4px; padding: 1px 5px;
+    background: var(--accent-06);
+  }
+  .mode p { margin: 9px 0 0; font-size: 13.5px; color: var(--text-dim); }
+
+  /* ---------------- 三步 ---------------- */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .step { padding: 28px 32px 4px; border-left: 1px solid var(--line-soft); }
+  .step:first-child { border-left: 0; padding-left: 0; }
+  .step:last-child { padding-right: 0; }
+  .step b { font-family: var(--mono); font-size: 12px; color: var(--accent); letter-spacing: .06em; }
+  .step h3 { margin: 12px 0 0; font-size: 15px; font-weight: 650; }
+  .step p { margin: 8px 0 0; font-size: 13.3px; color: var(--text-dim); }
+
+  /* ---------------- 能力 ---------------- */
+  .feats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; }
+  .feat {
+    display: grid; grid-template-columns: 14px minmax(0, 1fr);
+    gap: 14px; padding: 20px 0 21px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .feat .tick { width: 14px; height: 14px; margin-top: 4px; color: var(--accent); }
+  .feat b { font-size: 14px; font-weight: 650; }
+  .feat span { display: block; margin-top: 5px; font-size: 13.3px; color: var(--text-dim); }
+
+  /* ---------------- 下载 ---------------- */
+  .dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 56px; margin-top: 34px; }
+  .dl .actions { margin-top: 0; }
+  .dl h3 { margin: 0; font-size: 15px; font-weight: 650; }
+  .dl .fine { margin: 16px 0 0; font-size: 12.8px; color: var(--text-faint); max-width: 30em; }
+
+  .rel { border: 1px solid var(--accent-24); border-radius: 10px; background: var(--surface); }
+  .rel-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    padding: 16px 18px 14px; border-bottom: 1px solid var(--accent-12);
+    background: var(--accent-06);
+  }
+  .rel-head b { font-family: var(--mono); font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
+  .rel-head time { font-size: 12px; color: var(--text-faint); }
+  .rel-body { padding: 16px 18px 18px; }
+  .rel-body ul { margin: 0; padding-left: 16px; }
+  .rel-body li { font-size: 13.2px; color: var(--text-dim); margin: 7px 0; }
+  .rel-body code { font-family: var(--mono); font-size: 11.8px; }
+  .rel-foot { padding: 0 18px 16px; font-size: 12.5px; color: var(--text-faint); }
+  .rel-foot a { color: var(--text-dim); border-bottom: 1px solid var(--line-soft); transition: color .18s; }
+  .rel-foot a:hover { color: var(--text); }
+
+  /* ---------------- 小字说明 ---------------- */
+  .smallprint {
+    margin: 96px 0 0; padding-top: 26px; border-top: 1px solid var(--line-soft);
+    font-size: 12.6px; color: var(--text-faint);
+  }
+  .smallprint ul { margin: 0; padding: 0; list-style: none; }
+  .smallprint li { margin: 7px 0; padding-left: 16px; position: relative; }
+  .smallprint li::before { content: "—"; position: absolute; left: 0; color: var(--line); }
+
+  footer {
+    display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; align-items: center;
+    margin-top: 40px; padding: 24px 0 48px; border-top: 1px solid var(--line-soft);
+    font-size: 12.5px; color: var(--text-faint);
+  }
+  footer .links { display: flex; flex-wrap: wrap; gap: 20px; }
+  footer a { transition: color .18s; }
+  footer a:hover { color: var(--text); }
+
+  /* ---------------- 动效：进入视口揭示一次 ---------------- */
+  .js [data-reveal] { opacity: 0; transform: translateY(16px); }
+  .js [data-reveal].is-in {
+    opacity: 1; transform: none;
+    transition: opacity .46s var(--ease-out), transform .46s var(--ease-out);
+  }
+  /* 每一行错开一点，像歌词一行行刷出来 */
+  .js .rows [data-reveal].is-in { transition-delay: calc(var(--i, 0) * 55ms); }
+  .js .rows [data-reveal] { transition-delay: 0ms; }
+
+  @media (max-width: 900px) {
+    .mode { grid-template-columns: 1fr; gap: 22px; }
+    .mode-screen { order: 2; }
+    .dl { grid-template-columns: 1fr; gap: 30px; }
+    .sec-head { flex-wrap: wrap; }
+    .sec-head p { text-align: left; margin-left: 0; max-width: none; }
+  }
+  @media (max-width: 720px) {
+    .shell { width: calc(100% - 36px); }
+    .hero { padding-top: 52px; }
+    .site-head nav { display: none; }
+    section { padding-top: 76px; }
+    .steps { grid-template-columns: 1fr; }
+    .step { border-left: 0; padding: 22px 0; border-bottom: 1px solid var(--line-soft); }
+    .step:first-child { padding-top: 0; }
+    .step:last-child { border-bottom: 0; }
+    .feats { grid-template-columns: 1fr; }
+    .mode { padding: 24px 0; }
+    /* 窄屏上按高度撑满会剩一大片空白，让图自己决定高度 */
+    .mode-screen { padding: 18px 14px; }
+    .mode-screen img { height: auto; }
+    footer { margin-top: 28px; }
+  }
+
+  /* ---------------- 降低动效 ---------------- */
+  @media (prefers-reduced-motion: reduce) {
+    .eyebrow i, .screen-foot .live i { animation: none; opacity: 1; }
+    .rail i { animation: none; transform: scaleX(0.42); opacity: .9; }
+    .js [data-reveal] { opacity: 1; transform: none; }
+    .js [data-reveal].is-in { transition: none; }
+    .btn, .mode-screen, .mode-name b, .site-head nav a, footer a { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="site-head">
+    <a class="brand" href="/">ACMUSIC<em>桌面歌词</em></a>
+    <nav aria-label="页面导航">
+      <a href="#modes">布局</a>
+      <a href="#how">用法</a>
+      <a href="#download">下载</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow"><i aria-hidden="true"></i>Windows · 伴生组件</p>
+      <h1><span>歌词浮在</span><span>桌面上。</span></h1>
+      <p class="lead">
+        一个常驻托盘的小窗：透明、置顶、可锁定点透。网页端唱到哪一句，它就在桌面上亮到哪一句。
+      </p>
+
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric-Setup.exe">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+          下载安装版
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric.zip">绿色版（免安装）</a>
+      </div>
+
+      <p class="meta">
+        <span>Windows 10 / 11</span>
+        <span>安装版支持自动更新</span>
+        <span>需配合网页端使用</span>
+      </p>
+
+      <figure class="screen" data-reveal>
+        <div class="screen-body">
+          <img src="assets/mode-text.webp" data-gif="assets/mode-text.gif" alt="桌面歌词的纯文字布局：一行歌词逐字高亮，下方带翻译" width="771" height="194" decoding="async">
+        </div>
+        <div class="rail" aria-hidden="true"><i></i></div>
+        <figcaption class="screen-foot">
+          <span class="live"><i aria-hidden="true"></i>纯文字 · 逐字高亮</span>
+          <span>悬停播放动效</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="modes">
+      <div class="sec-head" data-reveal>
+        <span class="sec-num">01</span>
+        <h2>四套布局</h2>
+        <p>每套布局各留一份自己的设置，来回切不会互相覆盖；鼠标移上去看动效。</p>
+      </div>
+
+      <div class="modes rows">
+        <article class="mode" data-reveal style="--i:0">
+          <div class="mode-screen">
+            <img src="assets/mode-text.webp" data-gif="assets/mode-text.gif" alt="纯文字布局" width="771" height="194" loading="lazy" decoding="async">
+          </div>
+          <div>
+            <div class="mode-name"><b>纯文字</b><code>text</code></div>
+            <p>只有一行词，字大、干净，适合贴在屏幕下方。也能调成任意角度竖排。</p>
+          </div>
+        </article>
+
+        <article class="mode" data-reveal style="--i:1">
+          <div class="mode-screen">
+            <img src="assets/mode-cover.webp" data-gif="assets/mode-cover.gif" alt="聊天气泡布局" width="738" height="456" loading="lazy" decoding="async">
+          </div>
+          <div>
+            <div class="mode-name"><b>聊天气泡</b><code>cover</code></div>
+            <p>像一条条消息，封面是头像，能回头看到刚唱过的那几句。</p>
+          </div>
+        </article>
+
+        <article class="mode" data-reveal style="--i:2">
+          <div class="mode-screen">
+            <img src="assets/mode-hud.webp" data-gif="assets/mode-hud.gif" alt="能量条布局" width="1422" height="248" loading="lazy" decoding="async">
+          </div>
+          <div>
+            <div class="mode-name"><b>能量条</b><code>hud</code></div>
+            <p>单行歌词配一条跟着播放起伏的能量条，窗口压得很扁，不占地方。</p>
+          </div>
+        </article>
+
+        <article class="mode" data-reveal style="--i:3">
+          <div class="mode-screen">
+            <img src="assets/mode-disc.webp" data-gif="assets/mode-disc.gif" alt="播放器布局" width="931" height="404" loading="lazy" decoding="async">
+          </div>
+          <div>
+            <div class="mode-name"><b>播放器</b><code>disc</code></div>
+            <p>一张唱片加一排播放键，毛玻璃卡片上显示当前句和进度，能直接上一曲 / 下一曲。</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="how">
+      <div class="sec-head" data-reveal>
+        <span class="sec-num">02</span>
+        <h2>三步用起来</h2>
+      </div>
+
+      <div class="steps rows">
+        <div class="step" data-reveal style="--i:0">
+          <b>01</b>
+          <h3>装好并启动</h3>
+          <p>双击安装包按提示装完会自动启动，托盘出现图标就说明它在等网页了。</p>
+        </div>
+        <div class="step" data-reveal style="--i:1">
+          <b>02</b>
+          <h3>回网页打开开关</h3>
+          <p>播放条右侧的显示器图标，或头像菜单 →「桌面歌词」，按弹窗里的引导继续。</p>
+        </div>
+        <div class="step" data-reveal style="--i:2">
+          <b>03</b>
+          <h3>配对一次</h3>
+          <p>把设置窗里的 6 位配对码填进网页弹窗，之后每次开网页都会自动连上。</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-head" data-reveal>
+        <span class="sec-num">03</span>
+        <h2>做得到的事</h2>
+      </div>
+
+      <div class="feats rows">
+        <div class="feat" data-reveal style="--i:0">
+          <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+          <span><b>逐字高亮</b><span>跟着音频进度一个字一个字点亮，四种文字风格：经典、描边、柔焦、极简。</span></span>
+        </div>
+        <div class="feat" data-reveal style="--i:1">
+          <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+          <span><b>锁定点透</b><span>锁上之后鼠标直接穿过去，盖在游戏和全屏软件上也点得动底下的东西。</span></span>
+        </div>
+        <div class="feat" data-reveal style="--i:2">
+          <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+          <span><b>外观全开放</b><span>字体、字号、行数、内外边距、圆角、背景浓度、主色都能调，也能跟随网页主题色。</span></span>
+        </div>
+        <div class="feat" data-reveal style="--i:3">
+          <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+          <span><b>歌词偏移</b><span>某些歌的歌词天生快半拍或慢半拍，可以按毫秒推拉，网页端和桌面窗同时生效。</span></span>
+        </div>
+        <div class="feat" data-reveal style="--i:4">
+          <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+          <span><b>桌面上直接控</b><span>播放器布局的按钮能上一曲 / 下一曲 / 暂停；点某一句歌词就跳到那一句。</span></span>
+        </div>
+        <div class="feat" data-reveal style="--i:5">
+          <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+          <span><b>自动更新</b><span>安装版会在托盘提示新版本，补丁走增量包，点一下就换好。</span></span>
+        </div>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="sec-head" data-reveal>
+        <span class="sec-num">04</span>
+        <h2>下载</h2>
+      </div>
+
+      <div class="dl">
+        <div data-reveal>
+          <h3>选一个装上</h3>
+          <div class="actions" style="margin-top:18px">
+            <a class="btn btn-primary" href="https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric-Setup.exe">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+              安装版 v{{DL_VERSION}}
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric.zip">绿色版 zip</a>
+          </div>
+          <p class="fine">
+            安装版按用户安装、免管理员权限，装完自动启动，之后跟着托盘提示更新；绿色版解压即用，更新要手动换包。
+            国内直连 GitHub 偏慢时，可以用下载工具接力。校验值见
+            <a href="https://github.com/Fintinger/ACMUSIC/releases/latest/download/SHA256SUMS.txt" style="color:var(--text-dim);border-bottom:1px solid var(--line-soft)">SHA256SUMS.txt</a>。
+          </p>
+        </div>
+
+        <div class="rel" data-reveal>
+          <div class="rel-head">
+            <b>v{{DL_VERSION}}</b>
+            <time>{{DL_DATE}}</time>
+          </div>
+          <div class="rel-body">
+            <ul>
+{{DL_NOTES}}
+            </ul>
+          </div>
+          <div class="rel-foot">
+            <a href="https://github.com/Fintinger/ACMUSIC/releases">全部版本</a>
+            ·
+            <a href="https://github.com/Fintinger/ACMUSIC/blob/master/desktop-lyric/README.md">遇到问题看文档</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="smallprint" data-reveal>
+        <ul>
+          <li>这是第三方客户端 ACMUSIC 的伴生组件，和网易云音乐官方没有任何关系。</li>
+          <li>它自己不带曲库：必须网页端同时开着才有词可唱，关掉网页它就只是一个空窗。</li>
+          <li>只支持 Windows 10 / 11，程序是用 Electron 打的。</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>ACMUSIC · 桌面歌词 · 构建于 {{BUILD_TIME}}</span>
+    <span class="links">
+      <a href="/">返回 ACMUSIC</a>
+      <a href="https://github.com/Fintinger/ACMUSIC">GitHub</a>
+      <a href="https://blog.archai.space">blog.archai.space</a>
+    </span>
+  </footer>
+</div>
+
+<script>
+  /* 滚动揭示：进入视口一次就够，不随滚动反复播；尊重系统「减少动效」。
+     没有 IntersectionObserver 就直接全部显示——信息永远比效果重要。 */
+  (function () {
+    var items = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'))
+    if (!items.length) return
+    var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
+
+    function showAll() {
+      items.forEach(function (el) { el.classList.add('is-in') })
+    }
+    if (!window.IntersectionObserver || (reduce && reduce.matches)) { showAll(); return }
+
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return
+        entry.target.classList.add('is-in')
+        io.unobserve(entry.target)
+      })
+    }, { rootMargin: '0px 0px -10% 0px', threshold: 0.06 })
+    items.forEach(function (el) { io.observe(el) })
+
+    if (reduce && reduce.addEventListener) {
+      reduce.addEventListener('change', function (ev) {
+        if (!ev.matches) return
+        io.disconnect()
+        showAll()
+      })
+    }
+  }());
+/* 动图：默认只显示首帧静图，鼠标移上去才换成 GIF，移开换回来。
+   换 src 时带个时间戳参数，GIF 会从第一帧重新开始播——否则第二次悬停会接着上次的位置。
+   触屏设备和「减少动效」用户永远只看静图，信息一样完整。 */
+(function () {
+  var shots = Array.prototype.slice.call(document.querySelectorAll('img[data-gif]'))
+  if (!shots.length) return
+  var hoverOK = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches)
+  var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
+  if (!hoverOK || (reduce && reduce.matches)) return
+
+  var warmed = {}
+  function warm(gif) {
+    if (warmed[gif]) return
+    warmed[gif] = 1
+    var pre = new Image()
+    pre.src = gif
+  }
+
+  shots.forEach(function (img) {
+    var poster = img.getAttribute('src')
+    var gif = img.getAttribute('data-gif')
+    if (!gif) return
+
+    // 快到视口再预取，别和首屏内容抢带宽
+    if (window.IntersectionObserver) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (!e.isIntersecting) return
+          warm(gif)
+          io.disconnect()
+        })
+      }, { rootMargin: '300px' })
+      io.observe(img)
+    }
+
+    img.addEventListener('pointerenter', function (e) {
+      if (e.pointerType === 'touch') return
+      img.src = gif + '?t=' + Date.now()
+    })
+    img.addEventListener('pointerleave', function () {
+      img.src = poster
+    })
+  })
+}());
+</script>
+</body>
+</html>
