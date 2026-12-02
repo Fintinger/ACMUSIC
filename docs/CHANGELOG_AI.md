@@ -4707,6 +4707,8 @@ etease-music-assistant SKILL.md，挑出三条可用做法：结构化画像、�
 - `DesktopLyricGuide.vue` 底部提示加「看截图和说明 →」入口（`target=_blank`，跳整页，不打断播放）。
 - `deploy.yml` 触发路径补 `intro/**`、`scripts/build-intro.mjs`、`desktop-lyric/CHANGELOG.md`、`desktop-lyric/package.json`。
 - 下载区改成**下拉**：原来并排的「安装版 / 绿色版 zip」两个按钮收进一个「下载 ▾」下拉（`<details>`，标签与链接都没变），第三项是**蓝奏云镜像**（`https://wwazh.lanzouu.com/b0heey0te`，密码 `4glc` 直接显示在选项上、`user-select: all` 便于整段选中，`target=_blank` 新标签打开）。不新增按钮或区块；Esc / 点空白处收起。
+- 修复上一版引入的致命 JS 语法错误：新加的下拉脚本把「悬停播放」那段 IIFE 的收尾 `}());` 吃掉了，整块 `<script>` 解析失败（控制台 `Unexpected end of input`），滚动揭示随之失效——折叠以下的整页内容都不显示。已补回收尾。
+- `build-intro.mjs` 增加**内联脚本语法检查**：页面没有打包器，`<script>` 是手写的，这里用 `new Function` 逐块解析（只解析不执行），语法错了直接让构建失败。这类错误以前构建完全看不出来。
 - 版本 1.11.2 → 1.12.0。
 
 ### 修改文件

@@ -84,6 +84,23 @@ if (leftover) {
   process.exit(1)
 }
 
+/* 内联脚本的语法检查。
+   页面没有打包器，<script> 里的代码是手写的：一旦少了半个括号，浏览器只会报
+   "Unexpected end of input"，然后把整块脚本丢掉——滚动揭示、悬停播放、下载下拉
+   全部失效，而且构建完全看不出来（踩过一次，线上整页空白）。这里用 new Function
+   只做解析，不执行。 */
+const inlineScripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1])
+inlineScripts.forEach((code, i) => {
+  if (!code.trim()) return
+  try {
+    // eslint-disable-next-line no-new-func
+    new Function(code)
+  } catch (e) {
+    console.error(`[intro] 第 ${i + 1} 个内联 <script> 语法错误：${e.message}`)
+    process.exit(1)
+  }
+})
+
 /* ---------------- 落盘 ---------------- */
 const dst = join(OUT, 'desktop-lyric')
 mkdirSync(dst, { recursive: true })
