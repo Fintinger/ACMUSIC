@@ -255,6 +255,35 @@
   .dl h3 { margin: 0; font-size: 15px; font-weight: 650; }
   .dl .fine { margin: 16px 0 0; font-size: 12.8px; color: var(--text-faint); max-width: 30em; }
 
+  /* 下载下拉：一个按钮展开三项，不另起按钮或区块 */
+  .dl-drop { position: relative; display: inline-block; }
+  .dl-drop > summary { list-style: none; cursor: pointer; user-select: none; }
+  .dl-drop > summary::-webkit-details-marker { display: none; }
+  .dl-trigger .caret { width: 15px; height: 15px; margin-left: 2px; transition: transform .2s var(--ease-out); }
+  .dl-drop[open] .dl-trigger .caret { transform: rotate(180deg); }
+
+  .dl-panel {
+    position: absolute; left: 0; top: calc(100% + 8px); z-index: 30;
+    width: min(340px, calc(100vw - 40px));
+    padding: 6px;
+    border: 1px solid var(--accent-24);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 18px 40px -20px rgba(0, 0, 0, .8);
+  }
+  .dl-item {
+    display: block; padding: 9px 12px; border-radius: 8px;
+    transition: background .16s var(--ease-out);
+  }
+  .dl-item + .dl-item { margin-top: 2px; }
+  .dl-item:hover { background: var(--accent-12); }
+  .dl-item b { display: block; font-size: 13.6px; font-weight: 600; }
+  .dl-item .hint { display: block; margin-top: 2px; font-size: 11.8px; color: var(--text-faint); }
+  .dl-item.is-mirror { border-top: 1px solid var(--line-soft); margin-top: 4px; padding-top: 11px; border-radius: 0 0 8px 8px; }
+  .dl-item.is-mirror b { color: var(--accent); }
+  /* 密码点一下就能整段选中复制，不用拖 */
+  .dl-item .pwd { font-family: var(--mono); color: var(--text-dim); user-select: all; }
+
   .rel { border: 1px solid var(--accent-24); border-radius: 10px; background: var(--surface); }
   .rel-head {
     display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
@@ -498,11 +527,28 @@
         <div data-reveal>
           <h3>选一个装上</h3>
           <div class="actions" style="margin-top:18px">
-            <a class="btn btn-primary" href="https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric-Setup.exe">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
-              安装版 v{{DL_VERSION}}
-            </a>
-            <a class="btn btn-ghost" href="https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric.zip">绿色版 zip</a>
+            <details class="dl-drop">
+              <summary class="btn btn-primary dl-trigger">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+                下载
+                <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </summary>
+              <div class="dl-panel">
+                <a class="dl-item" href="https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric-Setup.exe">
+                  <b>安装版 v{{DL_VERSION}}</b>
+                  <span class="hint">推荐 · 按用户安装，支持自动更新</span>
+                </a>
+                <a class="dl-item" href="https://github.com/Fintinger/ACMUSIC/releases/latest/download/ACMUSIC-DesktopLyric.zip">
+                  <b>绿色版 zip</b>
+                  <span class="hint">解压即用，更新要手动换包</span>
+                </a>
+                <!-- 蓝奏云镜像：GitHub 直连慢时的备选，链接与密码随发布说明维护 -->
+                <a class="dl-item is-mirror" href="https://wwazh.lanzouu.com/b0heey0te" target="_blank" rel="noopener noreferrer">
+                  <b>蓝奏云</b>
+                  <span class="hint">国内直连更快 · <span class="pwd">密码 4glc</span></span>
+                </a>
+              </div>
+            </details>
           </div>
           <p class="fine">
             安装版按用户安装、免管理员权限，装完自动启动，之后跟着托盘提示更新；绿色版解压即用，更新要手动换包。
@@ -620,6 +666,25 @@
     })
     img.addEventListener('pointerleave', function () {
       img.src = poster
+    })
+  })
+/* 下载下拉：点完一项就收起（点 .exe 是原地开始下载，页面不会跳走）；
+   Esc 和点空白处也收起，键盘和鼠标行为一致。 */
+(function () {
+  var drops = Array.prototype.slice.call(document.querySelectorAll('.dl-drop'))
+  if (!drops.length) return
+  drops.forEach(function (drop) {
+    var sum = drop.querySelector('summary')
+    drop.querySelectorAll('.dl-item').forEach(function (item) {
+      item.addEventListener('click', function () { drop.open = false })
+    })
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !drop.open) return
+      drop.open = false
+      if (sum) sum.focus()
+    })
+    document.addEventListener('click', function (e) {
+      if (drop.open && !drop.contains(e.target)) drop.open = false
     })
   })
 }());

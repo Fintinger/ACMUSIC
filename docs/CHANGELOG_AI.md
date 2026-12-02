@@ -4706,6 +4706,7 @@ etease-music-assistant SKILL.md，挑出三条可用做法：结构化画像、�
 - 新增 `scripts/make-demo-cover.py`（占位封面）、`scripts/make-intro-og.py`（og:image，同样是纯色面）、`scripts/serve-intro.mjs`（本地预览）。
 - `DesktopLyricGuide.vue` 底部提示加「看截图和说明 →」入口（`target=_blank`，跳整页，不打断播放）。
 - `deploy.yml` 触发路径补 `intro/**`、`scripts/build-intro.mjs`、`desktop-lyric/CHANGELOG.md`、`desktop-lyric/package.json`。
+- 下载区改成**下拉**：原来并排的「安装版 / 绿色版 zip」两个按钮收进一个「下载 ▾」下拉（`<details>`，标签与链接都没变），第三项是**蓝奏云镜像**（`https://wwazh.lanzouu.com/b0heey0te`，密码 `4glc` 直接显示在选项上、`user-select: all` 便于整段选中，`target=_blank` 新标签打开）。不新增按钮或区块；Esc / 点空白处收起。
 - 版本 1.11.2 → 1.12.0。
 
 ### 修改文件
